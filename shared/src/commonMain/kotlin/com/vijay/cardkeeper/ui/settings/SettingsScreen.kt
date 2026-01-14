@@ -225,7 +225,7 @@ fun SettingsScreen(
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Import Data")
+                        Text("Restore Data")
                     }
                     OutlinedButton(
                         onClick = { 
@@ -234,7 +234,7 @@ fun SettingsScreen(
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Export Data")
+                        Text("Backup Data")
                     }
                 }
             }
@@ -245,7 +245,7 @@ fun SettingsScreen(
 @Composable
 fun PasswordDialog(
     isExport: Boolean,
-    onDismiss: () -> Unit,
+    onDismiss: () -> Unit,                                                                                            
     onConfirm: (String) -> Unit
 ) {
     val password = remember { mutableStateOf("") }
@@ -298,7 +298,7 @@ fun PasswordDialog(
                     onConfirm(password.value)
                 }
             ) {
-                Text(if (isExport) "Export" else "Import")
+                Text(if (isExport) "Backup" else "Restore")
             }
         },
         dismissButton = {

@@ -177,13 +177,13 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                 uri?.let { outputUri ->
                     currentPassword.value?.let { password ->
                          scope.launch {
-                             Toast.makeText(context, "Exporting...", Toast.LENGTH_SHORT).show()
+                             Toast.makeText(context, "Backing up...", Toast.LENGTH_SHORT).show()
                              val app = context.applicationContext as CardKeeperApplication
                              val result = app.container.backupManager.exportData(password, outputUri)
                              if (result.isSuccess) {
-                                 Toast.makeText(context, "Export Successful!", Toast.LENGTH_LONG).show()
+                                 Toast.makeText(context, "Backup Successful!", Toast.LENGTH_LONG).show()
                              } else {
-                                 Toast.makeText(context, "Export Failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                                 Toast.makeText(context, "Backup Failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
                              }
                              currentPassword.value = null // Clear password
                          }
@@ -197,14 +197,14 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                 uri?.let { inputUri ->
                     currentPassword.value?.let { password ->
                         scope.launch {
-                            Toast.makeText(context, "Importing...", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Restoring...", Toast.LENGTH_SHORT).show()
                             val app = context.applicationContext as CardKeeperApplication
                             // TODO: Implement importData in Manager and call it here.
                              val result = app.container.backupManager.importData(password, inputUri) // Assuming method exists
                              if (result.isSuccess) {
-                                 Toast.makeText(context, "Import Successful!", Toast.LENGTH_LONG).show()
+                                 Toast.makeText(context, "Restore Successful!", Toast.LENGTH_LONG).show()
                              } else {
-                                 Toast.makeText(context, "Import Failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                                 Toast.makeText(context, "Restore Failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
                              }
                              currentPassword.value = null
                         }
