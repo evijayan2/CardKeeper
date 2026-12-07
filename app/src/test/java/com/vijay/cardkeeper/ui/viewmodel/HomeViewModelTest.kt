@@ -3,12 +3,19 @@ package com.vijay.cardkeeper.ui.viewmodel
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.vijay.cardkeeper.data.entity.AccountType
+import com.vijay.cardkeeper.data.entity.DocumentType
 import com.vijay.cardkeeper.data.entity.FinancialAccount
+import com.vijay.cardkeeper.data.entity.GreenCard
+import com.vijay.cardkeeper.data.entity.IdentityDocument
+import com.vijay.cardkeeper.data.entity.InsuranceCard
+import com.vijay.cardkeeper.data.entity.InsuranceCardType
+import com.vijay.cardkeeper.data.entity.Passport
 import com.vijay.cardkeeper.data.repository.AadharCardRepository
 import com.vijay.cardkeeper.data.repository.FinancialRepository
 import com.vijay.cardkeeper.data.repository.GiftCardRepository
 import com.vijay.cardkeeper.data.repository.GreenCardRepository
 import com.vijay.cardkeeper.data.repository.IdentityRepository
+import com.vijay.cardkeeper.data.repository.InsuranceCardRepository
 import com.vijay.cardkeeper.data.repository.PassportRepository
 import com.vijay.cardkeeper.data.repository.PanCardRepository
 import com.vijay.cardkeeper.data.repository.RewardCardRepository
@@ -20,6 +27,12 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.Clock
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
+import kotlinx.datetime.todayIn
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -93,5 +106,148 @@ class HomeViewModelTest {
             assertThat(emitted).containsExactly(rewardsCard)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `parseExpiryDate handles MM_yy end of month, standard formats, and invalid strings`() {
+        assertThat(parseExpiryDate("02/26")).isEqualTo(LocalDate(2026, 2, 28))
+        assertThat(parseExpiryDate("02/24")).isEqualTo(LocalDate(2024, 2, 29)) // leap year
+        assertThat(parseExpiryDate("12/26")).isEqualTo(LocalDate(2026, 12, 31))
+        assertThat(parseExpiryDate("2026-07-15")).isEqualTo(LocalDate(2026, 7, 15))
+        assertThat(parseExpiryDate("07/15/2026")).isEqualTo(LocalDate(2026, 7, 15))
+        assertThat(parseExpiryDate("15 Jul 2026")).isEqualTo(LocalDate(2026, 7, 15))
+        assertThat(parseExpiryDate(null)).isNull()
+        assertThat(parseExpiryDate("")).isNull()
+        assertThat(parseExpiryDate("   ")).isNull()
+        assertThat(parseExpiryDate("13/26")).isNull()
+        assertThat(parseExpiryDate("not-a-date")).isNull()
+    }
+
+    @Test
+    fun `findExpiringSoonItems includes 0 to 30 days sorted and excludes past or beyond 30 days`() {
+        val today = LocalDate(2026, 6, 1)
+
+        val expiresToday = FinancialAccount(
+            id = 1,
+            type = AccountType.CREDIT_CARD,
+            institutionName = "Chase",
+            accountName = "Sapphire",
+            holderName = "Alex",
+            number = "1234",
+            expiryDate = "2026-06-01"
+        )
+        val expiresIn10Days = Passport(
+            id = 2,
+            passportNumber = "P123",
+            countryCode = "USA",
+            dateOfExpiry = "2026-06-11"
+        )
+        val expiresIn30Days = IdentityDocument(
+            id = 3,
+            type = DocumentType.DRIVER_LICENSE,
+            country = "USA",
+            docNumber = "DL123",
+            holderName = "Alex",
+            expiryDate = "2026-07-01"
+        )
+        val expiresIn31Days = GreenCard(
+            id = 4,
+            surname = "Doe",
+            givenName = "Alex",
+            uscisNumber = "A123",
+            category = "IR1",
+            countryOfBirth = "IND",
+            dob = "1990-01-01",
+            sex = "M",
+            expiryDate = "2026-07-02",
+            residentSince = "2020-01-01"
+        )
+        val expiredYesterday = InsuranceCard(
+            id = 5,
+            providerName = "BlueCross",
+            type = InsuranceCardType.MEDICAL,
+            policyNumber = "POL1",
+            policyHolderName = "Alex",
+            expiryDate = "2026-05-31"
+        )
+        val invalidDateAccount = FinancialAccount(
+            id = 6,
+            type = AccountType.DEBIT_CARD,
+            institutionName = "Citi",
+            accountName = "Checking",
+            holderName = "Alex",
+            number = "5678",
+            expiryDate = "invalid"
+        )
+
+        val result = findExpiringSoonItems(
+            bankAccounts = listOf(expiresToday, invalidDateAccount),
+            identityDocuments = listOf(expiresIn30Days),
+            passports = listOf(expiresIn10Days),
+            greenCards = listOf(expiresIn31Days),
+            insuranceCards = listOf(expiredYesterday),
+            today = today
+        )
+
+        assertThat(result).containsExactly(
+            ExpiringItem(id = 1, title = "Chase Sapphire", category = ExpiringCategory.FINANCIAL, daysRemaining = 0),
+            ExpiringItem(id = 2, title = "Passport (USA)", category = ExpiringCategory.PASSPORT, daysRemaining = 10),
+            ExpiringItem(id = 3, title = "Driver License (Alex)", category = ExpiringCategory.IDENTITY, daysRemaining = 30)
+        ).inOrder()
+    }
+
+    @Test
+    fun `expiringSoonItems emits sorted expiring items and keeps insurance separate from rewards`() = runTest {
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val in5Days = today.plus(DatePeriod(days = 5)).toString()
+        val in20Days = today.plus(DatePeriod(days = 20)).toString()
+
+        val insuranceCard = InsuranceCard(
+            id = 10,
+            providerName = "Aetna",
+            type = InsuranceCardType.MEDICAL,
+            policyNumber = "MEM999",
+            policyHolderName = "Priya",
+            expiryDate = in5Days
+        )
+        val passport = Passport(
+            id = 20,
+            passportNumber = "Z999",
+            countryCode = "IND",
+            dateOfExpiry = in20Days
+        )
+
+        val insuranceRepo: InsuranceCardRepository = mockk {
+            every { allInsuranceCards } returns flowOf(listOf(insuranceCard))
+        }
+        val passportRepo: PassportRepository = mockk {
+            every { allPassports } returns flowOf(listOf(passport))
+        }
+
+        val viewModel = HomeViewModel(
+            financialRepository = mockk(relaxed = true) { every { allAccounts } returns flowOf(emptyList()) },
+            identityRepository = mockk(relaxed = true) { every { allDocuments } returns flowOf(emptyList()) },
+            passportRepository = passportRepo,
+            greenCardRepository = mockk(relaxed = true) { every { allGreenCards } returns flowOf(emptyList()) },
+            aadharCardRepository = mockk(relaxed = true) { every { allAadharCards } returns flowOf(emptyList()) },
+            giftCardRepository = mockk(relaxed = true) { every { getAllGiftCards() } returns flowOf(emptyList()) },
+            panCardRepository = mockk(relaxed = true) { every { allPanCards } returns flowOf(emptyList()) },
+            rewardCardRepository = mockk(relaxed = true) { every { getAllRewardCards() } returns flowOf(emptyList()) },
+            insuranceCardRepository = insuranceRepo
+        )
+
+        viewModel.expiringSoonItems.test {
+            val emitted = awaitItem()
+            assertThat(emitted).containsExactly(
+                ExpiringItem(id = 10, title = "Aetna (Medical)", category = ExpiringCategory.INSURANCE, daysRemaining = 5),
+                ExpiringItem(id = 20, title = "Passport (IND)", category = ExpiringCategory.PASSPORT, daysRemaining = 20)
+            ).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        // Insurance cards are in Identity, while Rewards & Gift remain empty
+        assertThat(viewModel.insuranceCards.value).containsExactly(insuranceCard)
+        assertThat(viewModel.rewardsCards.value).isEmpty()
+        assertThat(viewModel.giftCards.value).isEmpty()
     }
 }

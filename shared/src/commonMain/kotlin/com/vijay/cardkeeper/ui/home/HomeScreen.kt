@@ -11,6 +11,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.CreditCard
@@ -48,8 +50,12 @@ import com.vijay.cardkeeper.data.entity.PanCard
 import com.vijay.cardkeeper.data.entity.RewardCard
 
 import com.vijay.cardkeeper.data.entity.IdentityDocument
+import com.vijay.cardkeeper.data.entity.InsuranceCard
 import com.vijay.cardkeeper.data.entity.Passport
 import com.vijay.cardkeeper.data.entity.GiftCard
+import com.vijay.cardkeeper.ui.common.EmptyTabState
+import com.vijay.cardkeeper.ui.common.ExpiringSoonBanner
+import com.vijay.cardkeeper.ui.viewmodel.ExpiringCategory
 import com.vijay.cardkeeper.ui.viewmodel.HomeViewModel
 import com.vijay.cardkeeper.util.LogoUtils
 import com.vijay.cardkeeper.util.StateUtils
@@ -85,6 +91,8 @@ fun HomeScreen(
     val panCardState by viewModel.panCards.collectAsState()
     val insuranceCards by viewModel.insuranceCards.collectAsState()
     val giftCards by viewModel.giftCards.collectAsState()
+    val expiringSoonItems by viewModel.expiringSoonItems.collectAsState()
+    var isBannerDismissed by remember(expiringSoonItems) { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableStateOf(initialTab ?: 0) }
     
     // Update tab when initialTab changes (e.g., after saving an item)
@@ -268,21 +276,86 @@ fun HomeScreen(
                 }
             }
 
+            if (expiringSoonItems.isNotEmpty() && !isBannerDismissed) {
+                val soonest = expiringSoonItems.first()
+                ExpiringSoonBanner(
+                    expiringCount = expiringSoonItems.size,
+                    soonestTitle = soonest.title,
+                    onClick = {
+                        when (soonest.category) {
+                            ExpiringCategory.FINANCIAL -> navigateToItemView(soonest.id)
+                            ExpiringCategory.IDENTITY -> navigateToIdentityView(soonest.id)
+                            ExpiringCategory.PASSPORT -> navigateToPassportView(soonest.id)
+                            ExpiringCategory.GREEN_CARD -> navigateToGreenCardView(soonest.id)
+                            ExpiringCategory.INSURANCE -> navigateToInsuranceView(soonest.id)
+                        }
+                    },
+                    onDismiss = { isBannerDismissed = true },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+
             when (selectedTab) {
-                0 -> FinancialList(bankAccounts, navigateToItemView, onCopyContent)
-                1 ->
-                        IdentityList(
-                                identityState,
-                                greenCardState,
-                                aadharCardState,
-                                panCardState,
-                                navigateToIdentityView,
-                                navigateToGreenCardView,
-                                navigateToAadharView,
-                                navigateToPanCardView
+                0 -> {
+                    if (bankAccounts.isEmpty()) {
+                        EmptyTabState(
+                            icon = Icons.Filled.CreditCard,
+                            message = "No financial cards yet. Scan or add a card to get started.",
+                            onAddClick = { showMenu = true }
                         )
-                2 -> PassportList(passportState, navigateToPassportView)
-                3 -> RewardsList(rewardsCards, giftCards, insuranceCards, navigateToRewardsView, navigateToGiftCardView, navigateToInsuranceView)
+                    } else {
+                        FinancialList(bankAccounts, navigateToItemView, onCopyContent)
+                    }
+                }
+                1 -> {
+                    val isIdentityEmpty = identityState.isEmpty() &&
+                        greenCardState.isEmpty() &&
+                        aadharCardState.isEmpty() &&
+                        panCardState.isEmpty() &&
+                        insuranceCards.isEmpty()
+                    if (isIdentityEmpty) {
+                        EmptyTabState(
+                            icon = Icons.Filled.Badge,
+                            message = "No identity or insurance cards yet. Scan or add a document to get started.",
+                            onAddClick = { showMenu = true }
+                        )
+                    } else {
+                        IdentityList(
+                            identityList = identityState,
+                            greenCardList = greenCardState,
+                            aadharCardList = aadharCardState,
+                            panCardList = panCardState,
+                            insuranceCardList = insuranceCards,
+                            onIdentityClick = navigateToIdentityView,
+                            onGreenCardClick = navigateToGreenCardView,
+                            onAadharClick = navigateToAadharView,
+                            onPanCardClick = navigateToPanCardView,
+                            onInsuranceCardClick = navigateToInsuranceView
+                        )
+                    }
+                }
+                2 -> {
+                    if (passportState.isEmpty()) {
+                        EmptyTabState(
+                            icon = Icons.Filled.Book,
+                            message = "No passports yet. Scan or add a passport to get started.",
+                            onAddClick = { showMenu = true }
+                        )
+                    } else {
+                        PassportList(passportState, navigateToPassportView)
+                    }
+                }
+                3 -> {
+                    if (rewardsCards.isEmpty() && giftCards.isEmpty()) {
+                        EmptyTabState(
+                            icon = Icons.Filled.CardGiftcard,
+                            message = "No rewards or gift cards yet. Scan or add a card to get started.",
+                            onAddClick = { showMenu = true }
+                        )
+                    } else {
+                        RewardsList(rewardsCards, giftCards, navigateToRewardsView, navigateToGiftCardView)
+                    }
+                }
             }
         }
     }
@@ -302,10 +375,8 @@ fun FinancialList(list: List<FinancialAccount>, onItemClick: (Int) -> Unit, onCo
 fun RewardsList(
     rewardsCards: List<RewardCard>,
     giftCards: List<GiftCard>,
-    insuranceCards: List<com.vijay.cardkeeper.data.entity.InsuranceCard>,
     onRewardClick: (Int) -> Unit,
-    onGiftCardClick: (Int) -> Unit,
-    onInsuranceCardClick: (Int) -> Unit
+    onGiftCardClick: (Int) -> Unit
 ) {
     LazyColumn(
             contentPadding = PaddingValues(16.dp),
@@ -317,39 +388,23 @@ fun RewardsList(
                 Text("Gift Cards", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             }
             items(giftCards, key = { "gc_${it.id}" }) { card -> GiftCardItem(card, onGiftCardClick) }
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(8.dp))
+            if (rewardsCards.isNotEmpty()) {
+                item {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HorizontalDivider()
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
             }
         }
 
-        // 2. Insurance Cards
-        if (insuranceCards.isNotEmpty()) {
-            item {
-                Text("Insurance Cards", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            }
-            items(insuranceCards, key = { "ins_${it.id}" }) { card -> InsuranceCardItem(card, onInsuranceCardClick) }
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-        }
-
-        // 3. Rewards Cards
+        // 2. Rewards Cards
         if (rewardsCards.isNotEmpty()) {
-             // Only show header if there are other items above, or maybe always for consistency?
-             // Requested order: Gift -> Insurance -> Rewards.
-             // If others exist, definitely show header.
-             if (giftCards.isNotEmpty() || insuranceCards.isNotEmpty()) {
+             if (giftCards.isNotEmpty()) {
                  item {
                      Text("Rewards Cards", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                  }
              }
              items(rewardsCards, key = { "rc_${it.id}" }) { rewardCard -> RewardsCardItem(rewardCard, onRewardClick) }
-        } else if (giftCards.isEmpty() && insuranceCards.isEmpty()) {
-             // Empty state?
         }
     }
 }
@@ -755,10 +810,12 @@ fun IdentityList(
         greenCardList: List<com.vijay.cardkeeper.data.entity.GreenCard>,
         aadharCardList: List<com.vijay.cardkeeper.data.entity.AadharCard>,
         panCardList: List<PanCard>,
+        insuranceCardList: List<InsuranceCard>,
         onIdentityClick: (Int) -> Unit,
         onGreenCardClick: (Int) -> Unit,
         onAadharClick: (Int) -> Unit,
-        onPanCardClick: (Int) -> Unit
+        onPanCardClick: (Int) -> Unit,
+        onInsuranceCardClick: (Int) -> Unit
 ) {
     LazyColumn(
             contentPadding = PaddingValues(16.dp),
@@ -768,6 +825,18 @@ fun IdentityList(
         items(greenCardList, key = { "gc_${it.id}" }) { gc -> GreenCardItem(gc, onGreenCardClick) }
         items(aadharCardList, key = { "ad_${it.id}" }) { aadhar -> AadharCardItem(aadhar, onAadharClick) }
         items(panCardList, key = { "pan_${it.id}" }) { pan -> PanCardItem(pan, onPanCardClick) }
+        if (insuranceCardList.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Health & Insurance",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            items(insuranceCardList, key = { "ins_${it.id}" }) { card ->
+                InsuranceCardItem(card, onInsuranceCardClick)
+            }
+        }
     }
 }
 

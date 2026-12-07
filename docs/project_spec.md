@@ -16,8 +16,10 @@
 
 ### 2.2 Dashboard (Home Screen)
 The dashboard is organized into four main tabs:
+1.  **Finance:** Lists Credit/Debit Cards and Bank Accounts.
+2.  **Identity:** Lists Government IDs (Driver License, Green Card, Aadhaar, PAN) and **Health & Insurance** cards (Medical, Dental, Eye).
+3.  **Passports:** Lists Passports.
 4.  **Rewards:** Lists Rewards Cards and Gift Cards.
-5.  **Accounts:** Financial Accounts (Bank/Credit).
 
 
 **FAB (Floating Action Button):** The central "+" button opens a menu to add new items:
@@ -30,6 +32,7 @@ The dashboard is organized into four main tabs:
 *   Green Card
 *   Aadhaar Card
 *   PAN Card
+*   Insurance Card (Medical, Dental, Eye)
 
 
 ### 2.3 Item Management & Scanning

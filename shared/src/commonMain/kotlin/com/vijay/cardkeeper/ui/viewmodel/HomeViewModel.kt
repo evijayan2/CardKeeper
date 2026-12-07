@@ -7,21 +7,131 @@ import com.vijay.cardkeeper.data.entity.FinancialAccount
 import com.vijay.cardkeeper.data.entity.GiftCard
 import com.vijay.cardkeeper.data.entity.GreenCard
 import com.vijay.cardkeeper.data.entity.IdentityDocument
+import com.vijay.cardkeeper.data.entity.InsuranceCard
 import com.vijay.cardkeeper.data.entity.Passport
+import com.vijay.cardkeeper.data.entity.PanCard
+import com.vijay.cardkeeper.data.entity.RewardCard
 import com.vijay.cardkeeper.data.repository.AadharCardRepository
 import com.vijay.cardkeeper.data.repository.FinancialRepository
 import com.vijay.cardkeeper.data.repository.GiftCardRepository
 import com.vijay.cardkeeper.data.repository.GreenCardRepository
 import com.vijay.cardkeeper.data.repository.IdentityRepository
+import com.vijay.cardkeeper.data.repository.InsuranceCardRepository
 import com.vijay.cardkeeper.data.repository.PassportRepository
 import com.vijay.cardkeeper.data.repository.PanCardRepository
-import com.vijay.cardkeeper.data.entity.PanCard
-import com.vijay.cardkeeper.data.entity.RewardCard
 import com.vijay.cardkeeper.data.repository.RewardCardRepository
+import com.vijay.cardkeeper.util.DateNormalizer
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.datetime.Clock
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.minus
+import kotlinx.datetime.todayIn
+
+enum class ExpiringCategory {
+    FINANCIAL,
+    IDENTITY,
+    PASSPORT,
+    GREEN_CARD,
+    INSURANCE
+}
+
+data class ExpiringItem(
+    val id: Int,
+    val title: String,
+    val category: ExpiringCategory,
+    val daysRemaining: Int
+)
+
+private val MONTH_YEAR_REGEX = Regex("""\d{2}/\d{2}""")
+
+/**
+ * Parses `MM/yy` (end of month) or any [DateNormalizer.parseStrict] date format into a [LocalDate].
+ * Returns `null` for blank, null, or invalid date strings without throwing.
+ */
+fun parseExpiryDate(expiryDateStr: String?): LocalDate? {
+    if (expiryDateStr.isNullOrBlank()) return null
+    val trimmed = expiryDateStr.trim()
+    return try {
+        if (MONTH_YEAR_REGEX.matches(trimmed)) {
+            val parts = trimmed.split("/")
+            val month = parts[0].toIntOrNull() ?: return null
+            if (month !in 1..12) return null
+            val year = 2000 + (parts[1].toIntOrNull() ?: return null)
+            val nextMonth = if (month == 12) 1 else month + 1
+            val nextMonthYear = if (month == 12) year + 1 else year
+            LocalDate(nextMonthYear, nextMonth, 1).minus(DatePeriod(days = 1))
+        } else {
+            runCatching { LocalDate.parse(trimmed) }.getOrNull()
+                ?: DateNormalizer.parseStrict(trimmed)
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+/**
+ * Collects all stored items expiring within `0..30` days of [today], sorted by soonest expiry.
+ */
+fun findExpiringSoonItems(
+    bankAccounts: List<FinancialAccount> = emptyList(),
+    identityDocuments: List<IdentityDocument> = emptyList(),
+    passports: List<Passport> = emptyList(),
+    greenCards: List<GreenCard> = emptyList(),
+    insuranceCards: List<InsuranceCard> = emptyList(),
+    today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
+): List<ExpiringItem> {
+    val result = mutableListOf<ExpiringItem>()
+
+    fun maybeAdd(id: Int, title: String, category: ExpiringCategory, rawDate: String?) {
+        val parsed = parseExpiryDate(rawDate) ?: return
+        val daysRemaining = today.daysUntil(parsed)
+        if (daysRemaining in 0..30) {
+            result.add(ExpiringItem(id = id, title = title, category = category, daysRemaining = daysRemaining))
+        }
+    }
+
+    bankAccounts.forEach { account ->
+        val title = listOf(account.institutionName, account.accountName)
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+            .ifBlank { "Card" }
+        maybeAdd(account.id, title, ExpiringCategory.FINANCIAL, account.expiryDate)
+    }
+
+    identityDocuments.forEach { doc ->
+        val typeLabel = doc.type.name.split("_").joinToString(" ") { part ->
+            part.lowercase().replaceFirstChar { it.uppercase() }
+        }
+        val title = if (doc.holderName.isNotBlank()) "$typeLabel (${doc.holderName})" else typeLabel
+        maybeAdd(doc.id, title, ExpiringCategory.IDENTITY, doc.expiryDate)
+    }
+
+    passports.forEach { passport ->
+        val title = if (passport.countryCode.isNotBlank()) "Passport (${passport.countryCode})" else "Passport"
+        maybeAdd(passport.id, title, ExpiringCategory.PASSPORT, passport.dateOfExpiry)
+    }
+
+    greenCards.forEach { gc ->
+        val name = listOf(gc.givenName, gc.surname).filter { it.isNotBlank() }.joinToString(" ")
+        val title = if (name.isNotBlank()) "Green Card ($name)" else "Green Card"
+        maybeAdd(gc.id, title, ExpiringCategory.GREEN_CARD, gc.expiryDate)
+    }
+
+    insuranceCards.forEach { card ->
+        val typeLabel = card.type.name.lowercase().replaceFirstChar { it.uppercase() }
+        val title = if (card.providerName.isNotBlank()) "${card.providerName} ($typeLabel)" else typeLabel
+        maybeAdd(card.id, title, ExpiringCategory.INSURANCE, card.expiryDate)
+    }
+
+    return result.sortedBy { it.daysRemaining }
+}
 
 class HomeViewModel(
         financialRepository: FinancialRepository,
@@ -32,7 +142,7 @@ class HomeViewModel(
         giftCardRepository: GiftCardRepository,
         panCardRepository: PanCardRepository,
         rewardCardRepository: RewardCardRepository,
-        insuranceCardRepository: com.vijay.cardkeeper.data.repository.InsuranceCardRepository
+        insuranceCardRepository: InsuranceCardRepository
 ) : ViewModel() {
 
         val bankAccounts: StateFlow<List<FinancialAccount>> =
@@ -97,10 +207,27 @@ class HomeViewModel(
                     emptyList()
             )
 
-    val insuranceCards: StateFlow<List<com.vijay.cardkeeper.data.entity.InsuranceCard>> =
+    val insuranceCards: StateFlow<List<InsuranceCard>> =
             insuranceCardRepository.allInsuranceCards.stateIn(
                     viewModelScope,
                     SharingStarted.Eagerly,
                     emptyList()
             )
+
+    val expiringSoonItems: StateFlow<List<ExpiringItem>> =
+            combine(
+                    bankAccounts,
+                    identityDocuments,
+                    passports,
+                    greenCards,
+                    insuranceCards
+            ) { accounts, docs, pass, green, ins ->
+                findExpiringSoonItems(
+                    bankAccounts = accounts,
+                    identityDocuments = docs,
+                    passports = pass,
+                    greenCards = green,
+                    insuranceCards = ins
+                )
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 }
