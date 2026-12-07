@@ -1,9 +1,12 @@
 package com.vijay.cardkeeper.ui.search
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
@@ -13,17 +16,107 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.vijay.cardkeeper.ui.viewmodel.SearchViewModel
 import com.vijay.cardkeeper.data.model.SearchResult
+import com.vijay.cardkeeper.ui.viewmodel.SearchViewModel
+
+internal val SEARCH_CATEGORY_CHIPS = listOf("Finance", "Identity", "Passports", "Rewards")
+
+/**
+ * Formats a raw [SearchResult.type] / [SearchResult.originalType] value into a human-readable
+ * `CategoryBadge` label. Unknown or blank values fall back safely to title-cased text or
+ * `"Document"`.
+ */
+fun formatCategoryBadgeLabel(type: String, originalType: String? = null): String {
+    val raw = originalType?.takeIf { it.isNotBlank() } ?: type
+    if (raw.isBlank()) return "Document"
+    return when (raw.trim().uppercase().replace('-', '_').replace(' ', '_')) {
+        "CREDIT_CARD" -> "Credit Card"
+        "DEBIT_CARD" -> "Debit Card"
+        "ATM_CARD" -> "ATM Card"
+        "BANK_ACCOUNT" -> "Bank Account"
+        "FINANCE" -> "Finance"
+        "DRIVER_LICENSE", "DRIVERS_LICENSE" -> "Driver License"
+        "STATE_ID" -> "State ID"
+        "SSN" -> "SSN"
+        "MEDICAL_INSURANCE", "INSURANCE_MEDICAL" -> "Medical Insurance"
+        "DENTAL_INSURANCE", "INSURANCE_DENTAL" -> "Dental Insurance"
+        "EYE_INSURANCE", "VISION_INSURANCE", "INSURANCE_EYE" -> "Eye Insurance"
+        "IDENTITY" -> "Identity"
+        "PASSPORT" -> "Passport"
+        "GREEN_CARD", "GREENCARD" -> "Green Card"
+        "AADHAR", "AADHAAR", "AADHAR_CARD", "AADHAAR_CARD" -> "Aadhaar Card"
+        "PAN", "PAN_CARD", "PANCARD" -> "PAN Card"
+        "GIFT_CARD", "GIFTCARD" -> "Gift Card"
+        "REWARD_CARD", "REWARDS_CARD" -> "Rewards Card"
+        "REWARDS" -> "Rewards"
+        "LIBRARY_CARD", "LIBRARY" -> "Library Card"
+        "MEMBERSHIP", "MEMBERSHIP_CARD" -> "Membership"
+        else ->
+                raw.trim()
+                        .split('_', '-', ' ')
+                        .filter { it.isNotEmpty() }
+                        .joinToString(" ") { word ->
+                            word.lowercase().replaceFirstChar { ch -> ch.uppercase() }
+                        }
+                        .ifEmpty { "Document" }
+    }
+}
+
+/**
+ * Returns `true` when [result] belongs to [selectedCategory], or when [selectedCategory] is
+ * `null`/blank.
+ */
+fun matchesCategoryFilter(result: SearchResult, selectedCategory: String?): Boolean {
+    if (selectedCategory.isNullOrBlank()) return true
+    val typeNorm = result.type.trim().lowercase()
+    val origNorm = result.originalType?.trim()?.uppercase().orEmpty()
+    return when (selectedCategory.trim().lowercase()) {
+        "finance" ->
+                typeNorm == "finance" ||
+                        origNorm in setOf("CREDIT_CARD", "DEBIT_CARD", "ATM_CARD", "BANK_ACCOUNT")
+        "identity" ->
+                typeNorm in setOf("identity", "green card", "aadhar", "aadhaar", "pan card") ||
+                        origNorm in
+                                setOf(
+                                        "DRIVER_LICENSE",
+                                        "DRIVERS_LICENSE",
+                                        "STATE_ID",
+                                        "SSN",
+                                        "GREEN_CARD",
+                                        "AADHAR",
+                                        "PAN_CARD",
+                                        "MEDICAL_INSURANCE",
+                                        "DENTAL_INSURANCE",
+                                        "EYE_INSURANCE",
+                                        "INSURANCE_MEDICAL",
+                                        "INSURANCE_DENTAL",
+                                        "INSURANCE_EYE"
+                                )
+        "passports", "passport" -> typeNorm in setOf("passport", "passports") || origNorm == "PASSPORT"
+        "rewards", "reward" ->
+                typeNorm in setOf("rewards", "gift card") ||
+                        origNorm in
+                                setOf(
+                                        "GIFT_CARD",
+                                        "REWARD_CARD",
+                                        "REWARDS_CARD",
+                                        "LIBRARY_CARD",
+                                        "MEMBERSHIP"
+                                )
+        else -> result.type.equals(selectedCategory.trim(), ignoreCase = true)
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,7 +127,13 @@ fun SearchScreen(
 ) {
     val searchQuery by viewModel.searchQuery.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
     val focusRequester = remember { FocusRequester() }
+
+    val filteredResults =
+            remember(searchResults, selectedCategory) {
+                searchResults.filter { matchesCategoryFilter(it, selectedCategory) }
+            }
 
     // Auto-focus the search field when the screen opens
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -58,16 +157,24 @@ fun SearchScreen(
                                                     unfocusedIndicatorColor = Color.Transparent,
                                             ),
                                     leadingIcon = {
-                                        Icon(Icons.Default.Search, contentDescription = null)
+                                        Icon(Icons.Default.Search, contentDescription = "Search")
                                     },
                                     trailingIcon = {
                                         if (searchQuery.isNotEmpty()) {
                                             IconButton(
-                                                    onClick = { viewModel.onSearchQueryChange("") }
+                                                    onClick = {
+                                                        selectedCategory = null
+                                                        viewModel.onSearchQueryChange("")
+                                                    },
+                                                    modifier =
+                                                            Modifier.defaultMinSize(
+                                                                    minWidth = 48.dp,
+                                                                    minHeight = 48.dp
+                                                            )
                                             ) {
                                                 Icon(
                                                         Icons.Default.Clear,
-                                                        contentDescription = "Clear"
+                                                        contentDescription = "Clear search"
                                                 )
                                             }
                                         }
@@ -76,7 +183,14 @@ fun SearchScreen(
                             )
                         },
                         navigationIcon = {
-                            IconButton(onClick = onNavigateBack) {
+                            IconButton(
+                                    onClick = onNavigateBack,
+                                    modifier =
+                                            Modifier.defaultMinSize(
+                                                    minWidth = 48.dp,
+                                                    minHeight = 48.dp
+                                            )
+                            ) {
                                 Icon(
                                         Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = "Back"
@@ -87,29 +201,72 @@ fun SearchScreen(
             }
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            if (searchQuery.length < 2 && searchResults.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (searchQuery.length < 2 && filteredResults.isEmpty()) {
+                Column(
+                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                ) {
                     Text(
-                            text = "Enter at least 2 characters to search",
+                            text =
+                                    if (selectedCategory != null) {
+                                        "Filtering by $selectedCategory — enter at least 2 characters to search"
+                                    } else {
+                                        "Enter at least 2 characters or choose a category"
+                                    },
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
                     )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp)
+                    ) {
+                        items(SEARCH_CATEGORY_CHIPS) { category ->
+                            FilterChip(
+                                    selected = selectedCategory == category,
+                                    onClick = {
+                                        selectedCategory =
+                                                if (selectedCategory == category) null
+                                                else category
+                                    },
+                                    label = { Text(category) },
+                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                            )
+                        }
+                    }
                 }
-            } else if (searchResults.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            } else if (filteredResults.isEmpty()) {
+                Column(
+                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                ) {
                     Text(
-                            text = "No results found for \"$searchQuery\"",
+                            text = "No cards or documents match '$searchQuery'.",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
                     )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(
+                            onClick = {
+                                selectedCategory = null
+                                viewModel.onSearchQueryChange("")
+                            },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                    ) {
+                        Text("Clear search")
+                    }
                 }
             } else {
                 LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(searchResults) { result ->
+                    items(filteredResults) { result ->
                         SearchResultItem(
                                 result = result,
                                 onClick = { onResultClick(result.id, result.type) }
@@ -122,16 +279,37 @@ fun SearchScreen(
 }
 
 @Composable
+fun CategoryBadge(label: String, modifier: Modifier = Modifier) {
+    Surface(
+            modifier = modifier,
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
 fun SearchResultItem(result: SearchResult, onClick: () -> Unit) {
     Card(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-            colors =
-                    CardDefaults.cardColors(
-                            containerColor =
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    )
+            modifier =
+                    Modifier.fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clickable(onClick = onClick),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                         text = result.title,
@@ -144,17 +322,7 @@ fun SearchResultItem(result: SearchResult, onClick: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Surface(
-                    shape = MaterialTheme.shapes.extraSmall,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-            ) {
-                Text(
-                        text = result.type,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                )
-            }
+            CategoryBadge(label = formatCategoryBadgeLabel(result.type, result.originalType))
         }
     }
 }

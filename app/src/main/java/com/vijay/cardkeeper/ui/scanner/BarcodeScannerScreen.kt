@@ -1,6 +1,10 @@
 package com.vijay.cardkeeper.ui.scanner
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -8,6 +12,8 @@ import android.graphics.ImageFormat
 import android.graphics.Matrix
 import android.graphics.Rect
 import android.graphics.YuvImage
+import android.net.Uri
+import android.provider.Settings
 import android.util.Log
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -18,16 +24,22 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -35,6 +47,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -46,11 +60,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -58,6 +81,29 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
+
+private val ScannerScrimColor = Color(0xCC0B0F17)
+
+/**
+ * Determines whether camera permission has been permanently denied ("Don't ask again" or
+ * system-blocked after a prior request). Falls back to `false` when [shouldShowRationale]
+ * is unavailable (e.g. missing [Activity] context).
+ */
+internal fun isCameraPermissionPermanentlyDenied(
+        hasPermission: Boolean,
+        hasRequestedPermission: Boolean,
+        shouldShowRationale: Boolean?
+): Boolean {
+    if (hasPermission || !hasRequestedPermission) return false
+    return shouldShowRationale == false
+}
+
+private tailrec fun Context.findActivity(): Activity? =
+        when (this) {
+            is Activity -> this
+            is ContextWrapper -> baseContext.findActivity()
+            else -> null
+        }
 
 /**
  * Full-screen barcode scanner using CameraX with real-time ML Kit barcode detection. Optimized for
@@ -70,6 +116,7 @@ fun BarcodeScannerScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val activity = remember(context) { context.findActivity() }
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -77,12 +124,27 @@ fun BarcodeScannerScreen(
                         PackageManager.PERMISSION_GRANTED
         )
     }
+    var hasRequestedPermission by remember { mutableStateOf(false) }
 
     val permissionLauncher =
             rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted
                 ->
                 hasCameraPermission = granted
+                hasRequestedPermission = true
             }
+
+    // Re-check camera permission when returning from system App Settings
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasCameraPermission =
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                                PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(Unit) {
         if (!hasCameraPermission) {
@@ -91,23 +153,85 @@ fun BarcodeScannerScreen(
     }
 
     if (!hasCameraPermission) {
-        // Show permission request UI
-        Column(
-                modifier = Modifier.fillMaxSize().background(Color.Black).padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+        val shouldShowRationale =
+                activity?.let {
+                    ActivityCompat.shouldShowRequestPermissionRationale(
+                            it,
+                            Manifest.permission.CAMERA
+                    )
+                }
+        val permanentlyDenied =
+                isCameraPermissionPermanentlyDenied(
+                        hasPermission = hasCameraPermission,
+                        hasRequestedPermission = hasRequestedPermission,
+                        shouldShowRationale = shouldShowRationale
+                )
+
+        Box(
+                modifier = Modifier.fillMaxSize().background(ScannerScrimColor).padding(24.dp),
+                contentAlignment = Alignment.Center
         ) {
-            Text(
-                    "Camera permission is required to scan barcodes",
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyLarge
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
-                Text("Grant Permission")
+            Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 400.dp)
+            ) {
+                Column(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                            text = "Camera Access Needed",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                    )
+                    Text(
+                            text =
+                                    "Camera access is needed to scan cards. You can still enter details manually.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Button(
+                            onClick = {
+                                if (permanentlyDenied) {
+                                    val settingsIntent =
+                                            Intent(
+                                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                    Uri.fromParts("package", context.packageName, null)
+                                            )
+                                    try {
+                                        context.startActivity(settingsIntent)
+                                    } catch (e: Exception) {
+                                        Log.e(
+                                                "BarcodeScannerScreen",
+                                                "Failed to open app settings",
+                                                e
+                                        )
+                                    }
+                                } else {
+                                    permissionLauncher.launch(Manifest.permission.CAMERA)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+                    ) {
+                        Text(
+                                if (permanentlyDenied) "Open App Settings"
+                                else "Grant Camera Access"
+                        )
+                    }
+                    OutlinedButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+                    ) {
+                        Text("Enter Manually")
+                    }
+                }
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            Button(onClick = onDismiss) { Text("Cancel") }
         }
         return
     }
@@ -254,6 +378,30 @@ fun BarcodeScannerScreen(
                 modifier = Modifier.fillMaxSize()
         )
 
+        // Framing scrim outside the scan area
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val frameWidth = 300.dp.toPx()
+            val frameHeight = 150.dp.toPx()
+            val left = (size.width - frameWidth) / 2f
+            val top = (size.height - frameHeight) / 2f
+            val cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+            val scrimPath =
+                    Path().apply {
+                        fillType = PathFillType.EvenOdd
+                        addRect(androidx.compose.ui.geometry.Rect(Offset.Zero, size))
+                        addRoundRect(
+                                RoundRect(
+                                        left = left,
+                                        top = top,
+                                        right = left + frameWidth,
+                                        bottom = top + frameHeight,
+                                        cornerRadius = cornerRadius
+                                )
+                        )
+                    }
+            drawPath(path = scrimPath, color = ScannerScrimColor)
+        }
+
         // Scan area overlay
         Box(
                 modifier =
@@ -287,8 +435,9 @@ fun BarcodeScannerScreen(
                 modifier =
                         Modifier.align(Alignment.TopEnd)
                                 .padding(16.dp)
-                                .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(50))
-        ) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White) }
+                                .size(48.dp)
+                                .background(ScannerScrimColor, CircleShape)
+        ) { Icon(Icons.Filled.Close, contentDescription = "Close scanner", tint = Color.White) }
     }
 }
 
