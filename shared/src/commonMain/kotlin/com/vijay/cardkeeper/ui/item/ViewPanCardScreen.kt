@@ -29,6 +29,9 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.vijay.cardkeeper.data.entity.PanCard
+import com.vijay.cardkeeper.ui.common.CardImagePair
+import com.vijay.cardkeeper.ui.common.MaskedFieldRow
+import com.vijay.cardkeeper.ui.common.shouldShowCardImagePair
 import com.vijay.cardkeeper.ui.viewmodel.ViewItemViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -139,55 +142,18 @@ fun ViewPanCardScreen(
                             Spacer(modifier = Modifier.height(16.dp))
 
                             // PAN Number with masking
-                            var isPanVisible by remember { mutableStateOf(false) }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.clickable {
-                                    onCopyContent(card.panNumber, "PAN Number")
-                                }
-                            ) {
-                                val displayPan = if (isPanVisible) {
-                                    // Show full PAN with spaces for readability: ABCDE 1234 F
-                                    card.panNumber.take(5) + " " + 
-                                    card.panNumber.substring(5, 9) + " " + 
-                                    card.panNumber.takeLast(1)
-                                } else {
-                                    // Mask: show only last 4 characters
-                                    "XXXXX " + card.panNumber.takeLast(5)
-                                }
-
-                                Text(
-                                    text = displayPan,
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-
-                                // Show/Hide Button
-                                IconButton(onClick = { isPanVisible = !isPanVisible }) {
-                                    Icon(
-                                        if (isPanVisible) Icons.Filled.Visibility
-                                        else Icons.Filled.VisibilityOff,
-                                        contentDescription = if (isPanVisible) "Hide PAN" else "Show PAN"
-                                    )
-                                }
-
-                                // Copy Button
-                                IconButton(
-                                    onClick = {
-                                        onCopyContent(card.panNumber, "PAN Number")
+                            MaskedFieldRow(
+                                label = "PAN Number",
+                                value = card.panNumber,
+                                displayFormatter = { pan ->
+                                    if (pan.length == 10) {
+                                        "${pan.take(5)} ${pan.substring(5, 9)} ${pan.takeLast(1)}"
+                                    } else {
+                                        pan
                                     }
-                                ) {
-                                    Icon(
-                                        Icons.Default.ContentCopy,
-                                        "Copy PAN",
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
+                                },
+                                onCopy = { raw -> onCopyContent(raw, "PAN Number") }
+                            )
                         }
                     }
 
@@ -219,7 +185,7 @@ fun ViewPanCardScreen(
                     }
 
                     // Scanned Images
-                    if (card.frontImagePath != null || card.backImagePath != null) {
+                    if (shouldShowCardImagePair(card.frontImagePath, card.backImagePath)) {
                         Card(
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.surface
@@ -234,21 +200,11 @@ fun ViewPanCardScreen(
                                     modifier = Modifier.padding(bottom = 12.dp)
                                 )
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    card.frontImagePath?.let { path ->
-                                        PanCardImage(path, "Front", Modifier.weight(1f)) {
-                                            viewModel.setFullScreenImage(path)
-                                        }
-                                    }
-                                    card.backImagePath?.let { path ->
-                                        PanCardImage(path, "Back", Modifier.weight(1f)) {
-                                            viewModel.setFullScreenImage(path)
-                                        }
-                                    }
-                                }
+                                CardImagePair(
+                                    frontImagePath = card.frontImagePath,
+                                    backImagePath = card.backImagePath,
+                                    onImageClick = { viewModel.setFullScreenImage(it) }
+                                )
                             }
                         }
                     }
@@ -282,35 +238,5 @@ fun ViewPanCardScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PanCardImage(
-    path: String,
-    label: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val platformContext = LocalPlatformContext.current
-    Column(modifier = modifier) {
-        AsyncImage(
-            model = ImageRequest.Builder(platformContext)
-                .data(path)
-                .crossfade(true)
-                .build(),
-            contentDescription = label,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1.6f)
-                .clip(RoundedCornerShape(8.dp))
-                .clickable { onClick() },
-            contentScale = ContentScale.Crop
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)
-        )
     }
 }

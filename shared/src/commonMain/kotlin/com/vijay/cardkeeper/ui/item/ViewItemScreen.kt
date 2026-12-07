@@ -32,6 +32,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.vijay.cardkeeper.data.entity.AccountType
 import com.vijay.cardkeeper.data.entity.FinancialAccount
+import com.vijay.cardkeeper.ui.common.CardImagePair
 import com.vijay.cardkeeper.ui.common.MaskedFieldRow
 import com.vijay.cardkeeper.ui.common.formatMaskedValue
 import com.vijay.cardkeeper.ui.common.selectContrastInk
@@ -245,43 +246,11 @@ fun ViewItemScreen(
                 }
 
                 // Images
-                if (acc.frontImagePath != null || acc.backImagePath != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        acc.frontImagePath?.let { path ->
-                            Box(
-                                modifier = Modifier.clickable { viewModel.setFullScreenImage(path) }
-                            ) {
-                                // Thumbnail abstraction or just use AsyncImage?
-                                // Assuming path is local file path. Coil 3 on Android handles it.
-                                // On iOS, it needs file:// prefix probably.
-                                AsyncImage(
-                                    model = ImageRequest.Builder(platformContext)
-                                        .data(path)
-                                        .crossfade(true)
-                                        .build(),
-                                    contentDescription = "Front",
-                                    modifier = Modifier.height(100.dp),
-                                    contentScale = ContentScale.Fit
-                                )
-                            }
-                        }
-                        acc.backImagePath?.let { path ->
-                            Box(
-                                modifier = Modifier.clickable { viewModel.setFullScreenImage(path) }
-                            ) {
-                                AsyncImage(
-                                    model = ImageRequest.Builder(platformContext)
-                                        .data(path)
-                                        .crossfade(true)
-                                        .build(),
-                                    contentDescription = "Back",
-                                    modifier = Modifier.height(100.dp),
-                                    contentScale = ContentScale.Fit
-                                )
-                            }
-                        }
-                    }
-                }
+                CardImagePair(
+                    frontImagePath = acc.frontImagePath,
+                    backImagePath = acc.backImagePath,
+                    onImageClick = { viewModel.setFullScreenImage(it) }
+                )
                 
                 // Shop Logo
                 acc.logoImagePath?.let { path ->
@@ -313,21 +282,11 @@ fun ViewItemScreen(
                             
                             Text( "Tap to view full screen", style = MaterialTheme.typography.bodySmall )
                             Spacer(modifier = Modifier.height(16.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = barcodeVal,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontFamily = FontFamily.Monospace,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                IconButton( onClick = { onCopyContent(barcodeVal, "Barcode") } ) {
-                                    Icon(Icons.Filled.ContentCopy, "Copy", modifier = Modifier.size(20.dp))
-                                }
-                            }
+                            MaskedFieldRow(
+                                label = "Barcode",
+                                value = barcodeVal,
+                                onCopy = { raw -> onCopyContent(raw, "Barcode") }
+                            )
                         }
                     }
                 }
