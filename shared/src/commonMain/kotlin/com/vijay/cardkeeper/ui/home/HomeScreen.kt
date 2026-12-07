@@ -53,6 +53,7 @@ import com.vijay.cardkeeper.data.entity.IdentityDocument
 import com.vijay.cardkeeper.data.entity.InsuranceCard
 import com.vijay.cardkeeper.data.entity.Passport
 import com.vijay.cardkeeper.data.entity.GiftCard
+import com.vijay.cardkeeper.ui.common.AddItemSheet
 import com.vijay.cardkeeper.ui.common.EmptyTabState
 import com.vijay.cardkeeper.ui.common.ExpiringSoonBanner
 import com.vijay.cardkeeper.ui.viewmodel.ExpiringCategory
@@ -108,8 +109,8 @@ fun HomeScreen(
     println("CardKeeperUI: HomeScreen Composing. Tab: $selectedTab, Finance: ${bankAccounts.size}, Identity: ${identityState.size}, Passport: ${passportState.size}, GreenCard: ${greenCardState.size}, Aadhar: ${aadharCardState.size}, GiftCard: ${giftCards.size}")
 
 
-    // FAB Menu State
-    var showMenu by remember { mutableStateOf(false) }
+    // Add Item Sheet State
+    var showAddSheet by remember { mutableStateOf(false) }
 
     Scaffold(
             topBar = {
@@ -136,113 +137,8 @@ fun HomeScreen(
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },
             floatingActionButton = {
-                Box {
-                    FloatingActionButton(onClick = { showMenu = true }) {
-                        Icon(Icons.Filled.Add, "Add Item")
-                    }
-                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                        DropdownMenuItem(
-                                text = { Text("Add Credit/Debit Card") },
-                                onClick = {
-                                    showMenu = false
-                                    navigateToItemEntry(0, "CREDIT_CARD")
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Filled.CreditCard, contentDescription = null)
-                                }
-                        )
-                        DropdownMenuItem(
-                                text = { Text("Bank Account") },
-                                onClick = {
-                                    showMenu = false
-                                    navigateToItemEntry(0, "BANK_ACCOUNT")
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Filled.AccountBalance, contentDescription = null)
-                                }
-                        )
-                        DropdownMenuItem(
-                                text = { Text("Rewards Card") },
-                                onClick = {
-                                    showMenu = false
-                                    // Use category 3 for Rewards if we separate it top-level,
-                                    // or keep 0 and just set type.
-                                    // Let's use 3 to match the tabs 0,1,2,3
-                                    navigateToItemEntry(3, "REWARDS_CARD")
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Filled.CardGiftcard, contentDescription = null)
-                                }
-                        )
-                        DropdownMenuItem(
-                                text = { Text("Gift Card") },
-                                onClick = {
-                                    showMenu = false
-                                    navigateToItemEntry(6, "GIFT_CARD")
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Filled.CardGiftcard, contentDescription = null)
-                                }
-                        )
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                                text = { Text("Driver License") },
-                                onClick = {
-                                    showMenu = false
-                                    navigateToItemEntry(1, "DRIVER_LICENSE")
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Filled.DirectionsCar, contentDescription = null)
-                                }
-                        )
-                        DropdownMenuItem(
-                                text = { Text("Passport") },
-                                onClick = {
-                                    showMenu = false
-                                    navigateToItemEntry(2, "PASSPORT") // Category 2 for Passport
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Filled.AccountBox, contentDescription = null)
-                                }
-                        )
-                        DropdownMenuItem(
-                                text = { Text("Green Card") },
-                                onClick = {
-                                    showMenu = false
-                                    navigateToItemEntry(4, "GREEN_CARD")
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                            Icons.Filled.Face,
-                                            contentDescription = null
-                                    ) // Using Face as placeholder
-                                }
-                        )
-                        DropdownMenuItem(
-                                text = { Text("Aadhaar Card") },
-                                onClick = {
-                                    showMenu = false
-                                    navigateToItemEntry(5, "AADHAR")
-                                },
-                                leadingIcon = { Icon(Icons.Filled.Face, contentDescription = null) }
-                        )
-                        DropdownMenuItem(
-                                text = { Text("PAN Card") },
-                                onClick = {
-                                    showMenu = false
-                                    navigateToItemEntry(7, "PAN")
-                                },
-                                leadingIcon = { Icon(Icons.Filled.AccountBox, contentDescription = null) }
-                        )
-                        DropdownMenuItem(
-                                text = { Text("Insurance Card") },
-                                onClick = {
-                                    showMenu = false
-                                    navigateToItemEntry(8, "INSURANCE")
-                                },
-                                leadingIcon = { Icon(Icons.Filled.CreditCard, contentDescription = null) }
-                        )
-                    }
+                FloatingActionButton(onClick = { showAddSheet = true }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Add Item")
                 }
             }
     ) { innerPadding ->
@@ -301,7 +197,7 @@ fun HomeScreen(
                         EmptyTabState(
                             icon = Icons.Filled.CreditCard,
                             message = "No financial cards yet. Scan or add a card to get started.",
-                            onAddClick = { showMenu = true }
+                            onAddClick = { showAddSheet = true }
                         )
                     } else {
                         FinancialList(bankAccounts, navigateToItemView, onCopyContent)
@@ -317,7 +213,7 @@ fun HomeScreen(
                         EmptyTabState(
                             icon = Icons.Filled.Badge,
                             message = "No identity or insurance cards yet. Scan or add a document to get started.",
-                            onAddClick = { showMenu = true }
+                            onAddClick = { showAddSheet = true }
                         )
                     } else {
                         IdentityList(
@@ -339,7 +235,7 @@ fun HomeScreen(
                         EmptyTabState(
                             icon = Icons.Filled.Book,
                             message = "No passports yet. Scan or add a passport to get started.",
-                            onAddClick = { showMenu = true }
+                            onAddClick = { showAddSheet = true }
                         )
                     } else {
                         PassportList(passportState, navigateToPassportView)
@@ -350,7 +246,7 @@ fun HomeScreen(
                         EmptyTabState(
                             icon = Icons.Filled.CardGiftcard,
                             message = "No rewards or gift cards yet. Scan or add a card to get started.",
-                            onAddClick = { showMenu = true }
+                            onAddClick = { showAddSheet = true }
                         )
                     } else {
                         RewardsList(rewardsCards, giftCards, navigateToRewardsView, navigateToGiftCardView)
@@ -358,6 +254,20 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showAddSheet) {
+        AddItemSheet(
+            onDismiss = { showAddSheet = false },
+            onScanDocument = {
+                showAddSheet = false
+                navigateToItemEntry(0, "SCAN_DOCUMENT")
+            },
+            onSelectItem = { item ->
+                showAddSheet = false
+                navigateToItemEntry(item.category, item.type)
+            }
+        )
     }
 }
 

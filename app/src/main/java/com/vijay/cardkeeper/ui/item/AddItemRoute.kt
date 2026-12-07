@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -70,7 +71,7 @@ fun AddItemRoute(
 
     val item by viewModel.getItem(documentId, typeForLookup).collectAsState(initial = null)
 
-    var selectedCategory by remember { mutableIntStateOf(initialCategory) }
+    var selectedCategory by remember { mutableIntStateOf(if (initialCategory in 0..8) initialCategory else 0) }
     
     // Sync selectedCategory with loaded item
     LaunchedEffect(item) {
@@ -101,6 +102,7 @@ fun AddItemRoute(
             "DEBIT_CARD" -> AccountType.DEBIT_CARD
             "BANK_ACCOUNT" -> AccountType.BANK_ACCOUNT
             "REWARDS_CARD" -> AccountType.REWARDS_CARD
+            "SCAN_DOCUMENT" -> AccountType.CREDIT_CARD
             else -> null
         }
     }
@@ -201,6 +203,18 @@ fun AddItemRoute(
                    else if (selectedCategory == 3) rewardsState.logoPath = path
                    else if (selectedCategory == 6) giftCardState.logoPath = path
                }
+            }
+        }
+    }
+
+    // Auto-launch document scanner once when navigated via "Scan Document"
+    var hasAutoLaunchedScan by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(documentId, documentType) {
+        if (documentId == null && documentType?.uppercase() == "SCAN_DOCUMENT" && !hasAutoLaunchedScan) {
+            hasAutoLaunchedScan = true
+            scanningBack = false
+            scanner.getStartScanIntent(activity).addOnSuccessListener {
+                scannerLauncher.launch(IntentSenderRequest.Builder(it).build())
             }
         }
     }
