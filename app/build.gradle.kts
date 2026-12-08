@@ -17,8 +17,8 @@ android {
         applicationId = "com.vijay.cardkeeper"
         minSdk = 26
         targetSdk = 36
-        versionCode = 23
-        versionName = "1.0.0-alpha.25"
+        versionCode = 24
+        versionName = "1.0.0-alpha.26"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
