@@ -65,10 +65,8 @@ fun FinancialList(
 fun RewardsList(
     rewardsCards: List<RewardCard>,
     giftCards: List<GiftCard>,
-    insuranceCards: List<InsuranceCard>,
     onRewardClick: (Int) -> Unit,
-    onGiftCardClick: (Int) -> Unit,
-    onInsuranceCardClick: (Int) -> Unit
+    onGiftCardClick: (Int) -> Unit
 ) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -83,33 +81,17 @@ fun RewardsList(
                 )
             }
             items(giftCards, key = { "gc_${it.id}" }) { card -> GiftCardItem(card, onGiftCardClick) }
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-        }
-
-        if (insuranceCards.isNotEmpty()) {
-            item {
-                Text(
-                    "Insurance Cards",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            items(insuranceCards, key = { "ins_${it.id}" }) { card ->
-                InsuranceCardItem(card, onInsuranceCardClick)
-            }
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(8.dp))
+            if (rewardsCards.isNotEmpty()) {
+                item {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HorizontalDivider()
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
             }
         }
 
         if (rewardsCards.isNotEmpty()) {
-            if (giftCards.isNotEmpty() || insuranceCards.isNotEmpty()) {
+            if (giftCards.isNotEmpty()) {
                 item {
                     Text(
                         "Rewards Cards",
@@ -143,10 +125,12 @@ fun IdentityList(
     greenCardList: List<GreenCard>,
     aadharCardList: List<AadharCard>,
     panCardList: List<PanCard>,
+    insuranceCardList: List<InsuranceCard>,
     onIdentityClick: (Int) -> Unit,
     onGreenCardClick: (Int) -> Unit,
     onAadharClick: (Int) -> Unit,
-    onPanCardClick: (Int) -> Unit
+    onPanCardClick: (Int) -> Unit,
+    onInsuranceCardClick: (Int) -> Unit
 ) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -156,6 +140,18 @@ fun IdentityList(
         items(greenCardList, key = { "gc_${it.id}" }) { gc -> GreenCardItem(gc, onGreenCardClick) }
         items(aadharCardList, key = { "ad_${it.id}" }) { aadhar -> AadharCardItem(aadhar, onAadharClick) }
         items(panCardList, key = { "pan_${it.id}" }) { pan -> PanCardItem(pan, onPanCardClick) }
+        if (insuranceCardList.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Health & Insurance",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            items(insuranceCardList, key = { "ins_${it.id}" }) { card ->
+                InsuranceCardItem(card, onInsuranceCardClick)
+            }
+        }
     }
 }
 
