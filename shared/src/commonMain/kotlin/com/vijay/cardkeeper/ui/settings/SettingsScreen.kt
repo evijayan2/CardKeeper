@@ -1,5 +1,6 @@
 package com.vijay.cardkeeper.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -25,6 +26,7 @@ import com.vijay.cardkeeper.ui.viewmodel.SettingsViewModel
 fun SettingsScreen(
     navigateBack: () -> Unit,
     viewModel: SettingsViewModel,
+    appVersion: String = "",
     onNotificationToggle: ((Boolean) -> Unit)? = null,
     onExport: ((String) -> Unit)? = null,
     onImport: ((String) -> Unit)? = null
@@ -40,6 +42,14 @@ fun SettingsScreen(
 
     val showPasswordDialog = remember { mutableStateOf(false) }
     val isExportOperation = remember { mutableStateOf(true) }
+    val showAboutDialog = remember { mutableStateOf(false) }
+
+    if (showAboutDialog.value) {
+        AboutDialog(
+            appVersion = appVersion,
+            onDismiss = { showAboutDialog.value = false }
+        )
+    }
 
     if (showPasswordDialog.value) {
         PasswordDialog(
@@ -238,8 +248,96 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            HorizontalDivider()
+
+            // About
+            AboutSection(
+                appVersion = appVersion,
+                onClick = { showAboutDialog.value = true }
+            )
         }
     }
+}
+
+@Composable
+fun AboutSection(
+    appVersion: String,
+    onClick: () -> Unit
+) {
+    SettingsSection(title = "About") {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clickable(onClick = onClick)
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "About Kards",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    text = "Developed by ImpactFlow Labs LLC",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = formatAboutRowVersion(appVersion),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+fun formatAboutRowVersion(versionName: String?): String {
+    val trimmed = versionName?.trim().orEmpty()
+    return if (trimmed.isEmpty()) "Version —" else "v$trimmed"
+}
+
+fun formatAboutDialogVersion(versionName: String?): String {
+    val trimmed = versionName?.trim().orEmpty()
+    return if (trimmed.isEmpty()) "Version —" else "Version $trimmed"
+}
+
+@Composable
+fun AboutDialog(
+    appVersion: String,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Kards") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = formatAboutDialogVersion(appVersion),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "Offline-first encrypted personal document vault.",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    text = "Developed by ImpactFlow Labs LLC",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        }
+    )
 }
 
 @Composable

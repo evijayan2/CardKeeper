@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -20,6 +21,11 @@ fun SettingsRoute(
     onImport: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val appVersion = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+        }.getOrDefault("")
+    }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -31,6 +37,7 @@ fun SettingsRoute(
     com.vijay.cardkeeper.ui.settings.SettingsScreen(
         navigateBack = navigateBack,
         viewModel = viewModel,
+        appVersion = appVersion,
         onExport = onExport,
         onImport = onImport,
         onNotificationToggle = { enabled ->
