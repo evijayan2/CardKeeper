@@ -50,16 +50,15 @@ class AppNavigationTest {
 
     @Test
     fun addItem_opensAddItemScreen() {
-        // Click FAB (Floating Action Button) to open the menu
+        // Click FAB (Floating Action Button) to open AddItemSheet
         composeTestRule.onNodeWithContentDescription("Add Item").performClick()
 
-        // Verify the dropdown menu appears with options
-        // We'll click the first option: "Add Credit/Debit Card"
-        composeTestRule.onNodeWithText("Add Credit/Debit Card").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Add Credit/Debit Card").performClick()
+        // Verify AddItemSheet appears with "Scan Document" and category tiles
+        composeTestRule.onNodeWithText("Scan Document").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Credit / Debit Card").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Credit / Debit Card").performClick()
 
-        // Verify we navigated to the Add Item screen with the correct title
-        // The title for this selection is "Add Credit/Debit Card"
-        composeTestRule.onNodeWithText("Add Credit/Debit Card").assertIsDisplayed()
+        // Verify we navigated to the Add Item screen with the direct form title
+        composeTestRule.onNodeWithText("Add Financial Account").assertIsDisplayed()
     }
 }

@@ -1,29 +1,23 @@
 package com.vijay.cardkeeper.ui.home
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +39,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.vijay.cardkeeper.ui.common.AddItemSheet
+import com.vijay.cardkeeper.ui.common.EmptyTabState
+import com.vijay.cardkeeper.ui.common.ExpiringSoonBanner
+import com.vijay.cardkeeper.ui.viewmodel.ExpiringCategory
 import com.vijay.cardkeeper.ui.viewmodel.HomeViewModel
 import kards.shared.generated.resources.Res
 import kards.shared.generated.resources.ic_app_logo_1
@@ -79,7 +77,10 @@ fun HomeScreen(
     val panCardState by viewModel.panCards.collectAsState()
     val insuranceCards by viewModel.insuranceCards.collectAsState()
     val giftCards by viewModel.giftCards.collectAsState()
+    val expiringSoonItems by viewModel.expiringSoonItems.collectAsState()
+    var isBannerDismissed by remember(expiringSoonItems) { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableStateOf(initialTab ?: 0) }
+    var showAddSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(initialTab) {
         if (initialTab != null && initialTab >= 0) {
@@ -88,7 +89,6 @@ fun HomeScreen(
     }
 
     val tabs = listOf("Finance", "Identity", "Passports", "Rewards")
-    var showMenu by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -115,11 +115,9 @@ fun HomeScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            HomeAddFabMenu(
-                expanded = showMenu,
-                onExpandedChange = { showMenu = it },
-                onSelectEntry = navigateToItemEntry
-            )
+            FloatingActionButton(onClick = { showAddSheet = true }) {
+                Icon(Icons.Filled.Add, contentDescription = "Add Item")
+            }
         }
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
@@ -152,69 +150,101 @@ fun HomeScreen(
                 }
             }
 
+            if (expiringSoonItems.isNotEmpty() && !isBannerDismissed) {
+                val soonest = expiringSoonItems.first()
+                ExpiringSoonBanner(
+                    expiringCount = expiringSoonItems.size,
+                    soonestTitle = soonest.title,
+                    onClick = {
+                        when (soonest.category) {
+                            ExpiringCategory.FINANCIAL -> navigateToItemView(soonest.id)
+                            ExpiringCategory.IDENTITY -> navigateToIdentityView(soonest.id)
+                            ExpiringCategory.PASSPORT -> navigateToPassportView(soonest.id)
+                            ExpiringCategory.GREEN_CARD -> navigateToGreenCardView(soonest.id)
+                            ExpiringCategory.INSURANCE -> navigateToInsuranceView(soonest.id)
+                        }
+                    },
+                    onDismiss = { isBannerDismissed = true },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+
             when (selectedTab) {
-                0 -> FinancialList(bankAccounts, navigateToItemView, onCopyContent)
-                1 -> IdentityList(
-                    identityState,
-                    greenCardState,
-                    aadharCardState,
-                    panCardState,
-                    navigateToIdentityView,
-                    navigateToGreenCardView,
-                    navigateToAadharView,
-                    navigateToPanCardView
-                )
-                2 -> PassportList(passportState, navigateToPassportView)
-                3 -> RewardsList(
-                    rewardsCards,
-                    giftCards,
-                    insuranceCards,
-                    navigateToRewardsView,
-                    navigateToGiftCardView,
-                    navigateToInsuranceView
-                )
+                0 -> {
+                    if (bankAccounts.isEmpty()) {
+                        EmptyTabState(
+                            icon = Icons.Filled.CreditCard,
+                            message = "No financial cards yet. Scan or add a card to get started.",
+                            onAddClick = { showAddSheet = true }
+                        )
+                    } else {
+                        FinancialList(bankAccounts, navigateToItemView, onCopyContent)
+                    }
+                }
+                1 -> {
+                    val isIdentityEmpty = identityState.isEmpty() &&
+                        greenCardState.isEmpty() &&
+                        aadharCardState.isEmpty() &&
+                        panCardState.isEmpty() &&
+                        insuranceCards.isEmpty()
+                    if (isIdentityEmpty) {
+                        EmptyTabState(
+                            icon = Icons.Filled.Badge,
+                            message = "No identity or insurance cards yet. Scan or add a document to get started.",
+                            onAddClick = { showAddSheet = true }
+                        )
+                    } else {
+                        IdentityList(
+                            identityList = identityState,
+                            greenCardList = greenCardState,
+                            aadharCardList = aadharCardState,
+                            panCardList = panCardState,
+                            insuranceCardList = insuranceCards,
+                            onIdentityClick = navigateToIdentityView,
+                            onGreenCardClick = navigateToGreenCardView,
+                            onAadharClick = navigateToAadharView,
+                            onPanCardClick = navigateToPanCardView,
+                            onInsuranceCardClick = navigateToInsuranceView
+                        )
+                    }
+                }
+                2 -> {
+                    if (passportState.isEmpty()) {
+                        EmptyTabState(
+                            icon = Icons.Filled.Book,
+                            message = "No passports yet. Scan or add a passport to get started.",
+                            onAddClick = { showAddSheet = true }
+                        )
+                    } else {
+                        PassportList(passportState, navigateToPassportView)
+                    }
+                }
+                3 -> {
+                    if (rewardsCards.isEmpty() && giftCards.isEmpty()) {
+                        EmptyTabState(
+                            icon = Icons.Filled.CardGiftcard,
+                            message = "No rewards or gift cards yet. Scan or add a card to get started.",
+                            onAddClick = { showAddSheet = true }
+                        )
+                    } else {
+                        RewardsList(rewardsCards, giftCards, navigateToRewardsView, navigateToGiftCardView)
+                    }
+                }
             }
         }
     }
-}
 
-@Composable
-private fun HomeAddFabMenu(
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    onSelectEntry: (Int, String?) -> Unit
-) {
-    val entries = listOf(
-        Triple("Add Credit/Debit Card", 0 to "CREDIT_CARD", Icons.Filled.CreditCard),
-        Triple("Bank Account", 0 to "BANK_ACCOUNT", Icons.Filled.AccountBalance),
-        Triple("Rewards Card", 3 to "REWARDS_CARD", Icons.Filled.CardGiftcard),
-        Triple("Gift Card", 6 to "GIFT_CARD", Icons.Filled.CardGiftcard),
-        Triple("Driver License", 1 to "DRIVER_LICENSE", Icons.Filled.DirectionsCar),
-        Triple("Passport", 2 to "PASSPORT", Icons.Filled.AccountBox),
-        Triple("Green Card", 4 to "GREEN_CARD", Icons.Filled.Badge),
-        Triple("Aadhaar Card", 5 to "AADHAR", Icons.Filled.Badge),
-        Triple("PAN Card", 7 to "PAN", Icons.Filled.AccountBox),
-        Triple("Insurance Card", 8 to "INSURANCE", Icons.Filled.MedicalServices)
-    )
-
-    Box {
-        FloatingActionButton(onClick = { onExpandedChange(true) }) {
-            Icon(Icons.Filled.Add, contentDescription = "Add Item")
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { onExpandedChange(false) }) {
-            entries.forEachIndexed { index, (label, target, icon) ->
-                if (index == 4) {
-                    HorizontalDivider()
-                }
-                DropdownMenuItem(
-                    text = { Text(label) },
-                    onClick = {
-                        onExpandedChange(false)
-                        onSelectEntry(target.first, target.second)
-                    },
-                    leadingIcon = { Icon(icon, contentDescription = null) }
-                )
+    if (showAddSheet) {
+        AddItemSheet(
+            onDismiss = { showAddSheet = false },
+            onScanDocument = {
+                showAddSheet = false
+                navigateToItemEntry(0, "SCAN_DOCUMENT")
+            },
+            onSelectItem = { item ->
+                showAddSheet = false
+                navigateToItemEntry(item.category, item.type)
             }
-        }
+        )
     }
 }
