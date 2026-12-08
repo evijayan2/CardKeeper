@@ -29,6 +29,9 @@ import kards.shared.generated.resources.Res
 import kards.shared.generated.resources.ic_flag_usa
 import kards.shared.generated.resources.ic_flag_india
 import com.vijay.cardkeeper.data.entity.Passport
+import com.vijay.cardkeeper.ui.common.CardImagePair
+import com.vijay.cardkeeper.ui.common.MaskedFieldRow
+import com.vijay.cardkeeper.ui.common.formatMaskedValue
 import com.vijay.cardkeeper.ui.viewmodel.ViewItemViewModel
 import org.jetbrains.compose.resources.painterResource
 
@@ -157,39 +160,27 @@ fun ViewPassportScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // Copyable Passport Number
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable {
-                                onCopyContent(pass.passportNumber, "Passport Number")
-                            }
-                        ) {
-                            Text(
-                                text = pass.passportNumber,
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                imageVector = Icons.Default.ContentCopy,
-                                contentDescription = "Copy",
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        // Masked Passport Number in Header
+                        Text(
+                            text = formatMaskedValue(pass.passportNumber),
+                            style = MaterialTheme.typography.titleLarge
+                        )
                     }
                 }
 
                 // Images Side-by-Side
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    pass.frontImagePath?.let { path ->
-                        PassportImage(path, "Front", Modifier.weight(1f)) { viewModel.setFullScreenImage(path) }
-                    }
-                    pass.backImagePath?.let { path ->
-                        PassportImage(path, "Back", Modifier.weight(1f)) { viewModel.setFullScreenImage(path) }
-                    }
+                CardImagePair(
+                    frontImagePath = pass.frontImagePath,
+                    backImagePath = pass.backImagePath,
+                    onImageClick = { viewModel.setFullScreenImage(it) }
+                )
+
+                if (pass.passportNumber.isNotBlank()) {
+                    MaskedFieldRow(
+                        label = "Passport Number",
+                        value = pass.passportNumber,
+                        onCopy = { raw -> onCopyContent(raw, "Passport Number") }
+                    )
                 }
 
                 // Personal Details

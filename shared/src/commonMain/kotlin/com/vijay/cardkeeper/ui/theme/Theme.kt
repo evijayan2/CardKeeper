@@ -5,30 +5,42 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import com.vijay.cardkeeper.ui.theme.DarkBackground
-import com.vijay.cardkeeper.ui.theme.CardSurface
-import com.vijay.cardkeeper.ui.theme.TextPrimary
-import com.vijay.cardkeeper.ui.theme.LightBackground
-import com.vijay.cardkeeper.ui.theme.LightSurface
-import com.vijay.cardkeeper.ui.theme.LightOnBackground
+import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80,
-    background = DarkBackground,
-    surface = CardSurface,
-    onBackground = TextPrimary
+val DarkColorScheme = darkColorScheme(
+    primary = DarkPrimary,
+    onPrimary = DarkOnPrimary,
+    secondary = DarkAccent,
+    onSecondary = DarkOnAccent,
+    tertiary = DarkAccent,
+    onTertiary = DarkOnAccent,
+    background = DarkSurfaceBase,
+    onBackground = DarkInkPrimary,
+    surface = DarkSurfaceRaised,
+    onSurface = DarkInkPrimary,
+    surfaceVariant = DarkSurfaceSunken,
+    onSurfaceVariant = DarkInkSecondary,
+    error = DarkDanger,
+    onError = DarkSurfaceBase,
+    outline = DarkBorderHairline
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40,
-    background = LightBackground,
-    surface = LightSurface,
-    onBackground = LightOnBackground,
-    onSurface = LightOnBackground
+val LightColorScheme = lightColorScheme(
+    primary = LightPrimary,
+    onPrimary = LightOnPrimary,
+    secondary = LightAccent,
+    onSecondary = LightOnAccent,
+    tertiary = LightAccent,
+    onTertiary = LightOnAccent,
+    background = LightSurfaceBase,
+    onBackground = LightInkPrimary,
+    surface = LightSurfaceRaised,
+    onSurface = LightInkPrimary,
+    surfaceVariant = LightSurfaceSunken,
+    onSurfaceVariant = LightInkSecondary,
+    error = LightDanger,
+    onError = Color.White,
+    outline = LightBorderHairline
 )
 
 @Composable

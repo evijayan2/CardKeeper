@@ -29,6 +29,9 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.vijay.cardkeeper.data.entity.GiftCard
+import com.vijay.cardkeeper.ui.common.CardImagePair
+import com.vijay.cardkeeper.ui.common.MaskedFieldRow
+import com.vijay.cardkeeper.ui.common.shouldShowCardImagePair
 import com.vijay.cardkeeper.ui.viewmodel.ViewItemViewModel
 import com.vijay.cardkeeper.util.LogoUtils
 
@@ -170,72 +173,21 @@ fun ViewGiftCardScreen(
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 
-                                // Data + Copy Row
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 8.dp)
-                                        .padding(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically, 
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        text = card.qrCode!!.trim(),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontFamily = FontFamily.Monospace,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    val clipboardManager = LocalClipboardManager.current
-                                    IconButton(
-                                        onClick = {
-                                            clipboardManager.setText(AnnotatedString(card.qrCode!!.trim()))
-                                        },
-                                        modifier = Modifier.size(24.dp).padding(start = 8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.ContentCopy,
-                                            contentDescription = "Copy",
-                                            modifier = Modifier.size(16.dp),
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
+                                MaskedFieldRow(
+                                    label = "QR Code",
+                                    value = card.qrCode!!.trim(),
+                                    onCopy = { raw -> onCopyContent(raw.trim(), "QR Code") }
+                                )
 
                             } else if (!card.barcode.isNullOrEmpty()) {
                                 barcodeContent(card.barcode!!, card.barcodeFormat)
                                 Spacer(modifier = Modifier.height(8.dp))
-                                
-                                // Data + Copy Row
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 8.dp)
-                                        .padding(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        text = card.barcode!!.trim(),
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        fontFamily = FontFamily.Monospace,
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    val clipboardManager = LocalClipboardManager.current
-                                    IconButton(
-                                        onClick = {
-                                            clipboardManager.setText(AnnotatedString(card.barcode!!.trim()))
-                                        },
-                                        modifier = Modifier.size(24.dp).padding(start = 8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.ContentCopy,
-                                            contentDescription = "Copy",
-                                            modifier = Modifier.size(16.dp),
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
+
+                                MaskedFieldRow(
+                                    label = "Barcode",
+                                    value = card.barcode!!.trim(),
+                                    onCopy = { raw -> onCopyContent(raw.trim(), "Barcode") }
+                                )
                             }
                         }
                     }
@@ -243,26 +195,20 @@ fun ViewGiftCardScreen(
 
                 // 3. Details Card
                 if (card.cardNumber.isNotBlank() || !card.pin.isNullOrEmpty()) {
-                    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            if (card.cardNumber.isNotBlank()) {
-                                DetailRow(
-                                    label = "Gift Card Code",
-                                    value = card.cardNumber,
-                                    isCopyable = true,
-                                    onCopy = { onCopyContent(card.cardNumber, "Gift Card Code") },
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                            if (!card.pin.isNullOrEmpty()) {
-                                DetailRow(
-                                    label = "PIN",
-                                    value = card.pin,
-                                    isCopyable = true,
-                                    onCopy = { onCopyContent(card.pin!!, "PIN") },
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (card.cardNumber.isNotBlank()) {
+                            MaskedFieldRow(
+                                label = "Gift Card Code",
+                                value = card.cardNumber,
+                                onCopy = { raw -> onCopyContent(raw, "Gift Card Code") }
+                            )
+                        }
+                        if (!card.pin.isNullOrEmpty()) {
+                            MaskedFieldRow(
+                                label = "PIN",
+                                value = card.pin!!,
+                                onCopy = { raw -> onCopyContent(raw, "PIN") }
+                            )
                         }
                     }
                 }
@@ -278,43 +224,13 @@ fun ViewGiftCardScreen(
                 }
 
                 // 5. Images Thumbnail Row
-                if (card.frontImagePath != null || card.backImagePath != null) {
+                if (shouldShowCardImagePair(card.frontImagePath, card.backImagePath)) {
                     Text("Card Images", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        card.frontImagePath?.let { path ->
-                            Box(
-                                modifier = Modifier.weight(1f).clickable { viewModel.setFullScreenImage(path) }
-                            ) {
-                                AsyncImage(
-                                    model = ImageRequest.Builder(platformContext)
-                                        .data(path)
-                                        .crossfade(true)
-                                        .build(),
-                                    contentDescription = "Front",
-                                    modifier = Modifier.fillMaxWidth().height(100.dp),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
-                        }
-                        if (card.frontImagePath == null) Spacer(modifier = Modifier.weight(1f))
-
-                        card.backImagePath?.let { path ->
-                            Box(
-                                modifier = Modifier.weight(1f).clickable { viewModel.setFullScreenImage(path) }
-                            ) {
-                                AsyncImage(
-                                    model = ImageRequest.Builder(platformContext)
-                                        .data(path)
-                                        .crossfade(true)
-                                        .build(),
-                                    contentDescription = "Back",
-                                    modifier = Modifier.fillMaxWidth().height(100.dp),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
-                        }
-                        if (card.backImagePath == null) Spacer(modifier = Modifier.weight(1f))
-                    }
+                    CardImagePair(
+                        frontImagePath = card.frontImagePath,
+                        backImagePath = card.backImagePath,
+                        onImageClick = { viewModel.setFullScreenImage(it) }
+                    )
                 }
 
                 // Full Screen Image Dialog

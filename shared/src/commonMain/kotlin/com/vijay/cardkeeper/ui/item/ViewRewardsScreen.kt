@@ -28,7 +28,9 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import com.vijay.cardkeeper.ui.home.DashboardImageThumbnail
+import com.vijay.cardkeeper.ui.common.CardImagePair
+import com.vijay.cardkeeper.ui.common.MaskedFieldRow
+import com.vijay.cardkeeper.ui.common.shouldShowCardImagePair
 import com.vijay.cardkeeper.ui.viewmodel.ViewItemViewModel
 import com.vijay.cardkeeper.util.LogoUtils
 
@@ -147,16 +149,17 @@ fun ViewRewardsScreen(
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(16.dp))
-                            rc.barcode?.let {
-                                Text(
-                                    text = it,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
+                            Spacer(modifier = Modifier.height(12.dp))
                         }
                     }
+                }
+
+                if (!rc.barcode.isNullOrBlank()) {
+                    MaskedFieldRow(
+                        label = "Barcode",
+                        value = rc.barcode!!,
+                        onCopy = null
+                    )
                 }
 
                 // Details Section
@@ -189,24 +192,13 @@ fun ViewRewardsScreen(
                 }
 
                 // Card Images
-                if (rc.frontImagePath != null || rc.backImagePath != null) {
+                if (shouldShowCardImagePair(rc.frontImagePath, rc.backImagePath)) {
                     Text("Card Images", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        rc.frontImagePath?.let { path ->
-                            Box(modifier = Modifier.weight(1f).clickable {
-                                viewModel.setFullScreenImage(path)
-                            }) {
-                                DashboardImageThumbnail(path = path, label = "Front")
-                            }
-                        }
-                        rc.backImagePath?.let { path ->
-                            Box(modifier = Modifier.weight(1f).clickable {
-                                viewModel.setFullScreenImage(path)
-                            }) {
-                                DashboardImageThumbnail(path = path, label = "Back")
-                            }
-                        }
-                    }
+                    CardImagePair(
+                        frontImagePath = rc.frontImagePath,
+                        backImagePath = rc.backImagePath,
+                        onImageClick = { viewModel.setFullScreenImage(it) }
+                    )
                 }
 
                 // Full Screen Image Dialog

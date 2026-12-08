@@ -26,6 +26,9 @@ import kards.shared.generated.resources.Res
 import kards.shared.generated.resources.ic_flag_usa
 import kards.shared.generated.resources.ic_flag_india
 import com.vijay.cardkeeper.data.entity.IdentityDocument
+import com.vijay.cardkeeper.ui.common.CardImagePair
+import com.vijay.cardkeeper.ui.common.MaskedFieldRow
+import com.vijay.cardkeeper.ui.common.formatMaskedValue
 import com.vijay.cardkeeper.ui.viewmodel.ViewItemViewModel
 import com.vijay.cardkeeper.util.StateUtils
 import org.jetbrains.compose.resources.painterResource
@@ -124,7 +127,7 @@ fun ViewIdentityScreen(
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Doc #: ${doc.docNumber}",
+                                text = "Doc #: ${formatMaskedValue(doc.docNumber)}",
                                 style = MaterialTheme.typography.bodyLarge
                             )
                         }
@@ -189,20 +192,18 @@ fun ViewIdentityScreen(
                 }
 
                 // Images
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    doc.frontImagePath?.let { path ->
-                        IdentityImage(path, "Front", Modifier.weight(1f)) { 
-                            viewModel.setFullScreenImage(path) 
-                        }
-                    }
-                    doc.backImagePath?.let { path ->
-                        IdentityImage(path, "Back", Modifier.weight(1f)) { 
-                            viewModel.setFullScreenImage(path) 
-                        }
-                    }
+                CardImagePair(
+                    frontImagePath = doc.frontImagePath,
+                    backImagePath = doc.backImagePath,
+                    onImageClick = { viewModel.setFullScreenImage(it) }
+                )
+
+                if (doc.docNumber.isNotBlank()) {
+                    MaskedFieldRow(
+                        label = "Document Number",
+                        value = doc.docNumber,
+                        onCopy = null
+                    )
                 }
 
                 // Details List

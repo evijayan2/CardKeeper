@@ -23,6 +23,9 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.vijay.cardkeeper.data.entity.GreenCard
+import com.vijay.cardkeeper.ui.common.CardImagePair
+import com.vijay.cardkeeper.ui.common.MaskedFieldRow
+import com.vijay.cardkeeper.ui.common.formatMaskedValue
 import com.vijay.cardkeeper.ui.viewmodel.ViewItemViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,40 +110,19 @@ fun ViewGreenCardScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable {
-                                onCopyContent(gc.uscisNumber, "USCIS Number")
-                            }
-                        ) {
-                            Text(text = gc.uscisNumber, style = MaterialTheme.typography.titleLarge)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                Icons.Default.ContentCopy,
-                                "Copy",
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = formatMaskedValue(gc.uscisNumber),
+                            style = MaterialTheme.typography.titleLarge
+                        )
                     }
                 }
 
                 // Images
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    gc.frontImagePath?.let { path ->
-                        GreenCardImage(path, "Front", Modifier.weight(1f)) {
-                            viewModel.setFullScreenImage(path)
-                        }
-                    }
-                    gc.backImagePath?.let { path ->
-                        GreenCardImage(path, "Back", Modifier.weight(1f)) { 
-                            viewModel.setFullScreenImage(path) 
-                        }
-                    }
-                }
+                CardImagePair(
+                    frontImagePath = gc.frontImagePath,
+                    backImagePath = gc.backImagePath,
+                    onImageClick = { viewModel.setFullScreenImage(it) }
+                )
 
                 // Details Sections
                 SectionHeader("Holder Information")
@@ -152,7 +134,13 @@ fun ViewGreenCardScreen(
 
                 SectionHeader("Card Information")
                 DetailRow("Category", gc.category)
-                DetailRow("USCIS#", gc.uscisNumber)
+                if (gc.uscisNumber.isNotBlank()) {
+                    MaskedFieldRow(
+                        label = "USCIS#",
+                        value = gc.uscisNumber,
+                        onCopy = { raw -> onCopyContent(raw, "USCIS Number") }
+                    )
+                }
                 DetailRow("Resident Since", gc.residentSince)
                 DetailRow("Card Expires", gc.expiryDate)
             } ?: run {
@@ -184,31 +172,5 @@ fun ViewGreenCardScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun GreenCardImage(
-    path: String,
-    label: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val platformContext = LocalPlatformContext.current
-    Column(modifier = modifier) {
-        AsyncImage(
-            model = ImageRequest.Builder(platformContext)
-                .data(path)
-                .crossfade(true)
-                .build(),
-            contentDescription = label,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1.5f).clickable { onClick() },
-            contentScale = ContentScale.Crop
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
     }
 }

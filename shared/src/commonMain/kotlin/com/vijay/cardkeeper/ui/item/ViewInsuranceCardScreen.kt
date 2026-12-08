@@ -23,6 +23,9 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.vijay.cardkeeper.data.entity.InsuranceCard
+import com.vijay.cardkeeper.ui.common.CardImagePair
+import com.vijay.cardkeeper.ui.common.MaskedFieldRow
+import com.vijay.cardkeeper.ui.common.formatMaskedValue
 import com.vijay.cardkeeper.ui.viewmodel.ViewItemViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -128,52 +131,44 @@ fun ViewInsuranceCardScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Copyable Policy Number
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clickable {
-                            onCopyContent(card.policyNumber, "Policy Number")
-                        }
-                    ) {
-                        Text(
-                            text = card.policyNumber,
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = Icons.Default.ContentCopy,
-                            contentDescription = "Copy",
-                            modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    // Masked Policy Number in Header
+                    Text(
+                        text = formatMaskedValue(card.policyNumber),
+                        style = MaterialTheme.typography.titleLarge
+                    )
                 }
             }
 
             // Images Side-by-Side
-            if (card.frontImagePath != null || card.backImagePath != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    card.frontImagePath?.let { path ->
-                        InsuranceCardImage(path, "Front", Modifier.weight(1f)) { viewModel.setFullScreenImage(path) }
-                    }
-                    card.backImagePath?.let { path ->
-                        InsuranceCardImage(path, "Back", Modifier.weight(1f)) { viewModel.setFullScreenImage(path) }
-                    }
-                }
-            }
+            CardImagePair(
+                frontImagePath = card.frontImagePath,
+                backImagePath = card.backImagePath,
+                onImageClick = { viewModel.setFullScreenImage(it) }
+            )
 
             // Card Details
             SectionHeader("Card Details")
             DetailRow(label = "Type", value = card.type.name)
-            
+            if (card.policyNumber.isNotBlank()) {
+                MaskedFieldRow(
+                    label = "Policy Number",
+                    value = card.policyNumber,
+                    onCopy = { raw -> onCopyContent(raw, "Policy Number") }
+                )
+            }
             if (!card.groupNumber.isNullOrBlank()) {
-                DetailRow(label = "Group Number", value = card.groupNumber!!, isCopyable = true, onCopy = { onCopyContent(card.groupNumber!!, "Group Number") })
+                MaskedFieldRow(
+                    label = "Group Number",
+                    value = card.groupNumber!!,
+                    onCopy = { raw -> onCopyContent(raw, "Group Number") }
+                )
             }
             if (!card.memberId.isNullOrBlank()) {
-                DetailRow(label = "Member ID", value = card.memberId!!, isCopyable = true, onCopy = { onCopyContent(card.memberId!!, "Member ID") })
+                MaskedFieldRow(
+                    label = "Member ID",
+                    value = card.memberId!!,
+                    onCopy = { raw -> onCopyContent(raw, "Member ID") }
+                )
             }
             if (!card.policyHolderName.isNullOrBlank()) {
                 DetailRow(label = "Policy Holder", value = card.policyHolderName!!, isCopyable = true, onCopy = { onCopyContent(card.policyHolderName!!, "Policy Holder") })

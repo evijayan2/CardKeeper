@@ -25,7 +25,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -33,6 +32,11 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.vijay.cardkeeper.data.entity.AccountType
 import com.vijay.cardkeeper.data.entity.FinancialAccount
+import com.vijay.cardkeeper.ui.common.CardImagePair
+import com.vijay.cardkeeper.ui.common.MaskedFieldRow
+import com.vijay.cardkeeper.ui.common.formatMaskedValue
+import com.vijay.cardkeeper.ui.common.selectContrastInk
+import com.vijay.cardkeeper.ui.theme.CardNumberTextStyle
 import com.vijay.cardkeeper.ui.viewmodel.ViewItemViewModel
 import com.vijay.cardkeeper.util.LogoUtils
 import org.jetbrains.compose.resources.painterResource
@@ -105,8 +109,7 @@ fun ViewItemScreen(
             account?.let { acc ->
                 // Header Card
                 val cardColor = getAccountColor(acc)
-                val isDark = cardColor != MaterialTheme.colorScheme.surface // Simple check
-                val contentColor = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
+                val contentColor = selectContrastInk(cardColor)
 
                 ElevatedCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -169,26 +172,47 @@ fun ViewItemScreen(
 
                         Spacer(modifier = Modifier.height(24.dp))
 
-                        // Middle: Account Number + Copy Button
+                        // Middle: Account Number (masked by default) + Reveal & Copy Buttons
+                        var headerNumberRevealed by remember(acc.id, acc.number) { mutableStateOf(false) }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = acc.number.chunked(4).joinToString(" "),
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontFamily = FontFamily.Monospace,
-                                letterSpacing = 2.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                text = if (headerNumberRevealed) {
+                                    acc.number.filterNot { it.isWhitespace() }.chunked(4).joinToString(" ")
+                                } else {
+                                    formatMaskedValue(acc.number)
+                                },
+                                style = CardNumberTextStyle,
                                 modifier = Modifier.weight(1f)
                             )
                             IconButton(
-                                onClick = { onCopyContent(acc.number, "Account Number") }
+                                onClick = { headerNumberRevealed = !headerNumberRevealed },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (headerNumberRevealed) {
+                                        Icons.Filled.VisibilityOff
+                                    } else {
+                                        Icons.Filled.Visibility
+                                    },
+                                    contentDescription = if (headerNumberRevealed) {
+                                        "Hide Account Number"
+                                    } else {
+                                        "Reveal Account Number"
+                                    },
+                                    tint = contentColor
+                                )
+                            }
+                            IconButton(
+                                onClick = { onCopyContent(acc.number, "Account Number") },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.ContentCopy,
-                                    contentDescription = "Copy",
+                                    contentDescription = "Copy Account Number",
                                     tint = contentColor
                                 )
                             }
@@ -222,43 +246,11 @@ fun ViewItemScreen(
                 }
 
                 // Images
-                if (acc.frontImagePath != null || acc.backImagePath != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        acc.frontImagePath?.let { path ->
-                            Box(
-                                modifier = Modifier.clickable { viewModel.setFullScreenImage(path) }
-                            ) {
-                                // Thumbnail abstraction or just use AsyncImage?
-                                // Assuming path is local file path. Coil 3 on Android handles it.
-                                // On iOS, it needs file:// prefix probably.
-                                AsyncImage(
-                                    model = ImageRequest.Builder(platformContext)
-                                        .data(path)
-                                        .crossfade(true)
-                                        .build(),
-                                    contentDescription = "Front",
-                                    modifier = Modifier.height(100.dp),
-                                    contentScale = ContentScale.Fit
-                                )
-                            }
-                        }
-                        acc.backImagePath?.let { path ->
-                            Box(
-                                modifier = Modifier.clickable { viewModel.setFullScreenImage(path) }
-                            ) {
-                                AsyncImage(
-                                    model = ImageRequest.Builder(platformContext)
-                                        .data(path)
-                                        .crossfade(true)
-                                        .build(),
-                                    contentDescription = "Back",
-                                    modifier = Modifier.height(100.dp),
-                                    contentScale = ContentScale.Fit
-                                )
-                            }
-                        }
-                    }
-                }
+                CardImagePair(
+                    frontImagePath = acc.frontImagePath,
+                    backImagePath = acc.backImagePath,
+                    onImageClick = { viewModel.setFullScreenImage(it) }
+                )
                 
                 // Shop Logo
                 acc.logoImagePath?.let { path ->
@@ -290,21 +282,11 @@ fun ViewItemScreen(
                             
                             Text( "Tap to view full screen", style = MaterialTheme.typography.bodySmall )
                             Spacer(modifier = Modifier.height(16.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = barcodeVal,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontFamily = FontFamily.Monospace,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                IconButton( onClick = { onCopyContent(barcodeVal, "Barcode") } ) {
-                                    Icon(Icons.Filled.ContentCopy, "Copy", modifier = Modifier.size(20.dp))
-                                }
-                            }
+                            MaskedFieldRow(
+                                label = "Barcode",
+                                value = barcodeVal,
+                                onCopy = { raw -> onCopyContent(raw, "Barcode") }
+                            )
                         }
                     }
                 }
@@ -314,18 +296,30 @@ fun ViewItemScreen(
                     Text("Account Details", style = MaterialTheme.typography.titleMedium)
                 }
 
-                // Number (Copyable)
+                // Number (Masked by default, Copyable)
                 if (acc.type != AccountType.REWARDS_CARD) {
-                    DetailRow(
+                    MaskedFieldRow(
                         label = "Number",
                         value = acc.number,
-                        isCopyable = true,
-                        onCopy = { onCopyContent(acc.number, "Number") }
+                        displayFormatter = { it.filterNot { ch -> ch.isWhitespace() }.chunked(4).joinToString(" ") },
+                        onCopy = { raw -> onCopyContent(raw, "Number") }
                     )
                 }
 
-                acc.cvv?.let { cvv -> SecureDetailRow(label = "CVV", value = cvv) }
-                acc.cardPin?.let { pin -> SecureDetailRow(label = "PIN", value = pin) }
+                acc.cvv?.takeIf { it.isNotBlank() }?.let { cvv ->
+                    MaskedFieldRow(
+                        label = "CVV",
+                        value = cvv,
+                        onCopy = { raw -> onCopyContent(raw, "CVV") }
+                    )
+                }
+                acc.cardPin?.takeIf { it.isNotBlank() }?.let { pin ->
+                    MaskedFieldRow(
+                        label = "PIN",
+                        value = pin,
+                        onCopy = { raw -> onCopyContent(raw, "PIN") }
+                    )
+                }
                 
                 acc.expiryDate?.let { DetailRow(label = "Expiry", value = it.toString()) }
                 acc.holderName.takeIf { it.isNotEmpty() }?.let { DetailRow(label = "Holder Name", value = it) }
@@ -454,31 +448,6 @@ fun DetailRow(
                 IconButton(onClick = onCopy) {
                     Icon(Icons.Filled.ContentCopy, "Copy", modifier = Modifier.size(20.dp))
                 }
-            }
-        }
-        HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
-    }
-}
-
-@Composable
-fun SecureDetailRow(label: String, value: String) {
-    var visible by remember { mutableStateOf(false) }
-
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                    text = if (visible) value else "•".repeat(value.length),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = { visible = !visible }) {
-                Icon(if (visible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, "Toggle")
             }
         }
         HorizontalDivider(modifier = Modifier.padding(top = 8.dp))

@@ -34,6 +34,8 @@ import coil3.request.crossfade
 import kards.shared.generated.resources.Res
 import kards.shared.generated.resources.ic_flag_india
 import com.vijay.cardkeeper.data.entity.AadharCard
+import com.vijay.cardkeeper.ui.common.CardImagePair
+import com.vijay.cardkeeper.ui.common.MaskedFieldRow
 import com.vijay.cardkeeper.ui.viewmodel.ViewItemViewModel
 import org.jetbrains.compose.resources.painterResource
 
@@ -197,91 +199,25 @@ fun ViewAadharCardScreen(
                             Spacer(modifier = Modifier.height(12.dp))
 
                             // Aadhaar Number
-                            var isAadhaarVisible by remember { mutableStateOf(false) }
-                            val realNumber = card.uid ?: card.maskedAadhaarNumber
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.clickable {
-                                    onCopyContent(realNumber, "Aadhaar Number")
-                                }
-                            ) {
-                                val displayNumber = if (isAadhaarVisible) {
-                                    if (!card.uid.isNullOrEmpty()) formatAadhaarNumber(card.uid!!)
-                                    else card.maskedAadhaarNumber
-                                } else {
-                                    val last4 = if (!card.uid.isNullOrEmpty()) {
-                                        card.uid!!.takeLast(4)
-                                    } else {
-                                        card.maskedAadhaarNumber.takeLast(4)
-                                    }
-                                    "XXXX XXXX $last4"
-                                }
-
-                                Text(
-                                    text = displayNumber,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-
-                                IconButton(onClick = { isAadhaarVisible = !isAadhaarVisible }) {
-                                    Icon(
-                                        if (isAadhaarVisible) Icons.Filled.Visibility
-                                        else Icons.Filled.VisibilityOff,
-                                        contentDescription = if (isAadhaarVisible) "Hide" else "Show"
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        onCopyContent(realNumber, "Aadhaar Number")
-                                    }
-                                ) {
-                                    Icon(
-                                        Icons.Default.ContentCopy,
-                                        "Copy",
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
+                            val realNumber = card.uid?.takeIf { it.isNotBlank() } ?: card.maskedAadhaarNumber
+                            MaskedFieldRow(
+                                label = "Aadhaar Number",
+                                value = realNumber,
+                                displayFormatter = { raw ->
+                                    if (!card.uid.isNullOrBlank()) formatAadhaarNumber(raw) else raw
+                                },
+                                onCopy = { raw -> onCopyContent(raw, "Aadhaar Number") }
+                            )
 
                             // VID if available
                             if (!card.vid.isNullOrEmpty()) {
-                                var isVidVisible by remember { mutableStateOf(false) }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center,
-                                    modifier = Modifier.padding(top = 8.dp)
-                                ) {
-                                    val vidDisplay = if (isVidVisible) {
-                                        card.vid!!.chunked(4).joinToString(" ")
-                                    } else {
-                                        "XXXX XXXX XXXX ${card.vid!!.takeLast(4)}"
-                                    }
-
-                                    Text(
-                                        text = "VID: $vidDisplay",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                    )
-
-                                    IconButton(
-                                        onClick = { isVidVisible = !isVidVisible },
-                                        modifier = Modifier.size(24.dp).padding(start = 4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isVidVisible) Icons.Filled.Visibility
-                                            else Icons.Filled.VisibilityOff,
-                                            contentDescription = if (isVidVisible) "Hide VID" else "Show VID",
-                                            modifier = Modifier.size(16.dp),
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
-                                        )
-                                    }
-                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                MaskedFieldRow(
+                                    label = "VID",
+                                    value = card.vid!!,
+                                    displayFormatter = { raw -> raw.chunked(4).joinToString(" ") },
+                                    onCopy = { raw -> onCopyContent(raw, "VID") }
+                                )
                             }
                         }
                     }
@@ -323,23 +259,11 @@ fun ViewAadharCardScreen(
                     }
 
                     // Scanned Images
-                    if (card.frontImagePath != null || card.backImagePath != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            card.frontImagePath?.let { path ->
-                                AadharCardImage(path, "Front", Modifier.weight(1f)) {
-                                    viewModel.setFullScreenImage(path)
-                                }
-                            }
-                            card.backImagePath?.let { path ->
-                                AadharCardImage(path, "Back", Modifier.weight(1f)) {
-                                    viewModel.setFullScreenImage(path)
-                                }
-                            }
-                        }
-                    }
+                    CardImagePair(
+                        frontImagePath = card.frontImagePath,
+                        backImagePath = card.backImagePath,
+                        onImageClick = { viewModel.setFullScreenImage(it) }
+                    )
 
                     // Address Section
                     SectionHeader("Address")
@@ -401,32 +325,6 @@ fun ViewAadharCardScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun AadharCardImage(
-    path: String,
-    label: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val platformContext = LocalPlatformContext.current
-    Column(modifier = modifier) {
-        AsyncImage(
-            model = ImageRequest.Builder(platformContext)
-                .data(path)
-                .crossfade(true)
-                .build(),
-            contentDescription = label,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1.5f).clickable { onClick() },
-            contentScale = ContentScale.Crop
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
     }
 }
 
