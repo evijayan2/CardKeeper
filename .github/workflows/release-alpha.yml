@@ -60,16 +60,27 @@ jobs:
         env:
           BUILD_TOOLS_VERSION: "35.0.0"
 
+      - name: Determine Release Tag
+        id: release_meta
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            VERSION_NAME=$(grep 'versionName =' app/build.gradle.kts | cut -d '"' -f 2)
+            TAG="v${VERSION_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
       - name: Rename Signed APK
-        run: mv ${{ steps.sign_app.outputs.signedReleaseFile }} app/build/outputs/apk/release/Kards-${{ github.ref_name }}.apk
+        run: mv ${{ steps.sign_app.outputs.signedReleaseFile }} app/build/outputs/apk/release/Kards-${{ steps.release_meta.outputs.tag }}.apk
 
       - name: Create Release
         id: create_release
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/release/Kards-${{ github.ref_name }}.apk
-          name: Alpha Release ${{ github.ref_name }}
-          tag_name: ${{ github.ref_name }}
+          files: app/build/outputs/apk/release/Kards-${{ steps.release_meta.outputs.tag }}.apk
+          name: Alpha Release ${{ steps.release_meta.outputs.tag }}
+          tag_name: ${{ steps.release_meta.outputs.tag }}
           body: ${{ steps.build_changelog.outputs.changelog }}
           draft: false
           prerelease: false
@@ -106,4 +117,4 @@ jobs:
           # Commit and Push
           git add app/build.gradle.kts
           git commit -m "chore: bump version to $NEW_VERSION_NAME [skip ci]"
-          git push origin HEAD:main
+          git push origin HEAD:refs/heads/main
