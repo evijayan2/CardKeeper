@@ -69,7 +69,7 @@ jobs:
         with:
           files: app/build/outputs/apk/release/Kards-${{ github.ref_name }}.apk
           name: Alpha Release ${{ github.ref_name }}
-          tag_name: ${{ github.ref }}
+          tag_name: ${{ github.ref_name }}
           body: ${{ steps.build_changelog.outputs.changelog }}
           draft: false
           prerelease: false
