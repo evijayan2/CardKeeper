@@ -12,6 +12,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -34,11 +36,25 @@ fun ViewItemRoute(
     viewModel: ViewItemViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val context = LocalContext.current
+    val account by viewModel.selectedAccount.collectAsState()
 
     com.vijay.cardkeeper.ui.item.ViewItemScreen(
         itemId = itemId,
         navigateBack = navigateBack,
         onEditClick = onEditClick,
+        onShareClick = {
+            account?.let { acc ->
+                com.vijay.cardkeeper.util.ItemShareUtils.shareItemAsPdf(
+                    context = context,
+                    itemTitle = "${acc.institutionName} (${acc.type})",
+                    imagePaths = listOf(
+                        "Front" to acc.frontImagePath.orEmpty(),
+                        "Back" to acc.backImagePath.orEmpty(),
+                        "Logo" to acc.logoImagePath.orEmpty()
+                    )
+                )
+            }
+        },
         onCopyContent = { content, label ->
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val clip = ClipData.newPlainText(label, content)
@@ -79,4 +95,3 @@ fun ViewItemRoute(
         viewModel = viewModel
     )
 }
-

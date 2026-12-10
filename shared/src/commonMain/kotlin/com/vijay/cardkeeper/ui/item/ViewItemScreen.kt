@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -52,6 +53,7 @@ fun ViewItemScreen(
     onLaunchUrl: (String) -> Unit,
     onDialNumber: (String) -> Unit,
     barcodeContent: @Composable (String, Int?) -> Unit, // content, format
+    onShareClick: (() -> Unit)? = null,
     viewModel: ViewItemViewModel
 ) {
     LaunchedEffect(itemId) { viewModel.loadAccount(itemId) }
@@ -70,6 +72,11 @@ fun ViewItemScreen(
                     }
                 },
                 actions = {
+                    if (onShareClick != null) {
+                        IconButton(onClick = onShareClick) {
+                            Icon(Icons.Default.Share, contentDescription = "Share as PDF")
+                        }
+                    }
                     IconButton(onClick = { account?.let { onEditClick(it.id) } }) {
                         Icon(Icons.Filled.Edit, contentDescription = "Edit")
                     }

@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -42,6 +43,7 @@ fun ViewPassportScreen(
     navigateBack: () -> Unit,
     onEditClick: (Int) -> Unit,
     onCopyContent: (String, String) -> Unit,
+    onShareClick: (() -> Unit)? = null,
     viewModel: ViewItemViewModel
 ) {
     val passport by viewModel.selectedPassport.collectAsState()
@@ -65,6 +67,11 @@ fun ViewPassportScreen(
                     }
                 },
                 actions = {
+                    if (onShareClick != null) {
+                        IconButton(onClick = onShareClick) {
+                            Icon(Icons.Default.Share, contentDescription = "Share as PDF")
+                        }
+                    }
                     IconButton(onClick = { onEditClick(passportId) }) {
                         Icon(Icons.Default.Edit, contentDescription = "Edit")
                     }

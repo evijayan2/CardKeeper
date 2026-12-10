@@ -1,7 +1,7 @@
 package com.vijay.cardkeeper
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 import com.vijay.cardkeeper.ui.navigation.CardKeeperNavHost
 import com.vijay.cardkeeper.ui.theme.CardKeeperTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
