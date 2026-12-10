@@ -19,6 +19,12 @@ object KeyManager {
     var cachedPassphrase: ByteArray? = null
         private set
 
+    fun lock() {
+        synchronized(this) {
+            cachedPassphrase = null
+        }
+    }
+
     fun isKeyCreated(context: Context): Boolean {
         val prefs = context.getSharedPreferences("app_meta", Context.MODE_PRIVATE)
         return prefs.getBoolean("security_setup_complete", false)

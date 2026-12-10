@@ -13,11 +13,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.navigation.compose.rememberNavController
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.vijay.cardkeeper.ui.navigation.CardKeeperNavHost
 import com.vijay.cardkeeper.ui.theme.CardKeeperTheme
 
 class MainActivity : FragmentActivity() {
+    private var lastBackgroundTime = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
@@ -41,6 +44,37 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             CardKeeperApp()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        lastBackgroundTime = System.currentTimeMillis()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        checkAutoLock()
+    }
+
+    private fun checkAutoLock() {
+        if (lastBackgroundTime == 0L) return
+        val app = application as CardKeeperApplication
+        lifecycleScope.launch {
+            try {
+                val timeoutMinutes = app.container.userPreferencesRepository.autoLockTimeout.first()
+                if (timeoutMinutes != -1) {
+                    val elapsed = System.currentTimeMillis() - lastBackgroundTime
+                    val timeoutMs = timeoutMinutes * 60 * 1000L
+                    if (timeoutMinutes == 0 || elapsed >= timeoutMs) {
+                        com.vijay.cardkeeper.util.KeyManager.lock()
+                        startActivity(android.content.Intent(this@MainActivity, AuthActivity::class.java))
+                        finish()
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 }
