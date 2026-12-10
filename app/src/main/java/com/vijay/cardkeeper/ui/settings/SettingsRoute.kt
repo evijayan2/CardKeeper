@@ -18,7 +18,8 @@ fun SettingsRoute(
     navigateBack: () -> Unit,
     viewModel: SettingsViewModel = viewModel(factory = AppViewModelProvider.Factory),
     onExport: (String) -> Unit = {},
-    onImport: (String) -> Unit = {}
+    onImport: (String) -> Unit = {},
+    onOpenExpirations: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val appVersion = remember(context) {
@@ -40,6 +41,7 @@ fun SettingsRoute(
         appVersion = appVersion,
         onExport = onExport,
         onImport = onImport,
+        onOpenExpirations = onOpenExpirations,
         onNotificationToggle = { enabled ->
             if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 if (ContextCompat.checkSelfPermission(

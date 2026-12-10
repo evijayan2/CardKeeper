@@ -44,6 +44,7 @@ object CardKeeperDestinations {
     const val VIEW_REWARDS_ROUTE = "view_rewards/{accountId}"
     const val SEARCH_ROUTE = "search"
     const val SETTINGS_ROUTE = "settings"
+    const val EXPIRATIONS_ROUTE = "expirations"
 }
 
 @Composable
@@ -223,7 +224,16 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                 onImport = { password ->
                     currentPassword.value = password
                     importLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+                },
+                onOpenExpirations = {
+                    navController.navigate(CardKeeperDestinations.EXPIRATIONS_ROUTE)
                 }
+            )
+        }
+        composable(route = CardKeeperDestinations.EXPIRATIONS_ROUTE) {
+            com.vijay.cardkeeper.ui.settings.ExpirationsRoute(
+                navigateBack = { navController.popBackStack() },
+                onItemClick = { route -> navController.navigate(route) }
             )
         }
         composable(

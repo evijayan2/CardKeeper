@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardKeeper (Kards) — Design &amp; Experience System</title>
+<style>
+  :root {
+    --surface-base: #F6F8FA;
+    --surface-raised: #FFFFFF;
+    --surface-sunken: #EBEEF2;
+    --ink-primary: #0F172A;
+    --ink-secondary: #475569;
+    --ink-disabled: #94A3B8;
+    --primary: #1E3A5F;
+    --on-primary: #FFFFFF;
+    --accent: #0D7A5F;
+    --on-accent: #FFFFFF;
+    --warning: #B45309;
+    --warning-surface: #FEF3C7;
+    --danger: #B91C1C;
+    --border-hairline: #E2E8F0;
+    --scrim: rgba(11, 15, 23, 0.55);
+  }
+
+  [data-theme="dark"] {
+    --surface-base: #0B0F17;
+    --surface-raised: #151C28;
+    --surface-sunken: #1E2736;
+    --ink-primary: #F1F5F9;
+    --ink-secondary: #94A3B8;
+    --ink-disabled: #475569;
+    --primary: #7DD3FC;
+    --on-primary: #082F49;
+    --accent: #34D399;
+    --on-accent: #064E3B;
+    --warning: #FBBF24;
+    --warning-surface: #451A03;
+    --danger: #F87171;
+    --border-hairline: #263244;
+    --scrim: rgba(0, 0, 0, 0.7);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--surface-base);
+    color: var(--ink-primary);
+    line-height: 1.5;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  /* Header */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--surface-raised);
+    border-bottom: 1px solid var(--border-hairline);
+    padding: 14px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--primary);
+    color: var(--on-primary);
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 16px;
+  }
+  .brand-title { font-size: 17px; font-weight: 700; letter-spacing: -0.2px; }
+  .brand-sub { font-size: 12px; color: var(--ink-secondary); }
+
+  .topbar-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .nav-pill {
+    text-decoration: none;
+    color: var(--ink-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 9999px;
+    border: 1px solid transparent;
+  }
+  .nav-pill:hover {
+    background: var(--surface-sunken);
+    color: var(--ink-primary);
+  }
+  .theme-toggle {
+    cursor: pointer;
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-sunken);
+    color: var(--ink-primary);
+    padding: 7px 14px;
+    border-radius: 9999px;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Layout */
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 28px 24px 64px;
+    display: grid;
+    gap: 40px;
+  }
+
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .section-head h2 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+  .section-head span {
+    font-size: 13px;
+    color: var(--ink-secondary);
+  }
+
+  /* Before / After banner */
+  .comparison-strip {
+    background: var(--surface-raised);
+    border: 1px solid var(--border-hairline);
+    border-radius: 16px;
+    padding: 18px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .palette-dots {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    border: 1px solid rgba(128,128,128,0.25);
+    display: inline-block;
+  }
+
+  /* Swatch Grid */
+  .swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 12px;
+  }
+  .swatch-card {
+    background: var(--surface-raised);
+    border: 1px solid var(--border-hairline);
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.12s ease;
+  }
+  .swatch-card:hover { transform: translateY(-2px); }
+  .swatch-color {
+    height: 62px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 8px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .swatch-meta { padding: 10px 12px; }
+  .swatch-name { font-size: 13px; font-weight: 600; }
+  .swatch-role { font-size: 11px; color: var(--ink-secondary); margin-top: 2px; }
+
+  /* Two-column interactive workspace */
+  .preview-layout {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 28px;
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .preview-layout { grid-template-columns: 1fr; }
+  }
+
+  /* Phone Frame */
+  .phone-shell {
+    width: 360px;
+    max-width: 100%;
+    margin: 0 auto;
+    background: var(--surface-base);
+    border: 8px solid #1E293B;
+    border-radius: 34px;
+    overflow: hidden;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+    position: relative;
+    min-height: 660px;
+    display: flex;
+    flex-direction: column;
+  }
+  .phone-statusbar {
+    padding: 10px 18px 6px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    background: var(--surface-raised);
+  }
+  .phone-appbar {
+    padding: 10px 16px 12px;
+    background: var(--surface-raised);
+    border-bottom: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .phone-appbar-title { font-size: 20px; font-weight: 700; }
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 9999px;
+    border: none;
+    background: transparent;
+    color: var(--ink-primary);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+  }
+  .icon-btn:hover { background: var(--surface-sunken); }
+
+  .phone-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: var(--surface-raised);
+    border-bottom: 1px solid var(--border-hairline);
+  }
+  .phone-tab {
+    padding: 10px 4px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    border-bottom: 2px solid transparent;
+  }
+  .phone-tab.active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+  }
+
+  .phone-body {
+    padding: 16px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+  }
+
+  /* Vault UI components inside phone */
+  .expiring-banner {
+    background: var(--warning-surface);
+    color: var(--warning);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .group-label {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--ink-secondary);
+    margin-top: 4px;
+  }
+  .vault-item {
+    background: var(--surface-raised);
+    border: 1px solid var(--border-hairline);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+  }
+  .vault-item:hover { border-color: var(--primary); }
+  .vault-thumb {
+    width: 46px;
+    height: 30px;
+    border-radius: 6px;
+    background: var(--primary);
+    color: var(--on-primary);
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .vault-thumb.emerald { background: var(--accent); color: var(--on-accent); }
+  .vault-thumb.sunken { background: var(--surface-sunken); color: var(--primary); }
+  .vault-title { font-size: 15px; font-weight: 600; }
+  .vault-sub { font-size: 12px; color: var(--ink-secondary); font-family: ui-monospace, monospace; }
+
+  .empty-card {
+    background: var(--surface-raised);
+    border: 1px dashed var(--border-hairline);
+    border-radius: 16px;
+    padding: 28px 20px;
+    text-align: center;
+    display: grid;
+    gap: 10px;
+    justify-items: center;
+    margin-top: 24px;
+  }
+  .cta-accent {
+    background: var(--accent);
+    color: var(--on-accent);
+    border: none;
+    border-radius: 9999px;
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .cta-primary {
+    background: var(--primary);
+    color: var(--on-primary);
+    border: none;
+    border-radius: 9999px;
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .cta-outlined {
+    background: transparent;
+    color: var(--ink-primary);
+    border: 1px solid var(--border-hairline);
+    border-radius: 9999px;
+    padding: 9px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .fab {
+    position: absolute;
+    right: 18px;
+    bottom: 18px;
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+    background: var(--primary);
+    color: var(--on-primary);
+    border: none;
+    font-size: 24px;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.22);
+  }
+
+  /* Bottom Sheet inside Phone */
+  .sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--scrim);
+    display: none;
+    align-items: flex-end;
+    z-index: 10;
+  }
+  .sheet-backdrop.open { display: flex; }
+  .sheet-panel {
+    width: 100%;
+    background: var(--surface-raised);
+    border-top-left-radius: 24px;
+    border-top-right-radius: 24px;
+    padding: 14px 16px 22px;
+    display: grid;
+    gap: 14px;
+  }
+  .sheet-handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 9999px;
+    background: var(--border-hairline);
+    margin: 0 auto;
+  }
+  .sheet-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .sheet-tile {
+    background: var(--surface-sunken);
+    border: 1px solid var(--border-hairline);
+    border-radius: 10px;
+    padding: 10px 12px;
+    text-align: left;
+    cursor: pointer;
+    color: var(--ink-primary);
+  }
+  .sheet-tile strong { display: block; font-size: 13px; }
+  .sheet-tile span { font-size: 11px; color: var(--ink-secondary); }
+
+  /* Masked Field Row */
+  .hero-card {
+    background: var(--primary);
+    color: var(--on-primary);
+    border-radius: 16px;
+    padding: 18px;
+    display: grid;
+    gap: 6px;
+  }
+  .masked-row {
+    background: var(--surface-sunken);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .masked-label { font-size: 11px; color: var(--ink-secondary); font-weight: 600; }
+  .masked-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+  }
+
+  /* Controls Panel next to Phone */
+  .controls-card {
+    background: var(--surface-raised);
+    border: 1px solid var(--border-hairline);
+    border-radius: 16px;
+    padding: 20px;
+    display: grid;
+    gap: 18px;
+  }
+  .screen-switcher {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .chip-btn {
+    cursor: pointer;
+    padding: 7px 13px;
+    border-radius: 9999px;
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-sunken);
+    color: var(--ink-primary);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .chip-btn.active {
+    background: var(--primary);
+    color: var(--on-primary);
+    border-color: var(--primary);
+  }
+  .rule-list {
+    display: grid;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .rule-item {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--surface-sunken);
+    border-left: 3px solid var(--accent);
+  }
+
+  /* Flows Grid */
+  .flows-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  .flow-card {
+    background: var(--surface-raised);
+    border: 1px solid var(--border-hairline);
+    border-radius: 14px;
+    padding: 18px;
+    display: grid;
+    gap: 10px;
+  }
+  .flow-card h3 { font-size: 15px; font-weight: 700; }
+  .flow-card ol { padding-left: 18px; font-size: 13px; color: var(--ink-secondary); display: grid; gap: 4px; }
+  .flow-climax {
+    font-size: 12px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--surface-sunken);
+    color: var(--ink-primary);
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink-primary);
+    color: var(--surface-base);
+    padding: 9px 16px;
+    border-radius: 9999px;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+    z-index: 99;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">K</div>
+    <div>
+      <div class="brand-title">CardKeeper (Kards) — UX System</div>
+      <div class="brand-sub">Deep Slate &amp; Emerald Trust • Material 3 Delta • Light &amp; Dark</div>
+    </div>
+  </div>
+  <div class="topbar-controls">
+    <a class="nav-pill" href="#tokens">Tokens</a>
+    <a class="nav-pill" href="#preview">Interactive Preview</a>
+    <a class="nav-pill" href="#flows">Key Flows</a>
+    <button class="theme-toggle" id="themeBtn" type="button">🌙 Switch to Dark</button>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- Before / After -->
+  <section class="comparison-strip">
+    <div>
+      <strong style="font-size:14px;">Audit Fix REM-1: Starter Palette Replaced</strong>
+      <div style="font-size:12px;color:var(--ink-secondary);">Replaced Android Studio template Purple80/Pink80 with verified-contrast vault tokens.</div>
+    </div>
+    <div style="display:flex;gap:20px;flex-wrap:wrap;">
+      <div class="palette-dots">
+        <span style="color:var(--ink-secondary);">Before:</span>
+        <span class="dot" style="background:#D0BCFF" title="#D0BCFF"></span>
+        <span class="dot" style="background:#CCC2DC" title="#CCC2DC"></span>
+        <span class="dot" style="background:#EFB8C8" title="#EFB8C8"></span>
+      </div>
+      <div class="palette-dots">
+        <span style="font-weight:600;">After:</span>
+        <span class="dot" style="background:var(--primary)" title="Primary"></span>
+        <span class="dot" style="background:var(--accent)" title="Accent"></span>
+        <span class="dot" style="background:var(--warning)" title="Warning"></span>
+        <span class="dot" style="background:var(--surface-base)" title="Surface Base"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tokens -->
+  <section id="tokens">
+    <div class="section-head">
+      <h2>Color &amp; Typography Tokens</h2>
+      <span>Click any swatch to copy its hex value</span>
+    </div>
+    <div class="swatch-grid" id="swatchGrid"></div>
+  </section>
+
+  <!-- Interactive Preview -->
+  <section id="preview">
+    <div class="section-head">
+      <h2>Interactive Surface Preview</h2>
+      <span>Test tabs, empty states, 2-step Add Sheet, and MaskedFieldRow</span>
+    </div>
+    <div class="preview-layout">
+      <div class="phone-shell">
+        <div class="phone-statusbar">
+          <span>12:24</span>
+          <span>5G • 🔒 Vault Unlocked</span>
+        </div>
+        <div class="phone-appbar">
+          <div class="phone-appbar-title" id="phoneTitle">Kards</div>
+          <div style="display:flex;gap:4px;">
+            <button class="icon-btn" title="Search" onclick="showToast('Search: human-readable badges + category chips')">🔍</button>
+            <button class="icon-btn" title="Settings" onclick="showToast('Settings: Theme, Date Format, Reminders, Backup')">⚙️</button>
+          </div>
+        </div>
+
+        <div class="phone-tabs" id="phoneTabs">
+          <button class="phone-tab active" onclick="setHomeTab('finance', this)">Finance</button>
+          <button class="phone-tab" onclick="setHomeTab('identity', this)">Identity</button>
+          <button class="phone-tab" onclick="setHomeTab('passports', this)">Passports</button>
+          <button class="phone-tab" onclick="setHomeTab('rewards', this)">Rewards</button>
+        </div>
+
+        <div class="phone-body" id="phoneBody"></div>
+
+        <button class="fab" id="phoneFab" title="Add or Scan" onclick="toggleSheet(true)">+</button>
+
+        <div class="sheet-backdrop" id="sheetBackdrop" onclick="if(event.target===this) toggleSheet(false)">
+          <div class="sheet-panel">
+            <div class="sheet-handle"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:16px;">Add to Vault</strong>
+              <button class="icon-btn" onclick="toggleSheet(false)">✕</button>
+            </div>
+            <button class="cta-accent" style="width:100%;padding:12px;" onclick="toggleSheet(false); showToast('Launches CameraX + ML Kit Scanner')">
+              📷 Scan Document (Card, ID, MRZ, QR)
+            </button>
+            <div class="sheet-grid">
+              <button class="sheet-tile" onclick="toggleSheet(false); showToast('Direct to Credit/Bank form (no 9-tab scroller)')">
+                <strong>Finance</strong><span>Credit Card, Bank</span>
+              </button>
+              <button class="sheet-tile" onclick="toggleSheet(false); showToast('Direct to ID form')">
+                <strong>Identity</strong><span>License, Green Card, Aadhaar, PAN</span>
+              </button>
+              <button class="sheet-tile" onclick="toggleSheet(false); showToast('Direct to Insurance form')">
+                <strong>Health &amp; Insurance</strong><span>Medical, Dental, Eye</span>
+              </button>
+              <button class="sheet-tile" onclick="toggleSheet(false); showToast('Direct to Rewards/Gift form')">
+                <strong>Gift &amp; Rewards</strong><span>Loyalty, Gift Card</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-card">
+        <div>
+          <strong style="font-size:15px;">Inspect Surface State</strong>
+          <p style="font-size:13px;color:var(--ink-secondary);margin-top:4px;">Switch the phone preview between the core surfaces defined in <code>EXPERIENCE.md</code>.</p>
+        </div>
+        <div class="screen-switcher">
+          <button class="chip-btn active" onclick="setScreen('home', this)">Home (Populated)</button>
+          <button class="chip-btn" onclick="setScreen('empty', this)">Home (Empty Tab)</button>
+          <button class="chip-btn" onclick="setScreen('detail', this)">Item Detail (Masked)</button>
+          <button class="chip-btn" onclick="setScreen('welcome', this)">Welcome Gate</button>
+          <button class="chip-btn" onclick="setScreen('permission', this)">Scanner Permission</button>
+        </div>
+
+        <div class="rule-list">
+          <div class="rule-item"><strong>REM-1 Masking:</strong> Detail views open with numbers masked (<code>•••• •••• •••• 4821</code>) and auto-re-mask on leave/background.</div>
+          <div class="rule-item"><strong>REM-2 IA Cleanup:</strong> Insurance cards live under <strong>Identity → Health &amp; Insurance</strong>, never under Rewards.</div>
+          <div class="rule-item"><strong>REM-3 2-Step Add:</strong> Tap <strong>+</strong> for the grouped <code>AddItemSheet</code> with a primary Scan CTA; no 9-tab scroller on pre-selected forms.</div>
+          <div class="rule-item"><strong>REM-4 Recovery:</strong> Denied camera permission offers <strong>Open App Settings</strong> + <strong>Enter Manually</strong> on a themed surface.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Flows -->
+  <section id="flows">
+    <div class="section-head">
+      <h2>Key System Flows</h2>
+      <span>From EXPERIENCE.md#key-flows</span>
+    </div>
+    <div class="flows-grid">
+      <div class="flow-card">
+        <h3>1. First-Time Biometric Setup</h3>
+        <ol>
+          <li>Priya opens Kards; sees 3-point local-privacy summary.</li>
+          <li>Taps <strong>Unlock with Biometrics</strong>.</li>
+          <li>Passes Android BiometricPrompt.</li>
+        </ol>
+        <div class="flow-climax"><strong>Climax:</strong> Finance tab opens with friendly empty state + Scan/Add CTA.</div>
+      </div>
+      <div class="flow-card">
+        <h3>2. Scan &amp; Save a Card</h3>
+        <ol>
+          <li>Priya taps <strong>+</strong> FAB -> <code>AddItemSheet</code>.</li>
+          <li>Taps <strong>Scan Document</strong>; ML Kit reads number &amp; expiry.</li>
+          <li>Confirms on direct form and saves.</li>
+        </ol>
+        <div class="flow-climax"><strong>Climax:</strong> Card appears in Finance with masked <code>•••• 4821</code>.</div>
+      </div>
+      <div class="flow-card">
+        <h3>3. Quick Masked Lookup</h3>
+        <ol>
+          <li>Marcus searches or opens his card.</li>
+          <li>Detail opens masked by default.</li>
+          <li>Taps <strong>Copy</strong> (or <strong>Reveal</strong>).</li>
+        </ol>
+        <div class="flow-climax"><strong>Climax:</strong> Copied cleanly; auto-re-masks when backgrounded.</div>
+      </div>
+      <div class="flow-card">
+        <h3>4. Expiry Alert &amp; Renewal</h3>
+        <ol>
+          <li><code>ExpiringSoonBanner</code> flags passport (&lt;= 30 days).</li>
+          <li>Priya taps banner -> Detail -> <strong>Edit</strong>.</li>
+          <li>Updates expiry &amp; Front/Back images.</li>
+        </ol>
+        <div class="flow-climax"><strong>Climax:</strong> Banner clears immediately on save.</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const swatches = [
+    { name: 'surface-base', role: 'Screen canvas', light: '#F6F8FA', dark: '#0B0F17' },
+    { name: 'surface-raised', role: 'Cards & sheets', light: '#FFFFFF', dark: '#151C28' },
+    { name: 'surface-sunken', role: 'Masked row & pills', light: '#EBEEF2', dark: '#1E2736' },
+    { name: 'ink-primary', role: 'Headings & body', light: '#0F172A', dark: '#F1F5F9' },
+    { name: 'ink-secondary', role: 'Subtitles & meta', light: '#475569', dark: '#94A3B8' },
+    { name: 'primary', role: 'Primary actions & tabs', light: '#1E3A5F', dark: '#7DD3FC' },
+    { name: 'accent', role: 'Security & Scan CTA', light: '#0D7A5F', dark: '#34D399' },
+    { name: 'warning', role: 'Expiring <= 30 days', light: '#B45309', dark: '#FBBF24' },
+    { name: 'danger', role: 'Delete & errors', light: '#B91C1C', dark: '#F87171' },
+    { name: 'border-hairline', role: '1dp card stroke', light: '#E2E8F0', dark: '#263244' }
+  ];
+
+  let currentTheme = 'light';
+  let currentScreen = 'home';
+  let currentHomeTab = 'finance';
+  let revealed = false;
+
+  function renderSwatches() {
+    const grid = document.getElementById('swatchGrid');
+    grid.innerHTML = swatches.map(s => {
+      const hex = currentTheme === 'light' ? s.light : s.dark;
+      const isLightHex = ['#F6F8FA','#FFFFFF','#EBEEF2','#F1F5F9','#7DD3FC','#34D399','#FBBF24','#E2E8F0','#94A3B8'].includes(hex);
+      const txt = isLightHex ? '#0F172A' : '#FFFFFF';
+      return `
+        <div class="swatch-card" onclick="copyHex('${hex}', '${s.name}')">
+          <div class="swatch-color" style="background:${hex};color:${txt};">
+            <span>${hex}</span>
+            <span>Copy</span>
+          </div>
+          <div class="swatch-meta">
+            <div class="swatch-name">${s.name}</div>
+            <div class="swatch-role">${s.role}</div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function renderPhone() {
+    const body = document.getElementById('phoneBody');
+    const tabs = document.getElementById('phoneTabs');
+    const fab = document.getElementById('phoneFab');
+    const title = document.getElementById('phoneTitle');
+
+    tabs.style.display = (currentScreen === 'home' || currentScreen === 'empty') ? 'grid' : 'none';
+    fab.style.display = (currentScreen === 'home' || currentScreen === 'empty') ? 'block' : 'none';
+
+    if (currentScreen === 'home') {
+      title.textContent = 'Kards';
+      if (currentHomeTab === 'finance') {
+        body.innerHTML = `
+          <div class="expiring-banner" onclick="setScreen('detail')">
+            <span>⚠️ 1 document expires within 30 days</span>
+            <span>Review →</span>
+          </div>
+          <div class="vault-item" onclick="setScreen('detail')">
+            <div class="vault-thumb">VISA</div>
+            <div style="flex:1;">
+              <div class="vault-title">Sapphire Reserve</div>
+              <div class="vault-sub">•••• 4821 • Exp 08/28</div>
+            </div>
+          </div>
+          <div class="vault-item" onclick="setScreen('detail')">
+            <div class="vault-thumb sunken">🏦</div>
+            <div style="flex:1;">
+              <div class="vault-title">Checking Account</div>
+              <div class="vault-sub">•••• 9014 • Routing</div>
+            </div>
+          </div>`;
+      } else if (currentHomeTab === 'identity') {
+        body.innerHTML = `
+          <div class="group-label">Government IDs</div>
+          <div class="vault-item" onclick="setScreen('detail')">
+            <div class="vault-thumb sunken">🪪</div>
+            <div><div class="vault-title">Driver License</div><div class="vault-sub">•••• 7731 • Exp 11/29</div></div>
+          </div>
+          <div class="group-label">Health &amp; Insurance</div>
+          <div class="vault-item" onclick="setScreen('detail')">
+            <div class="vault-thumb emerald">🏥</div>
+            <div><div class="vault-title">BlueCross Medical</div><div class="vault-sub">Member •••• 3102</div></div>
+          </div>`;
+      } else if (currentHomeTab === 'passports') {
+        body.innerHTML = `
+          <div class="expiring-banner" onclick="setScreen('detail')">
+            <span>⚠️ Passport expires in 14 days</span><span>Renew →</span>
+          </div>
+          <div class="vault-item" onclick="setScreen('detail')">
+            <div class="vault-thumb">🛂</div>
+            <div><div class="vault-title">US Passport</div><div class="vault-sub">•••• 6509 • Exp 12/26</div></div>
+          </div>`;
+      } else {
+        body.innerHTML = `
+          <div class="vault-item" onclick="setScreen('detail')">
+            <div class="vault-thumb emerald">🎁</div>
+            <div><div class="vault-title">Whole Foods Rewards</div><div class="vault-sub">Barcode •••• 1180</div></div>
+          </div>`;
+      }
+    } else if (currentScreen === 'empty') {
+      title.textContent = 'Kards';
+      body.innerHTML = `
+        <div class="empty-card">
+          <div style="font-size:28px;">🪪</div>
+          <strong style="font-size:15px;">No cards here yet</strong>
+          <p style="font-size:12px;color:var(--ink-secondary);">Scan a physical card or enter details manually. Everything stays encrypted on this device.</p>
+          <button class="cta-accent" onclick="toggleSheet(true)">+ Add or Scan Card</button>
+        </div>`;
+    } else if (currentScreen === 'detail') {
+      title.textContent = '← Card Detail';
+      const val = revealed ? '4532 8910 3341 4821' : '•••• •••• •••• 4821';
+      body.innerHTML = `
+        <div class="hero-card">
+          <div style="font-size:12px;opacity:0.85;">Credit Card</div>
+          <div style="font-size:18px;font-weight:700;">Sapphire Reserve</div>
+          <div style="font-size:12px;opacity:0.85;">Expires 08/28</div>
+        </div>
+        <div class="masked-row">
+          <div>
+            <div class="masked-label">Card Number</div>
+            <div class="masked-val">${val}</div>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <button class="icon-btn" title="Reveal or Hide" onclick="revealed=!revealed; renderPhone();">${revealed ? '🙈' : '👁️'}</button>
+            <button class="icon-btn" title="Copy" onclick="showToast('Copied to clipboard')">📋</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div style="border:1px dashed var(--border-hairline);border-radius:12px;padding:18px 8px;text-align:center;font-size:12px;color:var(--ink-secondary);">Front Photo</div>
+          <div style="border:1px dashed var(--border-hairline);border-radius:12px;padding:18px 8px;text-align:center;font-size:12px;color:var(--ink-secondary);">Back Photo</div>
+        </div>`;
+    } else if (currentScreen === 'welcome') {
+      title.textContent = 'Welcome to Kards';
+      body.innerHTML = `
+        <div style="margin-top:24px;display:grid;gap:16px;">
+          <div style="font-size:24px;font-weight:700;line-height:1.2;">Your personal vault, locked to this device.</div>
+          <div style="display:grid;gap:8px;font-size:13px;color:var(--ink-secondary);">
+            <div>🔒 <strong>On-device only</strong> — zero cloud sync</div>
+            <div>🛡️ <strong>Hardware-encrypted</strong> — Android Keystore + SQLCipher</div>
+            <div>👁️ <strong>Masked by default</strong> — tap to reveal</div>
+          </div>
+          <button class="cta-accent" style="padding:12px;margin-top:8px;" onclick="setScreen('home')">Unlock with Biometrics</button>
+        </div>`;
+    } else if (currentScreen === 'permission') {
+      title.textContent = '← Scan Document';
+      body.innerHTML = `
+        <div class="empty-card" style="border-style:solid;">
+          <div style="font-size:26px;">📷</div>
+          <strong style="font-size:15px;">Camera Access Needed</strong>
+          <p style="font-size:12px;color:var(--ink-secondary);">Camera access is needed to scan cards. You can still enter details manually.</p>
+          <button class="cta-primary" style="width:100%;" onclick="showToast('Opens Android App Settings')">Open App Settings</button>
+          <button class="cta-outlined" style="width:100%;" onclick="showToast('Switches to Manual Entry')">Enter Manually</button>
+        </div>`;
+    }
+  }
+
+  function setHomeTab(tab, el) {
+    currentHomeTab = tab;
+    document.querySelectorAll('.phone-tab').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    renderPhone();
+  }
+
+  function setScreen(screen, el) {
+    currentScreen = screen;
+    if (el) {
+      document.querySelectorAll('.chip-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+    }
+    renderPhone();
+  }
+
+  function toggleSheet(open) {
+    document.getElementById('sheetBackdrop').classList.toggle('open', open);
+  }
+
+  function copyHex(hex, name) {
+    if (navigator.clipboard) navigator.clipboard.writeText(hex).catch(() => {});
+    showToast(`Copied ${name}: ${hex}`);
+  }
+
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    currentTheme = currentTheme === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', currentTheme);
+    document.getElementById('themeBtn').textContent = currentTheme === 'light' ? '🌙 Switch to Dark' : '☀️ Switch to Light';
+    renderSwatches();
+  });
+
+  renderSwatches();
+  renderPhone();
+</script>
+</body>
+</html>

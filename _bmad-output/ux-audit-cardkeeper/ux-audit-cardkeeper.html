@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardKeeper (Kards) — UX Audit Scorecard</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-2: #273449;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --strong: #10b981;
+    --adequate: #3b82f6;
+    --friction: #f59e0b;
+    --broken: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    padding: 24px 16px 64px;
+  }
+  .container { max-width: 1040px; margin: 0 auto; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+  h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; }
+  .subtitle { color: var(--muted); font-size: 0.95rem; margin-top: 4px; }
+  .verdict-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fbbf24;
+    font-weight: 600;
+    font-size: 0.875rem;
+  }
+  .section-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin: 28px 0 12px;
+    color: var(--text);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 12px;
+  }
+  .dim-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.15s;
+    text-align: left;
+    color: inherit;
+  }
+  .dim-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .dim-card.active { border-color: var(--accent); background: var(--surface-2); }
+  .dim-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .dim-name { font-weight: 600; font-size: 0.98rem; }
+  .badge {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .badge-Strong { background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+  .badge-Adequate { background: rgba(59,130,246,0.16); color: #60a5fa; border: 1px solid rgba(59,130,246,0.4); }
+  .badge-Friction { background: rgba(245,158,11,0.16); color: #fbbf24; border: 1px solid rgba(245,158,11,0.4); }
+  .badge-Broken { background: rgba(239,68,68,0.16); color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
+  .dim-summary { font-size: 0.875rem; color: var(--muted); }
+
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 16px 0;
+  }
+  .filter-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .filter-btn.active {
+    background: var(--accent);
+    color: #0f172a;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+
+  .finding-list, .rem-list { display: flex; flex-direction: column; gap: 10px; }
+  .finding, .rem-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .finding-head, .rem-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .finding-title, .rem-title { font-weight: 600; font-size: 0.96rem; }
+  .meta-tag {
+    font-size: 0.75rem;
+    color: var(--muted);
+    background: var(--bg);
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .finding p, .rem-card p { font-size: 0.89rem; color: #cbd5e1; }
+  .copy-btn {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .prompt-box {
+    margin-top: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.8rem;
+    color: #cbd5e1;
+    white-space: pre-wrap;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>CardKeeper (Kards) — UX Audit Scorecard</h1>
+      <div class="subtitle">Offline-first encrypted Android/KMP vault · Audited 2026-12-07 · Goal: Easy to understand, pleasant to the eyes, easy to use &amp; modern</div>
+    </div>
+    <div class="verdict-pill">Overall Verdict: Friction (Needs Modernization &amp; IA Cleanup)</div>
+  </header>
+
+  <div class="section-title">6-Dimension Health Scorecard (click a dimension to filter findings)</div>
+  <div class="grid" id="dimensions"></div>
+
+  <div class="section-title">Findings</div>
+  <div class="filters" id="severity-filters">
+    <button class="filter-btn active" data-sev="ALL">All Severities</button>
+    <button class="filter-btn" data-sev="Critical">Critical</button>
+    <button class="filter-btn" data-sev="High">High</button>
+    <button class="filter-btn" data-sev="Medium">Medium</button>
+    <button class="filter-btn" data-dim="ALL" id="clear-dim" style="display:none;">Show All Dimensions</button>
+  </div>
+  <div class="finding-list" id="findings"></div>
+
+  <div class="section-title">Sequenced Remediation Backlog (Copyable `bmad-build` Prompts)</div>
+  <div class="rem-list" id="remediation"></div>
+</div>
+
+<script>
+const DIMENSIONS = [
+  { id: "usability", name: "Usability & Task Clarity", rating: "Friction", summary: "Insurance hidden under Rewards tab; 10-item flat FAB menu + redundant 9-tab AddItemScreen." },
+  { id: "hierarchy", name: "Visual Hierarchy & Craft", rating: "Friction", summary: "Default M3 Purple80/Pink80 starter palette, incomplete Type.kt, unmasked numbers on ViewItemScreen." },
+  { id: "states", name: "State & Edge Coverage", rating: "Broken", summary: "Blank empty states on HomeScreen tabs; dead-end camera permission UI in BarcodeScannerScreen." },
+  { id: "a11y", name: "Accessibility & Readability", rating: "Adequate", summary: "Action icons labeled, but null image descriptions and simplistic contrast check on custom card headers." },
+  { id: "consistency", name: "Responsive & Consistency", rating: "Friction", summary: "1,294-line HomeScreen.kt, 9 duplicated View/Form screens, and spec drift in docs/project_spec.md." },
+  { id: "backlog", name: "Remediation Readiness", rating: "Strong", summary: "5 bounded, testable fix slices ready for bmad-build." }
+];
+
+const FINDINGS = [
+  { dim: "states", sev: "Critical", title: "Missing empty states on HomeScreen tabs", file: "HomeScreen.kt:294-299, 351-353", detail: "FinancialList has no empty state and RewardsList ends with `// Empty state?`. First-time users see a blank screen with no CTA." },
+  { dim: "hierarchy", sev: "Critical", title: "Account numbers shown unmasked by default", file: "ViewItemScreen.kt:178-194", detail: "Full account/card numbers render in headlineMedium on open, contradicting the privacy masking promise in README.md." },
+  { dim: "hierarchy", sev: "Critical", title: "Default Material 3 starter Purple/Pink palette", file: "Color.kt:5-18, Theme.kt:15-32", detail: "Unmodified M3 template colors (Purple80/Pink80) and incomplete Type.kt lack modern vault brand identity." },
+  { dim: "usability", sev: "High", title: "Insurance cards buried under Rewards tab", file: "HomeScreen.kt:98, 285, 327-338", detail: "Medical/Dental/Eye insurance cards live inside the Rewards tab alongside Gift Cards." },
+  { dim: "usability", sev: "High", title: "10-item flat FAB menu + redundant 9-tab scroller", file: "HomeScreen.kt:135-237, AddItemScreen.kt:58-68", detail: "Flat DropdownMenu with repeated Face/CreditCard icons, followed by a 9-tab ScrollableTabRow in AddItemScreen." },
+  { dim: "states", sev: "Medium", title: "Camera permission denial dead-end", file: "BarcodeScannerScreen.kt:93-113", detail: "Equal-weight Grant/Cancel buttons on raw Color.Black, with no Open Settings path for permanent denial." },
+  { dim: "usability", sev: "Medium", title: "Raw type badges in Search & minimal Welcome copy", file: "SearchScreen.kt:147-157, WelcomeScreen.kt:55-79", detail: "Search pills show raw type strings; WelcomeScreen lacks a 1-line explanation of local hardware encryption." },
+  { dim: "a11y", sev: "Medium", title: "Simplistic header text contrast & null thumbnail descriptions", file: "ViewItemScreen.kt:107-109, HomeScreen.kt:372, 391", detail: "Header checks only `cardColor != surface` to force white text; card thumbnails pass contentDescription = null." },
+  { dim: "consistency", sev: "Medium", title: "Monolithic HomeScreen & spec drift", file: "HomeScreen.kt:100, docs/project_spec.md:17-21", detail: "1,294-line HomeScreen.kt with println in composition; project_spec.md omits Insurance, Backup, and Masking." }
+];
+
+const REMEDIATION = [
+  { id: "REM-1", sev: "Critical", title: "Modern Brand Palette, Typography Scale & Detail Masking", prompt: "bmad-build: Update Color.kt, Theme.kt, and Type.kt with a modern vault color palette (deep slate/indigo primary, muted teal trust accent, amber warning, clean light/dark surfaces) and complete Typography scale. In ViewItemScreen.kt, mask account numbers by default (•••• •••• •••• 1234) with a tap-to-reveal eye toggle beside Copy." },
+  { id: "REM-2", sev: "Critical", title: "Empty States & Dashboard IA Cleanup", prompt: "bmad-build: In HomeScreen.kt, add friendly empty-state cards with a primary Add/Scan CTA to FinancialList, IdentityList, PassportList, and RewardsList; move Insurance Cards out of Rewards into Identity (or a dedicated section); replace placeholder Icons.Default.Face icons; remove println in composition; sync docs/project_spec.md." },
+  { id: "REM-3", sev: "High", title: "2-Step Add Bottom Sheet & AddItemScreen Cleanup", prompt: "bmad-build: Replace the 10-item DropdownMenu on HomeScreen's + FAB with a ModalBottomSheet featuring a top 'Scan Document' action and 4 grouped category tiles (Finance, Identity & Travel, Insurance, Gift & Rewards). Hide the 9-tab ScrollableTabRow in AddItemScreen.kt when opened with a pre-selected category." },
+  { id: "REM-4", sev: "Medium", title: "Scanner Permission, Search Labels & Welcome Clarity", prompt: "bmad-build: In BarcodeScannerScreen.kt, use OutlinedButton for Cancel, theme-matched background, and an Open Settings fallback for permanently denied camera permission. In SearchScreen.kt, map result.type to human-readable labels. In WelcomeScreen.kt, add a 3-point local-privacy summary." },
+  { id: "REM-5", sev: "Medium", title: "Shared Detail/Form Components & DESIGN.md", prompt: "bmad-build: Extract shared MaskedFieldRow, CardImagePair, and VaultListItem composables under shared/ui/common/, split HomeScreen.kt into modular tab/item files under 300 lines, and generate DESIGN.md + EXPERIENCE.md." }
+];
+
+let activeDim = "ALL";
+let activeSev = "ALL";
+
+function renderDims() {
+  const el = document.getElementById("dimensions");
+  el.innerHTML = DIMENSIONS.map(d => `
+    <button class="dim-card ${activeDim === d.id ? "active" : ""}" onclick="toggleDim('${d.id}')">
+      <div class="dim-top">
+        <span class="dim-name">${d.name}</span>
+        <span class="badge badge-${d.rating}">${d.rating}</span>
+      </div>
+      <div class="dim-summary">${d.summary}</div>
+    </button>
+  `).join("");
+  document.getElementById("clear-dim").style.display = activeDim === "ALL" ? "none" : "inline-block";
+}
+
+function toggleDim(id) {
+  activeDim = activeDim === id ? "ALL" : id;
+  renderDims();
+  renderFindings();
+}
+
+function renderFindings() {
+  const el = document.getElementById("findings");
+  const list = FINDINGS.filter(f =>
+    (activeDim === "ALL" || f.dim === activeDim) &&
+    (activeSev === "ALL" || f.sev === activeSev)
+  );
+  el.innerHTML = list.length ? list.map(f => `
+    <div class="finding">
+      <div class="finding-head">
+        <span class="finding-title">${f.title}</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <span class="meta-tag">${f.file}</span>
+          <span class="badge badge-${f.sev === 'Critical' ? 'Broken' : f.sev === 'High' ? 'Friction' : 'Adequate'}">${f.sev}</span>
+        </div>
+      </div>
+      <p>${f.detail}</p>
+    </div>
+  `).join("") : `<div class="finding"><p>No findings match the current filter.</p></div>`;
+}
+
+function renderRem() {
+  const el = document.getElementById("remediation");
+  el.innerHTML = REMEDIATION.map((r, i) => `
+    <div class="rem-card">
+      <div class="rem-head">
+        <span class="rem-title">${r.id} — ${r.title}</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="badge badge-${r.sev === 'Critical' ? 'Broken' : r.sev === 'High' ? 'Friction' : 'Adequate'}">${r.sev}</span>
+          <button class="copy-btn" onclick="copyPrompt(${i}, this)">Copy bmad-build prompt</button>
+        </div>
+      </div>
+      <div class="prompt-box">${r.prompt}</div>
+    </div>
+  `).join("");
+}
+
+function copyPrompt(idx, btn) {
+  navigator.clipboard.writeText(REMEDIATION[idx].prompt).then(() => {
+    const orig = btn.textContent;
+    btn.textContent = "Copied!";
+    setTimeout(() => btn.textContent = orig, 1500);
+  });
+}
+
+document.getElementById("severity-filters").addEventListener("click", e => {
+  if (!e.target.classList.contains("filter-btn")) return;
+  if (e.target.id === "clear-dim") {
+    activeDim = "ALL";
+    renderDims();
+    renderFindings();
+    return;
+  }
+  activeSev = e.target.dataset.sev;
+  document.querySelectorAll("#severity-filters .filter-btn[data-sev]").forEach(b => b.classList.remove("active"));
+  e.target.classList.add("active");
+  renderFindings();
+});
+
+renderDims();
+renderFindings();
+renderRem();
+</script>
+</body>
+</html>

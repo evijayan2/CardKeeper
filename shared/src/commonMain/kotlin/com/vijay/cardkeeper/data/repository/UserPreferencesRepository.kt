@@ -23,6 +23,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val REMINDER_1_DAYS = intPreferencesKey("reminder_1_days")
         val REMINDER_2_DAYS = intPreferencesKey("reminder_2_days")
         val REMINDER_3_DAYS = intPreferencesKey("reminder_3_days")
+        val AUTO_LOCK_TIMEOUT = intPreferencesKey("auto_lock_timeout")
     }
 
     val themeMode: Flow<String> = dataStore.data
@@ -97,6 +98,18 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             preferences[PreferencesKeys.REMINDER_3_DAYS] ?: 1
         }
 
+    val autoLockTimeout: Flow<Int> = dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { preferences ->
+            preferences[PreferencesKeys.AUTO_LOCK_TIMEOUT] ?: 1 // Default 1 minute
+        }
+
     suspend fun saveThemeMode(mode: String) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.THEME_MODE] = mode
@@ -130,6 +143,12 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun saveReminder3Days(days: Int) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.REMINDER_3_DAYS] = days
+        }
+    }
+
+    suspend fun saveAutoLockTimeout(timeout: Int) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.AUTO_LOCK_TIMEOUT] = timeout
         }
     }
 }

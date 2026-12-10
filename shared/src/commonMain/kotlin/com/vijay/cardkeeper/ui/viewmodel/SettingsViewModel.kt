@@ -55,6 +55,13 @@ class SettingsViewModel(
             initialValue = 1
         )
 
+    val autoLockTimeout: StateFlow<Int> = userPreferencesRepository.autoLockTimeout
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 1
+        )
+
     fun selectTheme(theme: String) {
         viewModelScope.launch {
             userPreferencesRepository.saveThemeMode(theme)
@@ -91,6 +98,12 @@ class SettingsViewModel(
         val daysInt = days.toIntOrNull() ?: return
         viewModelScope.launch {
             userPreferencesRepository.saveReminder3Days(daysInt)
+        }
+    }
+
+    fun updateAutoLockTimeout(timeout: Int) {
+        viewModelScope.launch {
+            userPreferencesRepository.saveAutoLockTimeout(timeout)
         }
     }
 }

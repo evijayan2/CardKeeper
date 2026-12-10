@@ -66,6 +66,16 @@ object AppViewModelProvider {
                 cardKeeperApplication().container.userPreferencesRepository
             )
         }
+        initializer {
+            val app = cardKeeperApplication()
+            ExpirationsViewModel(
+                app.container.passportRepository,
+                app.container.identityRepository,
+                app.container.financialRepository,
+                app.container.greenCardRepository,
+                app.container.insuranceCardRepository
+            )
+        }
     }
 }
 

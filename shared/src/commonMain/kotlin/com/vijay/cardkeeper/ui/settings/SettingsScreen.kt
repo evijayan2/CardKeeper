@@ -29,7 +29,8 @@ fun SettingsScreen(
     appVersion: String = "",
     onNotificationToggle: ((Boolean) -> Unit)? = null,
     onExport: ((String) -> Unit)? = null,
-    onImport: ((String) -> Unit)? = null
+    onImport: ((String) -> Unit)? = null,
+    onOpenExpirations: (() -> Unit)? = null
 ) {
     val themeMode by viewModel.themeMode.collectAsState()
     val dateFormat by viewModel.dateFormat.collectAsState()
@@ -38,6 +39,7 @@ fun SettingsScreen(
     val reminder1Days by viewModel.reminder1Days.collectAsState()
     val reminder2Days by viewModel.reminder2Days.collectAsState()
     val reminder3Days by viewModel.reminder3Days.collectAsState()
+    val autoLockTimeout by viewModel.autoLockTimeout.collectAsState()
     val scrollState = rememberScrollState()
 
     val showPasswordDialog = remember { mutableStateOf(false) }
@@ -86,6 +88,17 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
+            // Expirations Dashboard Button Section
+            if (onOpenExpirations != null) {
+                Button(
+                    onClick = onOpenExpirations,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("View Expirations & Renewals Dashboard")
+                }
+                HorizontalDivider()
+            }
+
             // Appearance Section
             SettingsSection(title = "Appearance") {
                 Text("Theme", style = MaterialTheme.typography.titleSmall)
@@ -109,6 +122,39 @@ fun SettingsScreen(
 
             HorizontalDivider()
 
+            // Security & Auto-Lock Section
+            SettingsSection(title = "Security & Auto-Lock") {
+                Text("Auto-Lock Timeout", style = MaterialTheme.typography.titleSmall)
+                Spacer(modifier = Modifier.height(8.dp))
+                AutoLockOption(
+                    selected = autoLockTimeout == 0,
+                    onClick = { viewModel.updateAutoLockTimeout(0) },
+                    text = "Immediately (on background)"
+                )
+                AutoLockOption(
+                    selected = autoLockTimeout == 1,
+                    onClick = { viewModel.updateAutoLockTimeout(1) },
+                    text = "1 Minute"
+                )
+                AutoLockOption(
+                    selected = autoLockTimeout == 5,
+                    onClick = { viewModel.updateAutoLockTimeout(5) },
+                    text = "5 Minutes"
+                )
+                AutoLockOption(
+                    selected = autoLockTimeout == 15,
+                    onClick = { viewModel.updateAutoLockTimeout(15) },
+                    text = "15 Minutes"
+                )
+                AutoLockOption(
+                    selected = autoLockTimeout == -1,
+                    onClick = { viewModel.updateAutoLockTimeout(-1) },
+                    text = "Never"
+                )
+            }
+
+            HorizontalDivider()
+
             // General Section
             SettingsSection(title = "General") {
                 Text("Date Format", style = MaterialTheme.typography.titleSmall)
@@ -126,7 +172,7 @@ fun SettingsScreen(
                 DateFormatOption(
                     selected = dateFormat == "CUSTOM",
                     onClick = { viewModel.selectDateFormat("CUSTOM") },
-                    text = "Custom (DD/MM/YYYY)" // Placeholder for now
+                    text = "Custom (DD/MM/YYYY)"
                 )
             }
 
@@ -193,148 +239,72 @@ fun SettingsScreen(
                          )
                      }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(16.dp))
-                // General Notifications (reuse same preference for now or stub)
-               Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+            HorizontalDivider()
+
+            // Data & Backup Section
+            SettingsSection(title = "Data & Backup") {
+                Button(
+                    onClick = {
+                        isExportOperation.value = true
+                        showPasswordDialog.value = true
+                    },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "General Updates",
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                         Text(
-                            text = "Receive app updates and news",
-                            style = MaterialTheme.typography.bodySmall,
-                             color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = false, // Placeholder
-                        onCheckedChange = { /* TODO */ },
-                        enabled = false // Not implemented yet
+                    Text("Export Encrypted Backup")
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        isExportOperation.value = false
+                        showPasswordDialog.value = true
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Import & Restore Backup")
+                }
+            }
+
+            HorizontalDivider()
+
+            // About Section
+            SettingsSection(title = "About") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showAboutDialog.value = true }
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Version", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = appVersion.ifEmpty { "1.0.0" },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            
-            HorizontalDivider()
-
-            // Data Management
-            SettingsSection(title = "Data Management") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { 
-                            isExportOperation.value = false
-                            showPasswordDialog.value = true
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Restore Data")
-                    }
-                    OutlinedButton(
-                        onClick = { 
-                            isExportOperation.value = true
-                            showPasswordDialog.value = true
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Backup Data")
-                    }
-                }
-            }
-
-            HorizontalDivider()
-
-            // About
-            AboutSection(
-                appVersion = appVersion,
-                onClick = { showAboutDialog.value = true }
-            )
         }
     }
 }
 
 @Composable
-fun AboutSection(
-    appVersion: String,
-    onClick: () -> Unit
-) {
-    SettingsSection(title = "About") {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 48.dp)
-                .clickable(onClick = onClick)
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "About Kards",
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Text(
-                    text = "Developed by ImpactFlow Labs LLC",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = formatAboutRowVersion(appVersion),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-fun formatAboutRowVersion(versionName: String?): String {
-    val trimmed = versionName?.trim().orEmpty()
-    return if (trimmed.isEmpty()) "Version —" else "v$trimmed"
-}
-
-fun formatAboutDialogVersion(versionName: String?): String {
-    val trimmed = versionName?.trim().orEmpty()
-    return if (trimmed.isEmpty()) "Version —" else "Version $trimmed"
-}
-
-@Composable
-fun AboutDialog(
-    appVersion: String,
-    onDismiss: () -> Unit
-) {
+fun AboutDialog(appVersion: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Kards") },
+        title = { Text("About Kards") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = formatAboutDialogVersion(appVersion),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    text = "Offline-first encrypted personal document vault.",
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Text(
-                    text = "Developed by ImpactFlow Labs LLC",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text("Kards: Secure Vault for your Cards and Documents.")
+                Text("Version: ${appVersion.ifEmpty { "1.0.0" }}")
+                Text("All your data is encrypted with AES-256 GCM using your biometric-secured master key.")
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text("OK")
             }
         }
     )
@@ -343,7 +313,7 @@ fun AboutDialog(
 @Composable
 fun PasswordDialog(
     isExport: Boolean,
-    onDismiss: () -> Unit,                                                                                            
+    onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
     val password = remember { mutableStateOf("") }
@@ -352,29 +322,32 @@ fun PasswordDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isExport) "Encrypt Backup" else "Decrypt Backup") },
+        title = { Text(if (isExport) "Set Backup Password" else "Enter Backup Password") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    if (isExport) "Enter a password to encrypt your backup. You will need this password to restore your data."
-                    else "Enter the password to decrypt and restore your data. WARNING: This will overwrite current data."
+                    text = if (isExport)
+                        "Enter a password to encrypt your backup ZIP file."
+                    else
+                        "Enter the password to decrypt the backup file."
                 )
+                Spacer(modifier = Modifier.height(4.dp))
                 OutlinedTextField(
                     value = password.value,
                     onValueChange = { password.value = it },
                     label = { Text("Password") },
-                    singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    singleLine = true
                 )
                 if (isExport) {
                     OutlinedTextField(
                         value = confirmPassword.value,
                         onValueChange = { confirmPassword.value = it },
                         label = { Text("Confirm Password") },
-                        singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true
                     )
                 }
                 error.value?.let {
@@ -423,6 +396,21 @@ fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) 
 
 @Composable
 fun ThemeOption(selected: Boolean, onClick: () -> Unit, text: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = text, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+fun AutoLockOption(selected: Boolean, onClick: () -> Unit, text: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
