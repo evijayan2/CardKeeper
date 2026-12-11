@@ -1,0 +1,26 @@
+CREATE TABLE organization_metadata (
+    itemType TEXT NOT NULL,
+    itemId INTEGER NOT NULL,
+    folderName TEXT,
+    tags TEXT,
+    PRIMARY KEY (itemType, itemId)
+);
+
+getAllOrganizationMetadata:
+SELECT * FROM organization_metadata;
+
+getOrganizationMetadata:
+SELECT * FROM organization_metadata WHERE itemType = :itemType AND itemId = :itemId;
+
+upsertOrganizationMetadata:
+INSERT OR REPLACE INTO organization_metadata(itemType, itemId, folderName, tags)
+VALUES (?, ?, ?, ?);
+
+deleteOrganizationMetadata:
+DELETE FROM organization_metadata WHERE itemType = :itemType AND itemId = :itemId;
+
+clearOrganizationMetadata:
+DELETE FROM organization_metadata;
+
+lastInsertRowId:
+SELECT last_insert_rowid();

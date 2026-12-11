@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.map
 interface GiftCardRepository {
     fun getAllGiftCards(): Flow<List<GiftCard>>
     suspend fun getGiftCardById(id: Int): GiftCard?
-    suspend fun insertGiftCard(giftCard: GiftCard)
+    suspend fun insertGiftCard(giftCard: GiftCard): Int
     suspend fun updateGiftCard(giftCard: GiftCard)
     suspend fun deleteGiftCard(giftCard: GiftCard)
     fun searchGiftCards(query: String): Flow<List<GiftCard>>
@@ -46,6 +46,7 @@ class GiftCardRepositoryImpl(private val database: SqlDelightDatabase) : GiftCar
             logoImagePath = giftCard.logoImagePath,
             notes = giftCard.notes
         )
+        database.organizationMetadataQueries.lastInsertRowId().executeAsOne().toInt()
     }
 
     override suspend fun updateGiftCard(giftCard: GiftCard) = kotlinx.coroutines.withContext(Dispatchers.IO) {

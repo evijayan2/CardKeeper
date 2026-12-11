@@ -122,6 +122,18 @@ fun AddItemRoute(
     val giftCardState = rememberGiftCardFormState(item as? GiftCard)
     val panCardState = rememberPanCardFormState(item as? PanCard)
     val insuranceState = rememberInsuranceCardFormState(item as? InsuranceCard)
+    var organizationFolder by rememberSaveable(documentId, typeForLookup) { mutableStateOf("") }
+    var organizationTagsText by rememberSaveable(documentId, typeForLookup) { mutableStateOf("") }
+    LaunchedEffect(documentId, typeForLookup, item) {
+        if (documentId != null && item != null) {
+            viewModel.getOrganization(typeForLookup, documentId)?.let { assignment ->
+                organizationFolder = assignment.folderName.orEmpty()
+                organizationTagsText = assignment.tags.joinToString(", ")
+            }
+        }
+    }
+    val organizationTags: List<String> =
+        organizationTagsText.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 
     // Scanners
     val scannerOptions = remember {
@@ -275,8 +287,7 @@ fun AddItemRoute(
                             barcodeFormat = null,
                             linkedPhoneNumber = null
                         )
-                        val job = viewModel.saveFinancialAccount(acc)
-                        job.join()
+                        viewModel.saveFinancialAccount(acc, organizationFolder, organizationTags)
                         println("CardKeeperUI: Financial Account saved successfully")
                     }
                     3 -> {
@@ -293,8 +304,7 @@ fun AddItemRoute(
                             logoImagePath = rewardsState.logoPath,
                             notes = rewardsState.notes.ifBlank { null }
                         )
-                        val job = viewModel.saveRewardCard(rc)
-                        job.join()
+                        viewModel.saveRewardCard(rc, organizationFolder, organizationTags)
                         println("CardKeeperUI: Reward Card saved successfully")
                     }
                     1 -> {
@@ -320,9 +330,7 @@ fun AddItemRoute(
                             issuingAuthority = identityState.issuingAuthority
                         )
                         println("CardKeeperUI: Identity doc created: id=${doc.id}, type=${doc.type}, number=${doc.docNumber}")
-                        val job = viewModel.saveIdentityDocument(doc)
-                        println("CardKeeperUI: Save job launched, waiting...")
-                        job.join()
+                        viewModel.saveIdentityDocument(doc, organizationFolder, organizationTags)
                         println("CardKeeperUI: Identity Document saved successfully")
                     }
                     2 -> {
@@ -348,8 +356,7 @@ fun AddItemRoute(
                             fileNumber = passportState.fileNumber,
                             authority = passportState.authority
                         )
-                        val job = viewModel.savePassport(p)
-                        job.join()
+                        viewModel.savePassport(p, organizationFolder, organizationTags)
                         println("CardKeeperUI: Passport saved successfully")
                     }
                     4 -> {
@@ -369,9 +376,7 @@ fun AddItemRoute(
                             backImagePath = greenCardState.backPath
                         )
                         println("CardKeeperUI: Green Card created: id=${gc.id}, number=${gc.uscisNumber}")
-                        val job = viewModel.saveGreenCard(gc)
-                        println("CardKeeperUI: Save job launched, waiting...")
-                        job.join()
+                        viewModel.saveGreenCard(gc, organizationFolder, organizationTags)
                         println("CardKeeperUI: Green Card saved successfully")
                     }
                     5 -> {
@@ -398,8 +403,7 @@ fun AddItemRoute(
                             certificateId = aadharCardState.certificateId,
                             digitalSignature = aadharCardState.digitalSignature
                         )
-                        val job = viewModel.saveAadharCard(ac)
-                        job.join()
+                        viewModel.saveAadharCard(ac, organizationFolder, organizationTags)
                         println("CardKeeperUI: Aadhar Card saved successfully")
                     }
                     6 -> {
@@ -417,8 +421,7 @@ fun AddItemRoute(
                             barcodeFormat = giftCardState.barcodeFormat,
                             qrCode = giftCardState.qrCode
                         )
-                        val job = viewModel.saveGiftCard(gc)
-                        job.join()
+                        viewModel.saveGiftCard(gc, organizationFolder, organizationTags)
                         println("CardKeeperUI: Gift Card saved successfully")
                     }
                     7 -> {
@@ -432,8 +435,7 @@ fun AddItemRoute(
                             frontImagePath = panCardState.frontPath,
                             backImagePath = panCardState.backPath
                         )
-                        val job = viewModel.savePanCard(pc)
-                        job.join()
+                        viewModel.savePanCard(pc, organizationFolder, organizationTags)
                         println("CardKeeperUI: PAN Card saved successfully")
                     }
                     8 -> {
@@ -454,8 +456,7 @@ fun AddItemRoute(
                             backImagePath = insuranceState.backPath,
                             notes = insuranceState.notes.ifBlank { null }
                         )
-                        val job = viewModel.saveInsuranceCard(ic)
-                        job.join()
+                        viewModel.saveInsuranceCard(ic, organizationFolder, organizationTags)
                         println("CardKeeperUI: Insurance Card saved successfully")
                     }
                 }
@@ -519,7 +520,11 @@ fun AddItemRoute(
             isEditing = documentId != null,
             showCategoryTabs = documentId == null && documentType.isNullOrEmpty(),
             title = dynamicTitle,
-            snackbarHostState = snackbarHostState
+            snackbarHostState = snackbarHostState,
+            organizationFolder = organizationFolder,
+            onOrganizationFolderChange = { organizationFolder = it },
+            organizationTags = organizationTagsText,
+            onOrganizationTagsChange = { organizationTagsText = it }
         )
 
         if (showBarcodeScanner) {

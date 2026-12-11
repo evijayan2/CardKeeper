@@ -14,6 +14,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -59,7 +60,11 @@ fun AddItemScreen(
     isEditing: Boolean,
     showCategoryTabs: Boolean = !isEditing,
     title: String = if (isEditing) "Edit Item" else "Add Item",
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    organizationFolder: String = "",
+    onOrganizationFolderChange: (String) -> Unit = {},
+    organizationTags: String = "",
+    onOrganizationTagsChange: (String) -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -111,6 +116,21 @@ fun AddItemScreen(
                  }
                  Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(vertical = 8.dp))
             }
+
+            OutlinedTextField(
+                value = organizationFolder,
+                onValueChange = onOrganizationFolderChange,
+                label = { Text("Folder (optional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+            )
+            OutlinedTextField(
+                value = organizationTags,
+                onValueChange = onOrganizationTagsChange,
+                label = { Text("Tags (comma separated)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
+            )
 
             // Forms
             when (selectedCategory) {

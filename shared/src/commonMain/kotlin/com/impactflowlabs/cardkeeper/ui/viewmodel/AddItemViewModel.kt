@@ -19,6 +19,8 @@ import com.impactflowlabs.cardkeeper.data.repository.GreenCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.IdentityRepository
 import com.impactflowlabs.cardkeeper.data.repository.PanCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.OrganizationRepository
+import com.impactflowlabs.cardkeeper.data.model.OrganizationAssignment
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.launch
 
@@ -33,8 +35,16 @@ class AddItemViewModel(
         private val panCardRepository: PanCardRepository,
         private val rewardCardRepository: RewardCardRepository,
         private val insuranceCardRepository: com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository,
-        private val expirationScheduler: com.impactflowlabs.cardkeeper.domain.ExpirationScheduler
+        private val expirationScheduler: com.impactflowlabs.cardkeeper.domain.ExpirationScheduler,
+        private val organizationRepository: OrganizationRepository
 ) : ViewModel() {
+
+        suspend fun getOrganization(itemType: String, itemId: Int): OrganizationAssignment? =
+                organizationRepository.getAssignment(itemType, itemId)
+
+        suspend fun saveOrganization(itemType: String, itemId: Int, folderName: String?, tags: List<String>) {
+                organizationRepository.setAssignment(itemType, itemId, folderName, tags)
+        }
 
         private fun scheduleExpirationCheck() {
                 expirationScheduler.scheduleExpirationCheck()
@@ -111,11 +121,13 @@ class AddItemViewModel(
                         scheduleExpirationCheck()
                 }
 
-        fun saveFinancialAccount(account: FinancialAccount) = viewModelScope.launch {
+        suspend fun saveFinancialAccount(account: FinancialAccount, folderName: String? = null, tags: List<String> = emptyList()) {
                         if (account.id > 0) {
                                 financialRepository.updateAccount(account)
+                                saveOrganization("financial", account.id, folderName, tags)
                         } else {
-                                financialRepository.insertAccount(account)
+                                val insertedId = financialRepository.insertAccount(account)
+                                saveOrganization("financial", insertedId, folderName, tags)
                         }
                         scheduleExpirationCheck()
                 }
@@ -181,20 +193,24 @@ class AddItemViewModel(
                         scheduleExpirationCheck()
                 }
 
-        fun saveIdentityDocument(document: IdentityDocument) = viewModelScope.launch {
+        suspend fun saveIdentityDocument(document: IdentityDocument, folderName: String? = null, tags: List<String> = emptyList()) {
                         if (document.id > 0) {
                                 identityRepository.updateDocument(document)
+                                saveOrganization("identity", document.id, folderName, tags)
                         } else {
-                                identityRepository.insertDocument(document)
+                                val insertedId = identityRepository.insertDocument(document)
+                                saveOrganization("identity", insertedId, folderName, tags)
                         }
                         scheduleExpirationCheck()
                 }
 
-        fun savePassport(passport: com.impactflowlabs.cardkeeper.data.entity.Passport) = viewModelScope.launch {
+        suspend fun savePassport(passport: com.impactflowlabs.cardkeeper.data.entity.Passport, folderName: String? = null, tags: List<String> = emptyList()) {
                         if (passport.id > 0) {
                                 passportRepository.update(passport)
+                                saveOrganization("passport", passport.id, folderName, tags)
                         } else {
-                                passportRepository.insert(passport)
+                                val insertedId = passportRepository.insert(passport)
+                                saveOrganization("passport", insertedId, folderName, tags)
                         }
                         scheduleExpirationCheck()
                 }
@@ -202,6 +218,7 @@ class AddItemViewModel(
         fun deleteIdentityDocument(document: IdentityDocument) {
                 viewModelScope.launch { 
                     identityRepository.deleteDocument(document)
+                    organizationRepository.deleteAssignment("identity", document.id)
                     scheduleExpirationCheck()
                 }
         }
@@ -209,15 +226,18 @@ class AddItemViewModel(
         fun deletePassport(passport: com.impactflowlabs.cardkeeper.data.entity.Passport) {
                 viewModelScope.launch { 
                     passportRepository.delete(passport)
+                    organizationRepository.deleteAssignment("passport", passport.id)
                     scheduleExpirationCheck()
                 }
         }
 
-        fun saveGreenCard(greenCard: GreenCard) = viewModelScope.launch {
+        suspend fun saveGreenCard(greenCard: GreenCard, folderName: String? = null, tags: List<String> = emptyList()) {
                         if (greenCard.id > 0) {
                                 greenCardRepository.update(greenCard)
+                                saveOrganization("greencard", greenCard.id, folderName, tags)
                         } else {
-                                greenCardRepository.insert(greenCard)
+                                val insertedId = greenCardRepository.insert(greenCard)
+                                saveOrganization("greencard", insertedId, folderName, tags)
                         }
                         scheduleExpirationCheck()
                 }
@@ -225,15 +245,18 @@ class AddItemViewModel(
         fun deleteGreenCard(greenCard: GreenCard) {
                 viewModelScope.launch { 
                     greenCardRepository.delete(greenCard)
+                    organizationRepository.deleteAssignment("greencard", greenCard.id)
                     scheduleExpirationCheck()
                 }
         }
 
-        fun saveAadharCard(aadharCard: AadharCard) = viewModelScope.launch {
+        suspend fun saveAadharCard(aadharCard: AadharCard, folderName: String? = null, tags: List<String> = emptyList()) {
                         if (aadharCard.id > 0) {
                                 aadharCardRepository.update(aadharCard)
+                                saveOrganization("aadhar", aadharCard.id, folderName, tags)
                         } else {
-                                aadharCardRepository.insert(aadharCard)
+                                val insertedId = aadharCardRepository.insert(aadharCard)
+                                saveOrganization("aadhar", insertedId, folderName, tags)
                         }
                         scheduleExpirationCheck()
                 }
@@ -241,15 +264,18 @@ class AddItemViewModel(
         fun deleteAadharCard(aadharCard: AadharCard) {
                 viewModelScope.launch { 
                     aadharCardRepository.delete(aadharCard)
+                    organizationRepository.deleteAssignment("aadhar", aadharCard.id)
                     scheduleExpirationCheck()
                 }
         }
 
-        fun saveGiftCard(giftCard: GiftCard) = viewModelScope.launch {
+        suspend fun saveGiftCard(giftCard: GiftCard, folderName: String? = null, tags: List<String> = emptyList()) {
                         if (giftCard.id > 0) {
                                 giftCardRepository.updateGiftCard(giftCard)
+                                saveOrganization("giftcard", giftCard.id, folderName, tags)
                         } else {
-                                giftCardRepository.insertGiftCard(giftCard)
+                                val insertedId = giftCardRepository.insertGiftCard(giftCard)
+                                saveOrganization("giftcard", insertedId, folderName, tags)
                         }
                         scheduleExpirationCheck()
                 }
@@ -257,15 +283,18 @@ class AddItemViewModel(
         fun deleteGiftCard(giftCard: GiftCard) {
                 viewModelScope.launch { 
                     giftCardRepository.deleteGiftCard(giftCard)
+                    organizationRepository.deleteAssignment("giftcard", giftCard.id)
                     scheduleExpirationCheck()
                 }
         }
 
-        fun savePanCard(panCard: PanCard) = viewModelScope.launch {
+        suspend fun savePanCard(panCard: PanCard, folderName: String? = null, tags: List<String> = emptyList()) {
                 if (panCard.id > 0) {
                         panCardRepository.update(panCard)
+                        saveOrganization("pancard", panCard.id, folderName, tags)
                 } else {
-                        panCardRepository.insert(panCard)
+                        val insertedId = panCardRepository.insert(panCard)
+                        saveOrganization("pancard", insertedId, folderName, tags)
                 }
                 scheduleExpirationCheck()
         }
@@ -273,24 +302,29 @@ class AddItemViewModel(
         fun deletePanCard(panCard: PanCard) {
                 viewModelScope.launch { 
                     panCardRepository.delete(panCard)
+                    organizationRepository.deleteAssignment("pancard", panCard.id)
                     scheduleExpirationCheck()
                 }
         }
 
-        fun saveRewardCard(rewardCard: RewardCard) = viewModelScope.launch {
+        suspend fun saveRewardCard(rewardCard: RewardCard, folderName: String? = null, tags: List<String> = emptyList()) {
                 if (rewardCard.id > 0) {
                         rewardCardRepository.updateRewardCard(rewardCard)
+                        saveOrganization("rewards", rewardCard.id, folderName, tags)
                 } else {
-                        rewardCardRepository.insertRewardCard(rewardCard)
+                        val insertedId = rewardCardRepository.insertRewardCard(rewardCard)
+                        saveOrganization("rewards", insertedId, folderName, tags)
                 }
                 scheduleExpirationCheck()
         }
 
-        fun saveInsuranceCard(insuranceCard: com.impactflowlabs.cardkeeper.data.entity.InsuranceCard) = viewModelScope.launch {
+        suspend fun saveInsuranceCard(insuranceCard: com.impactflowlabs.cardkeeper.data.entity.InsuranceCard, folderName: String? = null, tags: List<String> = emptyList()) {
                 if (insuranceCard.id > 0) {
                         insuranceCardRepository.update(insuranceCard)
+                        saveOrganization("insurance", insuranceCard.id, folderName, tags)
                 } else {
-                        insuranceCardRepository.insert(insuranceCard)
+                        val insertedId = insuranceCardRepository.insert(insuranceCard)
+                        saveOrganization("insurance", insertedId, folderName, tags)
                 }
                 scheduleExpirationCheck()
         }
@@ -298,6 +332,7 @@ class AddItemViewModel(
         fun deleteInsuranceCard(insuranceCard: com.impactflowlabs.cardkeeper.data.entity.InsuranceCard) {
                 viewModelScope.launch { 
                     insuranceCardRepository.delete(insuranceCard)
+                    organizationRepository.deleteAssignment("insurance", insuranceCard.id)
                     scheduleExpirationCheck()
                 }
         }

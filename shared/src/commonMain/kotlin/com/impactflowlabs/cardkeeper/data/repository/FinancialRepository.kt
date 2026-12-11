@@ -58,6 +58,7 @@ class FinancialRepository(private val database: SqlDelightDatabase) {
             linkedPhoneNumber = account.linkedPhoneNumber,
             logoImagePath = account.logoImagePath
         )
+        database.organizationMetadataQueries.lastInsertRowId().executeAsOne().toInt()
     }
 
     suspend fun updateAccount(account: FinancialAccount) = kotlinx.coroutines.withContext(Dispatchers.IO) {

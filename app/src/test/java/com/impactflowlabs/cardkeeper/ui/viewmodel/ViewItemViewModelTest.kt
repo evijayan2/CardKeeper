@@ -30,6 +30,7 @@ class ViewItemViewModelTest {
     private val panCardRepository: com.impactflowlabs.cardkeeper.data.repository.PanCardRepository = mockk(relaxed = true)
     private val rewardCardRepository: com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository = mockk(relaxed = true)
     private val insuranceCardRepository: com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository = mockk(relaxed = true)
+    private val organizationRepository: com.impactflowlabs.cardkeeper.data.repository.OrganizationRepository = mockk(relaxed = true)
 
     @BeforeEach
     fun setup() {
@@ -43,7 +44,8 @@ class ViewItemViewModelTest {
             aadharCardRepository,
             panCardRepository,
             rewardCardRepository,
-            insuranceCardRepository
+            insuranceCardRepository,
+            organizationRepository
         )
     }
 
@@ -74,5 +76,6 @@ class ViewItemViewModelTest {
         val account = FinancialAccount(id = 1, institutionName = "Test Bank", type = AccountType.BANK_ACCOUNT, accountName = "Test Account", holderName = "John Doe", number = "12345")
         viewModel.deleteAccount(account)
         coVerify { repository.deleteAccount(account) }
+        coVerify { organizationRepository.deleteAssignment("financial", account.id) }
     }
 }

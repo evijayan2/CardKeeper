@@ -10,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class GreenCardRepository(database: SqlDelightDatabase) {
+class GreenCardRepository(private val database: SqlDelightDatabase) {
     private val queries = database.greenCardQueries
 
     val allGreenCards: Flow<List<GreenCard>> = queries.getAllGreenCards()
@@ -38,6 +38,7 @@ class GreenCardRepository(database: SqlDelightDatabase) {
             frontImagePath = greenCard.frontImagePath,
             backImagePath = greenCard.backImagePath
         )
+        database.organizationMetadataQueries.lastInsertRowId().executeAsOne().toInt()
     }
 
     suspend fun update(greenCard: GreenCard) = kotlinx.coroutines.withContext(Dispatchers.IO) {

@@ -23,5 +23,6 @@ data class BackupData(
     val insuranceCards: List<InsuranceCard> = emptyList(),
     val panCards: List<PanCard> = emptyList(),
     val passports: List<Passport> = emptyList(),
-    val rewardCards: List<RewardCard> = emptyList()
+    val rewardCards: List<RewardCard> = emptyList(),
+    val organizationAssignments: List<OrganizationAssignment> = emptyList()
 )

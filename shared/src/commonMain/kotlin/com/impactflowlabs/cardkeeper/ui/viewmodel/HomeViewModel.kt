@@ -20,6 +20,7 @@ import com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.PanCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.PassportRepository
 import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.OrganizationRepository
 import com.impactflowlabs.cardkeeper.util.DateNormalizer
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -133,6 +134,19 @@ fun findExpiringSoonItems(
     return result.sortedBy { it.daysRemaining }
 }
 
+fun matchesOrganizationFilter(
+    assignments: List<com.impactflowlabs.cardkeeper.data.model.OrganizationAssignment>,
+    itemType: String,
+    itemId: Int,
+    folderName: String?,
+    tagName: String?
+): Boolean {
+    val assignment = assignments.firstOrNull { it.itemType == itemType && it.itemId == itemId }
+    val folderMatches = folderName == null || assignment?.folderName == folderName
+    val tagMatches = tagName == null || assignment?.tags?.contains(tagName) == true
+    return folderMatches && tagMatches
+}
+
 class HomeViewModel(
         financialRepository: FinancialRepository,
         identityRepository: IdentityRepository,
@@ -142,8 +156,15 @@ class HomeViewModel(
         giftCardRepository: GiftCardRepository,
         panCardRepository: PanCardRepository,
         rewardCardRepository: RewardCardRepository,
-        insuranceCardRepository: InsuranceCardRepository
+        insuranceCardRepository: InsuranceCardRepository,
+        organizationRepository: OrganizationRepository
 ) : ViewModel() {
+
+        val organizationAssignments = organizationRepository.allAssignments.stateIn(
+                viewModelScope,
+                SharingStarted.Eagerly,
+                emptyList()
+        )
 
         val bankAccounts: StateFlow<List<FinancialAccount>> =
                 financialRepository

@@ -10,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class PanCardRepository(database: SqlDelightDatabase) {
+class PanCardRepository(private val database: SqlDelightDatabase) {
     private val queries = database.panCardQueries
 
     val allPanCards: Flow<List<PanCard>> = queries.getAllPanCards()
@@ -35,6 +35,7 @@ class PanCardRepository(database: SqlDelightDatabase) {
             issueDate = panCard.issueDate,
             acknowledgementNumber = panCard.acknowledgementNumber
         )
+        database.organizationMetadataQueries.lastInsertRowId().executeAsOne().toInt()
     }
 
     suspend fun update(panCard: PanCard) = kotlinx.coroutines.withContext(Dispatchers.IO) {

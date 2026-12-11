@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Add
@@ -26,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -78,6 +81,9 @@ fun HomeScreen(
     val insuranceCards by viewModel.insuranceCards.collectAsState()
     val giftCards by viewModel.giftCards.collectAsState()
     val expiringSoonItems by viewModel.expiringSoonItems.collectAsState()
+    val organizationAssignments by viewModel.organizationAssignments.collectAsState()
+    var selectedFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
     var isBannerDismissed by remember(expiringSoonItems) { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableStateOf(initialTab ?: 0) }
     var showAddSheet by remember { mutableStateOf(false) }
@@ -89,6 +95,33 @@ fun HomeScreen(
     }
 
     val tabs = listOf("Finance", "Identity", "Passports", "Rewards")
+    val availableFolders = organizationAssignments.mapNotNull { it.folderName }.distinct().sorted()
+    val availableTags = organizationAssignments.flatMap { it.tags }.distinct().sorted()
+    val hasActiveOrganizationFilter = selectedFolder != null || selectedTag != null
+
+    LaunchedEffect(availableFolders, availableTags) {
+        if (selectedFolder !in availableFolders) selectedFolder = null
+        if (selectedTag !in availableTags) selectedTag = null
+    }
+
+    fun matches(itemType: String, itemId: Int): Boolean {
+        val assignment = organizationAssignments.firstOrNull {
+            it.itemType == itemType && it.itemId == itemId
+        }
+        val folderMatches = selectedFolder == null || assignment?.folderName == selectedFolder
+        val tagMatches = selectedTag == null || assignment?.tags?.contains(selectedTag) == true
+        return folderMatches && tagMatches
+    }
+
+    val filteredBankAccounts = bankAccounts.filter { matches("financial", it.id) }
+    val filteredIdentity = identityState.filter { matches("identity", it.id) }
+    val filteredGreenCards = greenCardState.filter { matches("greencard", it.id) }
+    val filteredAadharCards = aadharCardState.filter { matches("aadhar", it.id) }
+    val filteredPanCards = panCardState.filter { matches("pancard", it.id) }
+    val filteredInsuranceCards = insuranceCards.filter { matches("insurance", it.id) }
+    val filteredPassports = passportState.filter { matches("passport", it.id) }
+    val filteredRewards = rewardsCards.filter { matches("rewards", it.id) }
+    val filteredGiftCards = giftCards.filter { matches("giftcard", it.id) }
 
     Scaffold(
         topBar = {
@@ -150,6 +183,36 @@ fun HomeScreen(
                 }
             }
 
+            if (availableFolders.isNotEmpty() || availableTags.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedFolder == null && selectedTag == null,
+                        onClick = { selectedFolder = null; selectedTag = null },
+                        label = { Text("All") }
+                    )
+                    availableFolders.forEach { folder ->
+                        FilterChip(
+                            selected = selectedFolder == folder,
+                            onClick = { selectedFolder = if (selectedFolder == folder) null else folder },
+                            label = { Text(folder) },
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                    availableTags.forEach { tag ->
+                        FilterChip(
+                            selected = selectedTag == tag,
+                            onClick = { selectedTag = if (selectedTag == tag) null else tag },
+                            label = { Text(tag) },
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                }
+            }
+
             if (expiringSoonItems.isNotEmpty() && !isBannerDismissed) {
                 val soonest = expiringSoonItems.first()
                 ExpiringSoonBanner(
@@ -171,35 +234,43 @@ fun HomeScreen(
 
             when (selectedTab) {
                 0 -> {
-                    if (bankAccounts.isEmpty()) {
+                    if (filteredBankAccounts.isEmpty()) {
                         EmptyTabState(
                             icon = Icons.Filled.CreditCard,
-                            message = "No financial cards yet. Scan or add a card to get started.",
+                            message = if (hasActiveOrganizationFilter) {
+                                "No items match these filters. Tap All to clear the filters."
+                            } else {
+                                "No financial cards yet. Scan or add a card to get started."
+                            },
                             onAddClick = { showAddSheet = true }
                         )
                     } else {
-                        FinancialList(bankAccounts, navigateToItemView, onCopyContent)
+                        FinancialList(filteredBankAccounts, navigateToItemView, onCopyContent)
                     }
                 }
                 1 -> {
-                    val isIdentityEmpty = identityState.isEmpty() &&
-                        greenCardState.isEmpty() &&
-                        aadharCardState.isEmpty() &&
-                        panCardState.isEmpty() &&
-                        insuranceCards.isEmpty()
+                    val isIdentityEmpty = filteredIdentity.isEmpty() &&
+                        filteredGreenCards.isEmpty() &&
+                        filteredAadharCards.isEmpty() &&
+                        filteredPanCards.isEmpty() &&
+                        filteredInsuranceCards.isEmpty()
                     if (isIdentityEmpty) {
                         EmptyTabState(
                             icon = Icons.Filled.Badge,
-                            message = "No identity or insurance cards yet. Scan or add a document to get started.",
+                            message = if (hasActiveOrganizationFilter) {
+                                "No items match these filters. Tap All to clear the filters."
+                            } else {
+                                "No identity or insurance cards yet. Scan or add a document to get started."
+                            },
                             onAddClick = { showAddSheet = true }
                         )
                     } else {
                         IdentityList(
-                            identityList = identityState,
-                            greenCardList = greenCardState,
-                            aadharCardList = aadharCardState,
-                            panCardList = panCardState,
-                            insuranceCardList = insuranceCards,
+                            identityList = filteredIdentity,
+                            greenCardList = filteredGreenCards,
+                            aadharCardList = filteredAadharCards,
+                            panCardList = filteredPanCards,
+                            insuranceCardList = filteredInsuranceCards,
                             onIdentityClick = navigateToIdentityView,
                             onGreenCardClick = navigateToGreenCardView,
                             onAadharClick = navigateToAadharView,
@@ -209,25 +280,33 @@ fun HomeScreen(
                     }
                 }
                 2 -> {
-                    if (passportState.isEmpty()) {
+                    if (filteredPassports.isEmpty()) {
                         EmptyTabState(
                             icon = Icons.Filled.Book,
-                            message = "No passports yet. Scan or add a passport to get started.",
+                            message = if (hasActiveOrganizationFilter) {
+                                "No items match these filters. Tap All to clear the filters."
+                            } else {
+                                "No passports yet. Scan or add a passport to get started."
+                            },
                             onAddClick = { showAddSheet = true }
                         )
                     } else {
-                        PassportList(passportState, navigateToPassportView)
+                        PassportList(filteredPassports, navigateToPassportView)
                     }
                 }
                 3 -> {
-                    if (rewardsCards.isEmpty() && giftCards.isEmpty()) {
+                    if (filteredRewards.isEmpty() && filteredGiftCards.isEmpty()) {
                         EmptyTabState(
                             icon = Icons.Filled.CardGiftcard,
-                            message = "No rewards or gift cards yet. Scan or add a card to get started.",
+                            message = if (hasActiveOrganizationFilter) {
+                                "No items match these filters. Tap All to clear the filters."
+                            } else {
+                                "No rewards or gift cards yet. Scan or add a card to get started."
+                            },
                             onAddClick = { showAddSheet = true }
                         )
                     } else {
-                        RewardsList(rewardsCards, giftCards, navigateToRewardsView, navigateToGiftCardView)
+                        RewardsList(filteredRewards, filteredGiftCards, navigateToRewardsView, navigateToGiftCardView)
                     }
                 }
             }

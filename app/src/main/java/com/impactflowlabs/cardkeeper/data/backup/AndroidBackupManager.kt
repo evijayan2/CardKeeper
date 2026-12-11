@@ -3,6 +3,7 @@ package com.impactflowlabs.cardkeeper.data.backup
 import android.content.Context
 import android.net.Uri
 import com.impactflowlabs.cardkeeper.data.model.BackupData
+import com.impactflowlabs.cardkeeper.data.model.OrganizationAssignment
 import com.impactflowlabs.cardkeeper.di.AppContainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -48,7 +49,8 @@ class AndroidBackupManager(
                 insuranceCards = container.insuranceCardRepository.allInsuranceCards.first(),
                 panCards = container.panCardRepository.allPanCards.first(),
                 passports = container.passportRepository.allPassports.first(),
-                rewardCards = container.rewardCardRepository.getAllRewardCards().first()
+                rewardCards = container.rewardCardRepository.getAllRewardCards().first(),
+                organizationAssignments = container.organizationRepository.allAssignments.first()
             )
 
             // 2. Serialize JSON
@@ -189,7 +191,7 @@ class AndroidBackupManager(
         }
     }
 
-    private suspend fun restoreRepositories(data: BackupData) {
+    internal suspend fun restoreRepositories(data: BackupData) {
         // Aadhar
         with(container.aadharCardRepository) {
             allAadharCards.first().forEach { delete(it) }
@@ -234,6 +236,24 @@ class AndroidBackupManager(
         with(container.rewardCardRepository) {
             getAllRewardCards().first().forEach { deleteRewardCard(it) }
             data.rewardCards.forEach { insertRewardCard(it) }
+        }
+        container.organizationRepository.replaceAssignments(validOrganizationAssignments(data))
+    }
+
+    private fun validOrganizationAssignments(data: BackupData): List<OrganizationAssignment> {
+        val itemIdsByType: Map<String, Set<Int>> = mapOf(
+            "financial" to data.financialAccounts.mapTo(mutableSetOf()) { it.id },
+            "identity" to data.identityDocuments.mapTo(mutableSetOf()) { it.id },
+            "passport" to data.passports.mapTo(mutableSetOf()) { it.id },
+            "greencard" to data.greenCards.mapTo(mutableSetOf()) { it.id },
+            "aadhar" to data.aadharCards.mapTo(mutableSetOf()) { it.id },
+            "giftcard" to data.giftCards.mapTo(mutableSetOf()) { it.id },
+            "pancard" to data.panCards.mapTo(mutableSetOf()) { it.id },
+            "rewards" to data.rewardCards.mapTo(mutableSetOf()) { it.id },
+            "insurance" to data.insuranceCards.mapTo(mutableSetOf()) { it.id }
+        )
+        return data.organizationAssignments.filter { assignment ->
+            assignment.itemId > 0 && assignment.itemId in itemIdsByType[assignment.itemType].orEmpty()
         }
     }
 

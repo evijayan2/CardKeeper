@@ -1,0 +1,7 @@
+CREATE TABLE organization_metadata (
+    itemType TEXT NOT NULL,
+    itemId INTEGER NOT NULL,
+    folderName TEXT,
+    tags TEXT,
+    PRIMARY KEY (itemType, itemId)
+);

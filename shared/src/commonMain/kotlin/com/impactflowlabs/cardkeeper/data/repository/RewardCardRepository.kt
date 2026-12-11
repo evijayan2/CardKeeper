@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.map
 interface RewardCardRepository {
     fun getAllRewardCards(): Flow<List<RewardCard>>
     suspend fun getRewardCardById(id: Int): RewardCard?
-    suspend fun insertRewardCard(rewardCard: RewardCard)
+    suspend fun insertRewardCard(rewardCard: RewardCard): Int
     suspend fun updateRewardCard(rewardCard: RewardCard)
     suspend fun deleteRewardCard(rewardCard: RewardCard)
     fun searchRewardCards(query: String): Flow<List<RewardCard>>
@@ -46,6 +46,7 @@ class RewardCardRepositoryImpl(private val database: SqlDelightDatabase) : Rewar
             logoImagePath = rewardCard.logoImagePath,
             notes = rewardCard.notes
         )
+        database.organizationMetadataQueries.lastInsertRowId().executeAsOne().toInt()
     }
 
     override suspend fun updateRewardCard(rewardCard: RewardCard) = kotlinx.coroutines.withContext(Dispatchers.IO) {

@@ -44,6 +44,7 @@ class InsuranceCardRepository(private val database: SqlDelightDatabase) {
             colorTheme = card.colorTheme,
             notes = card.notes
         )
+        database.organizationMetadataQueries.lastInsertRowId().executeAsOne().toInt()
     }
 
     suspend fun update(card: InsuranceCard) = withContext(Dispatchers.IO) {

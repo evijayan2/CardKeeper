@@ -17,6 +17,7 @@ import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepositoryImpl
 import com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.OrganizationRepository
 
 /** AppContainer for manual dependency injection. */
 interface AppContainer {
@@ -29,6 +30,7 @@ interface AppContainer {
     val rewardCardRepository: RewardCardRepository
     val panCardRepository: PanCardRepository
     val insuranceCardRepository: InsuranceCardRepository
+    val organizationRepository: OrganizationRepository
     val searchRepository: SearchRepository
     val userPreferencesRepository: com.impactflowlabs.cardkeeper.data.repository.UserPreferencesRepository
     val imageMigrationManager: com.impactflowlabs.cardkeeper.util.ImageMigrationManager
@@ -90,6 +92,9 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override val insuranceCardRepository: InsuranceCardRepository by lazy {
         InsuranceCardRepository(sqlDelightDatabase)
+    }
+    override val organizationRepository: OrganizationRepository by lazy {
+        OrganizationRepository(sqlDelightDatabase)
     }
 
     override val searchRepository: SearchRepository by lazy {

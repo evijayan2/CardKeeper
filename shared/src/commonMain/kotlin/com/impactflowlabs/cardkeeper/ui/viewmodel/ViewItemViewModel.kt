@@ -18,6 +18,7 @@ import com.impactflowlabs.cardkeeper.data.repository.IdentityRepository
 import com.impactflowlabs.cardkeeper.data.repository.PanCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.PassportRepository
 import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.OrganizationRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +34,8 @@ class ViewItemViewModel(
     private val aadharCardRepository: AadharCardRepository,
     private val panCardRepository: PanCardRepository,
     private val rewardCardRepository: RewardCardRepository,
-    private val insuranceCardRepository: com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository
+    private val insuranceCardRepository: com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository,
+    private val organizationRepository: OrganizationRepository
 ) : ViewModel() {
 
     private val _selectedAccount = MutableStateFlow<FinancialAccount?>(null)
@@ -78,7 +80,10 @@ class ViewItemViewModel(
     }
 
     fun deleteAccount(account: FinancialAccount) {
-        viewModelScope.launch { financialRepository.deleteAccount(account) }
+        viewModelScope.launch {
+            financialRepository.deleteAccount(account)
+            organizationRepository.deleteAssignment("financial", account.id)
+        }
     }
 
     fun loadGiftCard(id: Int) {
@@ -100,7 +105,10 @@ class ViewItemViewModel(
     }
 
     fun deleteGiftCard(giftCard: GiftCard) {
-        viewModelScope.launch { giftCardRepository.deleteGiftCard(giftCard) }
+        viewModelScope.launch {
+            giftCardRepository.deleteGiftCard(giftCard)
+            organizationRepository.deleteAssignment("giftcard", giftCard.id)
+        }
     }
 
     fun loadIdentityDocument(id: Int) {
@@ -108,7 +116,10 @@ class ViewItemViewModel(
     }
 
     fun deleteIdentityDocument(document: IdentityDocument) {
-        viewModelScope.launch { identityRepository.deleteDocument(document) }
+        viewModelScope.launch {
+            identityRepository.deleteDocument(document)
+            organizationRepository.deleteAssignment("identity", document.id)
+        }
     }
 
     fun loadPassport(id: Int) {
@@ -116,7 +127,10 @@ class ViewItemViewModel(
     }
 
     fun deletePassport(passport: Passport) {
-        viewModelScope.launch { passportRepository.delete(passport) }
+        viewModelScope.launch {
+            passportRepository.delete(passport)
+            organizationRepository.deleteAssignment("passport", passport.id)
+        }
     }
 
     fun loadGreenCard(id: Int) {
@@ -124,7 +138,10 @@ class ViewItemViewModel(
     }
 
     fun deleteGreenCard(greenCard: GreenCard) {
-        viewModelScope.launch { greenCardRepository.delete(greenCard) }
+        viewModelScope.launch {
+            greenCardRepository.delete(greenCard)
+            organizationRepository.deleteAssignment("greencard", greenCard.id)
+        }
     }
 
     fun loadAadharCard(id: Int) {
@@ -132,7 +149,10 @@ class ViewItemViewModel(
     }
 
     fun deleteAadharCard(aadharCard: AadharCard) {
-        viewModelScope.launch { aadharCardRepository.delete(aadharCard) }
+        viewModelScope.launch {
+            aadharCardRepository.delete(aadharCard)
+            organizationRepository.deleteAssignment("aadhar", aadharCard.id)
+        }
     }
 
     fun loadPanCard(id: Int) {
@@ -140,7 +160,10 @@ class ViewItemViewModel(
     }
 
     fun deletePanCard(panCard: PanCard) {
-        viewModelScope.launch { panCardRepository.delete(panCard) }
+        viewModelScope.launch {
+            panCardRepository.delete(panCard)
+            organizationRepository.deleteAssignment("pancard", panCard.id)
+        }
     }
 
     fun loadRewardCard(id: Int) {
@@ -148,7 +171,10 @@ class ViewItemViewModel(
     }
 
     fun deleteRewardCard(rewardCard: RewardCard) {
-        viewModelScope.launch { rewardCardRepository.deleteRewardCard(rewardCard) }
+        viewModelScope.launch {
+            rewardCardRepository.deleteRewardCard(rewardCard)
+            organizationRepository.deleteAssignment("rewards", rewardCard.id)
+        }
     }
 
     fun loadInsuranceCard(id: Int) {
@@ -158,6 +184,9 @@ class ViewItemViewModel(
     }
 
     fun deleteInsuranceCard(insuranceCard: com.impactflowlabs.cardkeeper.data.entity.InsuranceCard) {
-        viewModelScope.launch { insuranceCardRepository.delete(insuranceCard) }
+        viewModelScope.launch {
+            insuranceCardRepository.delete(insuranceCard)
+            organizationRepository.deleteAssignment("insurance", insuranceCard.id)
+        }
     }
 }

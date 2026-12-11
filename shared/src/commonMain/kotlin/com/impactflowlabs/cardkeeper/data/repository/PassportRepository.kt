@@ -10,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class PassportRepository(database: SqlDelightDatabase) {
+class PassportRepository(private val database: SqlDelightDatabase) {
     private val queries = database.passportQueries
 
     val allPassports: Flow<List<Passport>> = queries.getAllPassports()
@@ -47,6 +47,7 @@ class PassportRepository(database: SqlDelightDatabase) {
             placeOfIssue = passport.placeOfIssue,
             fileNumber = passport.fileNumber
         )
+        database.organizationMetadataQueries.lastInsertRowId().executeAsOne().toInt()
     }
 
     suspend fun update(passport: Passport) = kotlinx.coroutines.withContext(Dispatchers.IO) {

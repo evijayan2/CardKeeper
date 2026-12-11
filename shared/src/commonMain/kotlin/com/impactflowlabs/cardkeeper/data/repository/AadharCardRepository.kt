@@ -10,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class AadharCardRepository(database: SqlDelightDatabase) {
+class AadharCardRepository(private val database: SqlDelightDatabase) {
     private val queries = database.aadharCardQueries
 
     val allAadharCards: Flow<List<AadharCard>> = queries.getAllAadharCards()
@@ -46,6 +46,7 @@ class AadharCardRepository(database: SqlDelightDatabase) {
             backImagePath = aadharCard.backImagePath,
             qrData = aadharCard.qrData
         )
+        database.organizationMetadataQueries.lastInsertRowId().executeAsOne().toInt()
     }
 
     suspend fun update(aadharCard: AadharCard) = kotlinx.coroutines.withContext(Dispatchers.IO) {

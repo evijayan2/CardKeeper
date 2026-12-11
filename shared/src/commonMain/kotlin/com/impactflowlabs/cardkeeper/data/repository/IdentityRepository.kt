@@ -52,6 +52,7 @@ class IdentityRepository(private val database: SqlDelightDatabase) {
             restrictions = doc.restrictions,
             endorsements = doc.endorsements
         )
+        database.organizationMetadataQueries.lastInsertRowId().executeAsOne().toInt()
     }
 
     suspend fun updateDocument(doc: IdentityDocument) = kotlinx.coroutines.withContext(Dispatchers.IO) {

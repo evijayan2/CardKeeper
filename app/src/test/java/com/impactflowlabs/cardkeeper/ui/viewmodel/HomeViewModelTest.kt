@@ -65,7 +65,8 @@ class HomeViewModelTest {
             giftCardRepository = mockk(relaxed = true) { every { getAllGiftCards() } returns flowOf(emptyList()) },
             panCardRepository = mockk(relaxed = true) { every { allPanCards } returns flowOf(emptyList()) },
             rewardCardRepository = mockk(relaxed = true) { every { getAllRewardCards() } returns flowOf(emptyList()) },
-            insuranceCardRepository = mockk(relaxed = true) { every { allInsuranceCards } returns flowOf(emptyList()) }
+            insuranceCardRepository = mockk(relaxed = true) { every { allInsuranceCards } returns flowOf(emptyList()) },
+            organizationRepository = mockk(relaxed = true) { every { allAssignments } returns flowOf(emptyList()) }
         )
 
         // Then
@@ -97,7 +98,8 @@ class HomeViewModelTest {
             giftCardRepository = mockk(relaxed = true) { every { getAllGiftCards() } returns flowOf(emptyList()) },
             panCardRepository = mockk(relaxed = true) { every { allPanCards } returns flowOf(emptyList()) },
             rewardCardRepository = mockk(relaxed = true) { every { getAllRewardCards() } returns flowOf(listOf(rewardsCard)) },
-            insuranceCardRepository = mockk(relaxed = true) { every { allInsuranceCards } returns flowOf(emptyList()) }
+            insuranceCardRepository = mockk(relaxed = true) { every { allInsuranceCards } returns flowOf(emptyList()) },
+            organizationRepository = mockk(relaxed = true) { every { allAssignments } returns flowOf(emptyList()) }
         )
 
         // Then
@@ -233,7 +235,8 @@ class HomeViewModelTest {
             giftCardRepository = mockk(relaxed = true) { every { getAllGiftCards() } returns flowOf(emptyList()) },
             panCardRepository = mockk(relaxed = true) { every { allPanCards } returns flowOf(emptyList()) },
             rewardCardRepository = mockk(relaxed = true) { every { getAllRewardCards() } returns flowOf(emptyList()) },
-            insuranceCardRepository = insuranceRepo
+            insuranceCardRepository = insuranceRepo,
+            organizationRepository = mockk(relaxed = true) { every { allAssignments } returns flowOf(emptyList()) }
         )
 
         viewModel.expiringSoonItems.test {

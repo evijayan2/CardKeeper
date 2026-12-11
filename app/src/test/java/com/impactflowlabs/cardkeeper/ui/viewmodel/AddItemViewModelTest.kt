@@ -2,10 +2,18 @@ package com.impactflowlabs.cardkeeper.ui.viewmodel
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import com.impactflowlabs.cardkeeper.data.entity.AadharCard
 import com.impactflowlabs.cardkeeper.data.entity.AccountType
 import com.impactflowlabs.cardkeeper.data.entity.DocumentType
 import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
+import com.impactflowlabs.cardkeeper.data.entity.GiftCard
+import com.impactflowlabs.cardkeeper.data.entity.GreenCard
 import com.impactflowlabs.cardkeeper.data.entity.IdentityDocument
+import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
+import com.impactflowlabs.cardkeeper.data.entity.InsuranceCardType
+import com.impactflowlabs.cardkeeper.data.entity.PanCard
+import com.impactflowlabs.cardkeeper.data.entity.Passport
+import com.impactflowlabs.cardkeeper.data.entity.RewardCard
 import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
 import com.impactflowlabs.cardkeeper.data.repository.IdentityRepository
 import io.mockk.coEvery
@@ -33,6 +41,7 @@ class AddItemViewModelTest {
     private val rewardCardRepository: com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository = mockk(relaxed = true)
     private val insuranceCardRepository: com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository = mockk(relaxed = true)
     private val expirationScheduler: com.impactflowlabs.cardkeeper.domain.ExpirationScheduler = mockk(relaxed = true)
+    private val organizationRepository: com.impactflowlabs.cardkeeper.data.repository.OrganizationRepository = mockk(relaxed = true)
 
     @BeforeEach
     fun setup() {
@@ -46,7 +55,8 @@ class AddItemViewModelTest {
             panCardRepository,
             rewardCardRepository,
             insuranceCardRepository,
-            expirationScheduler
+            expirationScheduler,
+            organizationRepository
         )
     }
 
@@ -197,5 +207,98 @@ class AddItemViewModelTest {
             assertThat(awaitItem()).isNull()
             awaitComplete()
         }
+    }
+
+    @Test
+    fun `saving existing account should persist organization assignment`() = runBlocking {
+        viewModel.saveFinancialAccount(
+            FinancialAccount(id = 1, institutionName = "Test", accountName = "Card", holderName = "User", number = "1234", type = AccountType.CREDIT_CARD),
+            "Travel",
+            listOf("Work", "International")
+        )
+
+        coVerify {
+            organizationRepository.setAssignment("financial", 1, "Travel", listOf("Work", "International"))
+        }
+    }
+
+    @Test
+    fun `saving new account uses generated id for organization assignment`() = runBlocking {
+        coEvery { financialRepository.insertAccount(any()) } returns 42
+
+        viewModel.saveFinancialAccount(
+            FinancialAccount(id = 0, institutionName = "Test", accountName = "Card", holderName = "User", number = "1234", type = AccountType.CREDIT_CARD),
+            "Travel",
+            listOf("Work")
+        )
+
+        coVerify { organizationRepository.setAssignment("financial", 42, "Travel", listOf("Work")) }
+    }
+
+    @Test
+    fun `all item types save organization assignments`() = runBlocking {
+        viewModel.saveFinancialAccount(
+            FinancialAccount(id = 1, institutionName = "Bank", accountName = "Card", holderName = "User", number = "1234", type = AccountType.CREDIT_CARD),
+            "Travel",
+            listOf("Work")
+        )
+        viewModel.saveIdentityDocument(
+            IdentityDocument(id = 2, type = DocumentType.DRIVER_LICENSE, country = "US", docNumber = "DL", holderName = "User"),
+            "Travel",
+            listOf("Work")
+        )
+        viewModel.savePassport(Passport(id = 3, passportNumber = "P123", countryCode = "US"), "Travel", listOf("Work"))
+        viewModel.saveGreenCard(
+            GreenCard(id = 4, surname = "User", givenName = "Test", uscisNumber = "U123", category = "A", countryOfBirth = "US", dob = "2000-01-01", sex = "F", expiryDate = "", residentSince = ""),
+            "Travel",
+            listOf("Work")
+        )
+        viewModel.saveAadharCard(
+            AadharCard(id = 5, referenceId = "ref", holderName = "User", dob = "2000-01-01", gender = "F", address = "Address", maskedAadhaarNumber = "****1234"),
+            "Travel",
+            listOf("Work")
+        )
+        viewModel.saveGiftCard(GiftCard(id = 6, providerName = "Store", cardNumber = "1234"), "Travel", listOf("Work"))
+        viewModel.savePanCard(PanCard(id = 7, panNumber = "ABCDE1234F", holderName = "User"), "Travel", listOf("Work"))
+        viewModel.saveRewardCard(RewardCard(id = 8, name = "Store", type = AccountType.REWARDS_CARD), "Travel", listOf("Work"))
+        viewModel.saveInsuranceCard(
+            InsuranceCard(id = 9, providerName = "Provider", type = InsuranceCardType.MEDICAL, policyNumber = "P123", policyHolderName = "User"),
+            "Travel",
+            listOf("Work")
+        )
+
+        coVerify { organizationRepository.setAssignment("financial", 1, "Travel", listOf("Work")) }
+        coVerify { organizationRepository.setAssignment("identity", 2, "Travel", listOf("Work")) }
+        coVerify { organizationRepository.setAssignment("passport", 3, "Travel", listOf("Work")) }
+        coVerify { organizationRepository.setAssignment("greencard", 4, "Travel", listOf("Work")) }
+        coVerify { organizationRepository.setAssignment("aadhar", 5, "Travel", listOf("Work")) }
+        coVerify { organizationRepository.setAssignment("giftcard", 6, "Travel", listOf("Work")) }
+        coVerify { organizationRepository.setAssignment("pancard", 7, "Travel", listOf("Work")) }
+        coVerify { organizationRepository.setAssignment("rewards", 8, "Travel", listOf("Work")) }
+        coVerify { organizationRepository.setAssignment("insurance", 9, "Travel", listOf("Work")) }
+    }
+
+    @Test
+    fun `organization save failure is propagated to caller`() = runBlocking {
+        val failure = IllegalStateException("metadata write failed")
+        coEvery { financialRepository.insertAccount(any()) } returns 42
+        coEvery { organizationRepository.setAssignment("financial", 42, "Travel", listOf("Work")) } throws failure
+
+        val actual = runCatching {
+            viewModel.saveFinancialAccount(
+                FinancialAccount(
+                    id = 0,
+                    institutionName = "Bank",
+                    accountName = "Card",
+                    holderName = "User",
+                    number = "1234",
+                    type = AccountType.CREDIT_CARD
+                ),
+                "Travel",
+                listOf("Work")
+            )
+        }.exceptionOrNull()
+
+        assertThat(actual).isSameInstanceAs(failure)
     }
 }
