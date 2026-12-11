@@ -41,7 +41,7 @@ class CardKeeperApplication : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: android.content.Context): ImageLoader {
         return ImageLoader.Builder(context)
             .components {
-                add(EncryptedFileFetcher.Factory())
+                add(EncryptedFileFetcher.Factory(context))
                 add(EncryptedImageDecoder.Factory(context))
             }
             .diskCachePolicy(coil3.request.CachePolicy.DISABLED) // Disable disk cache for security
