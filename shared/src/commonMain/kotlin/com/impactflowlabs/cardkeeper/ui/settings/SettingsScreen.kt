@@ -315,6 +315,12 @@ fun SettingsScreen(
     }
 }
 
+internal fun formatAboutRowVersion(appVersion: String?): String =
+    appVersion?.trim()?.takeIf { it.isNotEmpty() }?.let { "v$it" } ?: "Version —"
+
+internal fun formatAboutDialogVersion(appVersion: String?): String =
+    appVersion?.trim()?.takeIf { it.isNotEmpty() }?.let { "Version $it" } ?: "Version —"
+
 @Composable
 fun AboutDialog(appVersion: String, onDismiss: () -> Unit) {
     AlertDialog(
