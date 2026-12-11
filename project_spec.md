@@ -34,6 +34,7 @@ The dashboard is organized into four main tabs:
 *   PAN Card
 *   Insurance Card (Medical, Dental, Eye)
 
+**Custom Organization:** Users can assign one optional custom folder and multiple custom tags to any stored item. Home filter chips narrow the active tab by folder or tag. These assignments are stored in the encrypted database and included in encrypted backups; backups created before this feature restore with no organization assignments.
 
 ### 2.3 Item Management & Scanning
 The app leverages **Google ML Kit** and **CameraX** for intelligent data entry.
