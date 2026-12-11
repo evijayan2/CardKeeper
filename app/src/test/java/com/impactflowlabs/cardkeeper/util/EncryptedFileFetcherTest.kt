@@ -37,4 +37,21 @@ class EncryptedFileFetcherTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun `resolves legacy jpg reference to restored encrypted filename`() {
+        val root = Files.createTempDirectory("encrypted-image-fetcher-").toFile()
+        try {
+            val imageDirectory = File(root, "card_images").apply { mkdirs() }
+            val restoredImage = File(imageDirectory, "scanned-card.jpg.enc")
+                .apply { writeBytes(byteArrayOf(1)) }
+
+            assertEquals(
+                restoredImage,
+                findRestoredCardImageFile("previous-install/scanned-card.jpg", imageDirectory)
+            )
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

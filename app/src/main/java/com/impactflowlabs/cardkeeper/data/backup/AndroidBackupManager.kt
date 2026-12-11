@@ -5,6 +5,7 @@ import android.net.Uri
 import com.impactflowlabs.cardkeeper.data.model.BackupData
 import com.impactflowlabs.cardkeeper.data.model.OrganizationAssignment
 import com.impactflowlabs.cardkeeper.di.AppContainer
+import com.impactflowlabs.cardkeeper.util.findRestoredCardImageFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -25,6 +26,75 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
+
+internal fun rewriteRestoredImagePaths(data: BackupData, imageDirectory: File): BackupData {
+    fun restoredPath(path: String?): String? {
+        if (path.isNullOrBlank()) return path
+
+        val restoredFile = findRestoredCardImageFile(path, imageDirectory)
+        return restoredFile?.absolutePath ?: path
+    }
+
+    return data.copy(
+        aadharCards = data.aadharCards.map {
+            it.copy(
+                frontImagePath = restoredPath(it.frontImagePath),
+                backImagePath = restoredPath(it.backImagePath)
+            )
+        },
+        financialAccounts = data.financialAccounts.map {
+            it.copy(
+                frontImagePath = restoredPath(it.frontImagePath),
+                backImagePath = restoredPath(it.backImagePath),
+                logoImagePath = restoredPath(it.logoImagePath)
+            )
+        },
+        giftCards = data.giftCards.map {
+            it.copy(
+                frontImagePath = restoredPath(it.frontImagePath),
+                backImagePath = restoredPath(it.backImagePath),
+                logoImagePath = restoredPath(it.logoImagePath)
+            )
+        },
+        greenCards = data.greenCards.map {
+            it.copy(
+                frontImagePath = restoredPath(it.frontImagePath),
+                backImagePath = restoredPath(it.backImagePath)
+            )
+        },
+        identityDocuments = data.identityDocuments.map {
+            it.copy(
+                frontImagePath = restoredPath(it.frontImagePath),
+                backImagePath = restoredPath(it.backImagePath)
+            )
+        },
+        insuranceCards = data.insuranceCards.map {
+            it.copy(
+                frontImagePath = restoredPath(it.frontImagePath),
+                backImagePath = restoredPath(it.backImagePath)
+            )
+        },
+        panCards = data.panCards.map {
+            it.copy(
+                frontImagePath = restoredPath(it.frontImagePath),
+                backImagePath = restoredPath(it.backImagePath)
+            )
+        },
+        passports = data.passports.map {
+            it.copy(
+                frontImagePath = restoredPath(it.frontImagePath),
+                backImagePath = restoredPath(it.backImagePath)
+            )
+        },
+        rewardCards = data.rewardCards.map {
+            it.copy(
+                frontImagePath = restoredPath(it.frontImagePath),
+                backImagePath = restoredPath(it.backImagePath),
+                logoImagePath = restoredPath(it.logoImagePath)
+            )
+        }
+    )
+}
 
 class AndroidBackupManager(
     private val context: Context,
@@ -175,7 +245,7 @@ class AndroidBackupManager(
                             }
 
                             // 3. Clear Existing Data & Insert New Data
-                            restoreRepositories(backupData!!)
+                            restoreRepositories(rewriteRestoredImagePaths(backupData!!, destDir))
 
                         } finally {
                             tempDir.deleteRecursively()

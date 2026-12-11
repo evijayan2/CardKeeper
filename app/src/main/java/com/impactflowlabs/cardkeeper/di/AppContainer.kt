@@ -125,6 +125,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             passportRepository = passportRepository,
             greenCardRepository = greenCardRepository,
             aadharCardRepository = aadharCardRepository,
+            insuranceCardRepository = insuranceCardRepository,
             giftCardRepository = giftCardRepository,
             panCardRepository = panCardRepository,
             rewardCardRepository = rewardCardRepository

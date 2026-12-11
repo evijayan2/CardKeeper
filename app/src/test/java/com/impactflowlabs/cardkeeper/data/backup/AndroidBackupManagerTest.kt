@@ -1,6 +1,8 @@
 package com.impactflowlabs.cardkeeper.data.backup
 
 import android.content.Context
+import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
+import com.impactflowlabs.cardkeeper.data.entity.InsuranceCardType
 import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.data.model.BackupData
 import com.impactflowlabs.cardkeeper.data.model.OrganizationAssignment
@@ -21,8 +23,11 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.io.File
+import java.nio.file.Files
 
 private val backupJson = Json { ignoreUnknownKeys = true }
 
@@ -101,5 +106,57 @@ class AndroidBackupManagerTest {
 
         coVerify(exactly = 0) { organizationRepository.clear() }
         coVerify(exactly = 1) { organizationRepository.replaceAssignments(listOf(assignment)) }
+    }
+
+    @Test
+    fun `rewrites restored image paths to current private directory`() {
+        val imageDirectory = Files.createTempDirectory("restored-card-images-").toFile()
+        try {
+            val restoredImage = File(imageDirectory, "passport-front.enc").apply {
+                writeBytes(byteArrayOf(1))
+            }
+            val restoredLegacyImage = File(imageDirectory, "passport-back.jpg.enc").apply {
+                writeBytes(byteArrayOf(1))
+            }
+            val restoredInsuranceImage = File(imageDirectory, "insurance-front.enc").apply {
+                writeBytes(byteArrayOf(1))
+            }
+            val stalePath = File("previous-install/passport-front.enc").absolutePath
+            val missingPath = File("previous-install/passport-back.enc").absolutePath
+            val backup = BackupData(
+                timestamp = 1234,
+                passports = listOf(
+                    Passport(
+                        id = 7,
+                        passportNumber = "P123",
+                        countryCode = "US",
+                        frontImagePath = stalePath,
+                        backImagePath = "previous-install/passport-back.jpg"
+                    )
+                ),
+                insuranceCards = listOf(
+                    InsuranceCard(
+                        providerName = "Provider",
+                        type = InsuranceCardType.MEDICAL,
+                        policyNumber = "123",
+                        policyHolderName = "Holder",
+                        frontImagePath = "previous-install/insurance-front.enc"
+                    )
+                )
+            )
+
+            val rewritten = rewriteRestoredImagePaths(backup, imageDirectory)
+            val backupWithMissingImage = backup.copy(
+                passports = listOf(backup.passports.single().copy(frontImagePath = missingPath))
+            )
+            val rewrittenMissingImage = rewriteRestoredImagePaths(backupWithMissingImage, imageDirectory)
+
+            assertEquals(restoredImage.absolutePath, rewritten.passports.single().frontImagePath)
+            assertEquals(restoredLegacyImage.absolutePath, rewritten.passports.single().backImagePath)
+            assertEquals(restoredInsuranceImage.absolutePath, rewritten.insuranceCards.single().frontImagePath)
+            assertEquals(missingPath, rewrittenMissingImage.passports.single().frontImagePath)
+        } finally {
+            imageDirectory.deleteRecursively()
+        }
     }
 }

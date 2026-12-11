@@ -7,6 +7,7 @@ import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
 import com.impactflowlabs.cardkeeper.data.repository.GiftCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.GreenCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.IdentityRepository
+import com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.PanCardRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -20,6 +21,7 @@ class ImageMigrationManager(
     private val passportRepository: com.impactflowlabs.cardkeeper.data.repository.PassportRepository,
     private val greenCardRepository: GreenCardRepository,
     private val aadharCardRepository: AadharCardRepository,
+    private val insuranceCardRepository: InsuranceCardRepository,
     private val giftCardRepository: GiftCardRepository,
     private val panCardRepository: PanCardRepository,
     private val rewardCardRepository: com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
@@ -68,6 +70,23 @@ class ImageMigrationManager(
                         identityRepository.updateDocument(doc.copy(
                             frontImagePath = newFront ?: doc.frontImagePath,
                             backImagePath = newBack ?: doc.backImagePath
+                        ))
+                        filesToDelete.forEach { try { it.delete() } catch(e: Exception) { e.printStackTrace() } }
+                    }
+                }
+
+                // Insurance Cards
+                val insuranceCards = insuranceCardRepository.allInsuranceCards.first()
+                insuranceCards.forEach { card ->
+                    val filesToDelete = mutableListOf<File>()
+                    var changed = false
+                    val newFront = migratePath(card.frontImagePath, filesToDelete)?.also { changed = true }
+                    val newBack = migratePath(card.backImagePath, filesToDelete)?.also { changed = true }
+
+                    if (changed) {
+                        insuranceCardRepository.update(card.copy(
+                            frontImagePath = newFront ?: card.frontImagePath,
+                            backImagePath = newBack ?: card.backImagePath
                         ))
                         filesToDelete.forEach { try { it.delete() } catch(e: Exception) { e.printStackTrace() } }
                     }
@@ -191,10 +210,14 @@ class ImageMigrationManager(
 
     private fun migratePath(path: String?, filesToDelete: MutableList<File>): String? {
         if (path.isNullOrEmpty()) return null
-        // Skip if already encrypted
-        if (path.endsWith(".enc")) return null
-        
+
+        val appImageDirectory = context.getDir("card_images", Context.MODE_PRIVATE)
         val file = File(path)
+
+        if (path.endsWith(".enc")) {
+            if (file.exists()) return null
+            return findRestoredCardImageFile(path, appImageDirectory)?.absolutePath
+        }
         
         // Determine expected encrypted path
         val newPath = if (path.endsWith(".jpg")) {
@@ -221,6 +244,9 @@ class ImageMigrationManager(
         else if (newFile.exists() && newFile.length() > 0) {
              android.util.Log.i("ImageMigration", "Found orphaned encrypted file, updating DB: $newPath")
              return newPath
+        }
+        else {
+            return findRestoredCardImageFile(path, appImageDirectory)?.absolutePath
         }
 
         return null

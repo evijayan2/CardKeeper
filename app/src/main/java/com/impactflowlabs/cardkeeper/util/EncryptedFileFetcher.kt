@@ -11,11 +11,6 @@ import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 import java.io.File
 
-internal fun resolveEncryptedImageFile(path: File, imageDirectory: File): File {
-    if (path.exists()) return path
-    return File(imageDirectory, path.name).takeIf { it.exists() } ?: path
-}
-
 /**
  * Identifies .enc files and provides them as a Source with a custom MIME type.
  * The actual decryption and decoding is handled by EncryptedImageDecoder.
