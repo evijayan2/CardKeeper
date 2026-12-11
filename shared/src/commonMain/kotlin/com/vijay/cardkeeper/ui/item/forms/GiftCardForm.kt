@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.item.forms
+package com.impactflowlabs.cardkeeper.ui.item.forms
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -34,10 +34,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import com.vijay.cardkeeper.data.entity.GiftCard
-import com.vijay.cardkeeper.ui.common.CardKeeperTextField
-import com.vijay.cardkeeper.ui.common.CardKeeperScanButtons
-import com.vijay.cardkeeper.ui.common.CardKeeperSaveButton
+import com.impactflowlabs.cardkeeper.data.entity.GiftCard
+import com.impactflowlabs.cardkeeper.ui.common.CardKeeperTextField
+import com.impactflowlabs.cardkeeper.ui.common.CardKeeperScanButtons
+import com.impactflowlabs.cardkeeper.ui.common.CardKeeperSaveButton
 
 class GiftCardFormState(initialItem: GiftCard?) {
     var providerName by mutableStateOf(initialItem?.providerName ?: "")

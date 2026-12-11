@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.common
+package com.impactflowlabs.cardkeeper.ui.common
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,8 +28,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
-import com.vijay.cardkeeper.ui.theme.CardNumberTextStyle
-import com.vijay.cardkeeper.ui.theme.LightInkPrimary
+import com.impactflowlabs.cardkeeper.ui.theme.CardNumberTextStyle
+import com.impactflowlabs.cardkeeper.ui.theme.LightInkPrimary
 
 /**
  * Masks sensitive numbers by default while preserving the last 4 characters for long values

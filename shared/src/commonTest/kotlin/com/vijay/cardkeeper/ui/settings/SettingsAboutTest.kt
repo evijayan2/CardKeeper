@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.settings
+package com.impactflowlabs.cardkeeper.ui.settings
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

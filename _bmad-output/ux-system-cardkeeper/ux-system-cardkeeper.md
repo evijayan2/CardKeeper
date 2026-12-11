@@ -10,9 +10,9 @@ updated: "2026-12-07"
 sources:
   - _bmad-output/ux-audit-cardkeeper/ux-audit-cardkeeper.md
   - docs/project_spec.md
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Color.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Theme.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Type.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Color.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Theme.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Type.kt
 ---
 
 # CardKeeper (Kards) — System UX Design
@@ -34,7 +34,7 @@ This system UX specification establishes the visual and behavioral contracts for
 
 - **Visual Contract:** [DESIGN.md](DESIGN.md) (Material 3 token delta — Light & Dark modes)
 - **Experience Contract:** [EXPERIENCE.md](EXPERIENCE.md) (IA, component behaviors, states, accessibility, and key flows)
-- **Posture:** Component-library delta over Material 3, replacing starter `Purple80`/`Pink80` tokens in [Color.kt](../../shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Color.kt) and completing [Type.kt](../../shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Type.kt).
+- **Posture:** Component-library delta over Material 3, replacing starter `Purple80`/`Pink80` tokens in [Color.kt](../../shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Color.kt) and completing [Type.kt](../../shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Type.kt).
 
 ## Visual identity and tokens
 

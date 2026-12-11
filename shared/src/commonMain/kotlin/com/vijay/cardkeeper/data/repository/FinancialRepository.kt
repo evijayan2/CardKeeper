@@ -1,10 +1,10 @@
-package com.vijay.cardkeeper.data.repository
+package com.impactflowlabs.cardkeeper.data.repository
 
-import com.vijay.cardkeeper.SqlDelightDatabase
-import com.vijay.cardkeeper.Financial_accounts
-import com.vijay.cardkeeper.data.entity.FinancialAccount
-import com.vijay.cardkeeper.data.entity.AccountType
-import com.vijay.cardkeeper.data.entity.BankAccountSubType
+import com.impactflowlabs.cardkeeper.SqlDelightDatabase
+import com.impactflowlabs.cardkeeper.Financial_accounts
+import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
+import com.impactflowlabs.cardkeeper.data.entity.AccountType
+import com.impactflowlabs.cardkeeper.data.entity.BankAccountSubType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import app.cash.sqldelight.coroutines.asFlow

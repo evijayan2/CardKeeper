@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.data.repository
+package com.impactflowlabs.cardkeeper.data.repository
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences

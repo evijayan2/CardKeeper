@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.item
+package com.impactflowlabs.cardkeeper.ui.item
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,11 +22,11 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import com.vijay.cardkeeper.data.entity.InsuranceCard
-import com.vijay.cardkeeper.ui.common.CardImagePair
-import com.vijay.cardkeeper.ui.common.MaskedFieldRow
-import com.vijay.cardkeeper.ui.common.formatMaskedValue
-import com.vijay.cardkeeper.ui.viewmodel.ViewItemViewModel
+import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
+import com.impactflowlabs.cardkeeper.ui.common.CardImagePair
+import com.impactflowlabs.cardkeeper.ui.common.MaskedFieldRow
+import com.impactflowlabs.cardkeeper.ui.common.formatMaskedValue
+import com.impactflowlabs.cardkeeper.ui.viewmodel.ViewItemViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

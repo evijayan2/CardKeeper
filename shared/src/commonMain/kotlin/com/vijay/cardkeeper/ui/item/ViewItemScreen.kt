@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.item
+package com.impactflowlabs.cardkeeper.ui.item
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -31,17 +31,17 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import com.vijay.cardkeeper.data.entity.AccountType
-import com.vijay.cardkeeper.data.entity.FinancialAccount
-import com.vijay.cardkeeper.ui.common.CardImagePair
-import com.vijay.cardkeeper.ui.common.MaskedFieldRow
-import com.vijay.cardkeeper.ui.common.formatMaskedValue
-import com.vijay.cardkeeper.ui.common.selectContrastInk
-import com.vijay.cardkeeper.ui.theme.CardNumberTextStyle
-import com.vijay.cardkeeper.ui.viewmodel.ViewItemViewModel
-import com.vijay.cardkeeper.util.LogoUtils
+import com.impactflowlabs.cardkeeper.data.entity.AccountType
+import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
+import com.impactflowlabs.cardkeeper.ui.common.CardImagePair
+import com.impactflowlabs.cardkeeper.ui.common.MaskedFieldRow
+import com.impactflowlabs.cardkeeper.ui.common.formatMaskedValue
+import com.impactflowlabs.cardkeeper.ui.common.selectContrastInk
+import com.impactflowlabs.cardkeeper.ui.theme.CardNumberTextStyle
+import com.impactflowlabs.cardkeeper.ui.viewmodel.ViewItemViewModel
+import com.impactflowlabs.cardkeeper.util.LogoUtils
 import org.jetbrains.compose.resources.painterResource
-// import com.vijay.cardkeeper.R // Removed Android R class
+// import com.impactflowlabs.cardkeeper.R // Removed Android R class
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

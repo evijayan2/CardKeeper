@@ -1,8 +1,8 @@
-package com.vijay.cardkeeper.ui.viewmodel
+package com.impactflowlabs.cardkeeper.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.vijay.cardkeeper.data.repository.UserPreferencesRepository
+import com.impactflowlabs.cardkeeper.data.repository.UserPreferencesRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn

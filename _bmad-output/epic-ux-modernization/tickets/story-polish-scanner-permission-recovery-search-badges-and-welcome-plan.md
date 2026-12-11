@@ -15,9 +15,9 @@ review_loop_iteration: 0
 context:
   - _bmad-output/ux-system-cardkeeper/EXPERIENCE.md
   - _bmad-output/ux-system-cardkeeper/DESIGN.md
-  - app/src/main/java/com/vijay/cardkeeper/ui/scanner/BarcodeScannerScreen.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/search/SearchScreen.kt
-  - app/src/main/java/com/vijay/cardkeeper/ui/auth/WelcomeScreen.kt
+  - app/src/main/java/com/impactflowlabs/cardkeeper/ui/scanner/BarcodeScannerScreen.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/search/SearchScreen.kt
+  - app/src/main/java/com/impactflowlabs/cardkeeper/ui/auth/WelcomeScreen.kt
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -50,18 +50,18 @@ context:
 
 ## Code Map
 
-- `app/src/main/java/com/vijay/cardkeeper/ui/scanner/BarcodeScannerScreen.kt` -- `BarcodeScannerScreen` (L67-292): currently shows plain `Color.Black` screen with `"Grant Permission"` and `"Cancel"` buttons on `!hasCameraPermission` (L93-113) and no scrim around the scan frame (L258-291). Add `isCameraPermissionPermanentlyDenied` helper, themed `surface` card over `#CC0B0F17` scrim, `"Open App Settings"` recovery, and `OutlinedButton` `"Enter Manually"`.
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/search/SearchScreen.kt` -- `SearchScreen` (L30-106) and `SearchResultItem` (L125-160): currently renders `result.type` directly in `extraSmall` `Surface` and plain text below 2 characters. Add `formatCategoryBadgeLabel`, `matchesCategoryFilter`, 4 category `FilterChip`s (*Finance*, *Identity*, *Passports*, *Rewards*), `"Clear search"` empty action, and `CategoryBadge` styling.
-- `app/src/main/java/com/vijay/cardkeeper/ui/auth/WelcomeScreen.kt` -- `WelcomeScreen` (L17-81): currently shows logo, app name, `"Secure your personal data"`, `"Register Biometrics"`, and `"Quit"`. Add `WELCOME_PRIVACY_POINTS` 3-point summary and calm local-encryption copy.
-- `app/src/test/java/com/vijay/cardkeeper/ui/polish/Story4PolishTest.kt` -- New JUnit 5 test suite covering `isCameraPermissionPermanentlyDenied`, `formatCategoryBadgeLabel`, `matchesCategoryFilter`, and `WELCOME_PRIVACY_POINTS`.
+- `app/src/main/java/com/impactflowlabs/cardkeeper/ui/scanner/BarcodeScannerScreen.kt` -- `BarcodeScannerScreen` (L67-292): currently shows plain `Color.Black` screen with `"Grant Permission"` and `"Cancel"` buttons on `!hasCameraPermission` (L93-113) and no scrim around the scan frame (L258-291). Add `isCameraPermissionPermanentlyDenied` helper, themed `surface` card over `#CC0B0F17` scrim, `"Open App Settings"` recovery, and `OutlinedButton` `"Enter Manually"`.
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/search/SearchScreen.kt` -- `SearchScreen` (L30-106) and `SearchResultItem` (L125-160): currently renders `result.type` directly in `extraSmall` `Surface` and plain text below 2 characters. Add `formatCategoryBadgeLabel`, `matchesCategoryFilter`, 4 category `FilterChip`s (*Finance*, *Identity*, *Passports*, *Rewards*), `"Clear search"` empty action, and `CategoryBadge` styling.
+- `app/src/main/java/com/impactflowlabs/cardkeeper/ui/auth/WelcomeScreen.kt` -- `WelcomeScreen` (L17-81): currently shows logo, app name, `"Secure your personal data"`, `"Register Biometrics"`, and `"Quit"`. Add `WELCOME_PRIVACY_POINTS` 3-point summary and calm local-encryption copy.
+- `app/src/test/java/com/impactflowlabs/cardkeeper/ui/polish/Story4PolishTest.kt` -- New JUnit 5 test suite covering `isCameraPermissionPermanentlyDenied`, `formatCategoryBadgeLabel`, `matchesCategoryFilter`, and `WELCOME_PRIVACY_POINTS`.
 
 ## Tasks & Acceptance
 
 **Execution:**
-- [x] `app/src/main/java/com/vijay/cardkeeper/ui/scanner/BarcodeScannerScreen.kt` -- Add pure `isCameraPermissionPermanentlyDenied` helper, track `hasRequestedPermission` after `permissionLauncher` callback, render themed `Surface` permission card over `#CC0B0F17` scrim with `"Grant Camera Access"` or `"Open App Settings"` (`ACTION_APPLICATION_DETAILS_SETTINGS`) + `OutlinedButton` `"Enter Manually"` (`>= 48dp`), and add `#CC0B0F17` framing scrim + `48dp` Close button with `contentDescription` -- Satisfies `REQ-10`, `INV-2`.
-- [x] `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/search/SearchScreen.kt` -- Add pure `formatCategoryBadgeLabel` and `matchesCategoryFilter` helpers; render human-readable `CategoryBadge` (`surfaceVariant`, `8.dp` radius, `labelMedium`); show 4 category `FilterChip`s (*Finance*, *Identity*, *Passports*, *Rewards*) when `searchQuery.length < 2` and `"Clear search"` when no results match -- Satisfies `REQ-11`, `INV-2`.
-- [x] `app/src/main/java/com/vijay/cardkeeper/ui/auth/WelcomeScreen.kt` -- Add `WELCOME_PRIVACY_POINTS` (`"On-device only"`, `"Hardware-encrypted"`, `"Zero cloud"`) and `"Stored only on this device with hardware encryption."` subtitle while preserving `onRegisterClick` and `onQuitClick` -- Satisfies `REQ-11`.
-- [x] `app/src/test/java/com/vijay/cardkeeper/ui/polish/Story4PolishTest.kt` -- Add JUnit 5 tests for `isCameraPermissionPermanentlyDenied`, `formatCategoryBadgeLabel`, `matchesCategoryFilter`, and `WELCOME_PRIVACY_POINTS` -- Proves `REQ-10`, `REQ-11`.
+- [x] `app/src/main/java/com/impactflowlabs/cardkeeper/ui/scanner/BarcodeScannerScreen.kt` -- Add pure `isCameraPermissionPermanentlyDenied` helper, track `hasRequestedPermission` after `permissionLauncher` callback, render themed `Surface` permission card over `#CC0B0F17` scrim with `"Grant Camera Access"` or `"Open App Settings"` (`ACTION_APPLICATION_DETAILS_SETTINGS`) + `OutlinedButton` `"Enter Manually"` (`>= 48dp`), and add `#CC0B0F17` framing scrim + `48dp` Close button with `contentDescription` -- Satisfies `REQ-10`, `INV-2`.
+- [x] `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/search/SearchScreen.kt` -- Add pure `formatCategoryBadgeLabel` and `matchesCategoryFilter` helpers; render human-readable `CategoryBadge` (`surfaceVariant`, `8.dp` radius, `labelMedium`); show 4 category `FilterChip`s (*Finance*, *Identity*, *Passports*, *Rewards*) when `searchQuery.length < 2` and `"Clear search"` when no results match -- Satisfies `REQ-11`, `INV-2`.
+- [x] `app/src/main/java/com/impactflowlabs/cardkeeper/ui/auth/WelcomeScreen.kt` -- Add `WELCOME_PRIVACY_POINTS` (`"On-device only"`, `"Hardware-encrypted"`, `"Zero cloud"`) and `"Stored only on this device with hardware encryption."` subtitle while preserving `onRegisterClick` and `onQuitClick` -- Satisfies `REQ-11`.
+- [x] `app/src/test/java/com/impactflowlabs/cardkeeper/ui/polish/Story4PolishTest.kt` -- Add JUnit 5 tests for `isCameraPermissionPermanentlyDenied`, `formatCategoryBadgeLabel`, `matchesCategoryFilter`, and `WELCOME_PRIVACY_POINTS` -- Proves `REQ-10`, `REQ-11`.
 
 **Acceptance Criteria:**
 - REQ-10: WHEN camera permission is permanently denied in `BarcodeScannerScreen`, the system shall display a themed permission card offering `"Open App Settings"` and an `OutlinedButton` `"Enter Manually"` fallback.
@@ -76,9 +76,9 @@ context:
 
 ### Pass 1 (`quick`)
 - **Counts:** high: 0, medium: 2, low: 1, false: 0, maybe-false: 0
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/search/SearchScreen.kt:218-232` — **medium** | **patch** — Tapping `"Identity"` or `"Rewards"` chips passed `category` to `viewModel.onSearchQueryChange(category)`, which in `SearchRepository.search` filters by `searchByType = "identity"`/`"rewards"` and omits Green Card, Aadhaar, PAN, and Gift Card.
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/search/SearchScreen.kt:201-258` — **medium** | **patch** — Setting `searchQuery` to `category` (length >= 2) immediately hid the `FilterChip` row, preventing users from seeing the active chip or switching categories.
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/search/SearchScreen.kt:61, 108` — **low** | **patch** — `formatCategoryBadgeLabel` and `matchesCategoryFilter` checked `"REWARD_CARD"` instead of `"REWARDS_CARD"`.
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/search/SearchScreen.kt:218-232` — **medium** | **patch** — Tapping `"Identity"` or `"Rewards"` chips passed `category` to `viewModel.onSearchQueryChange(category)`, which in `SearchRepository.search` filters by `searchByType = "identity"`/`"rewards"` and omits Green Card, Aadhaar, PAN, and Gift Card.
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/search/SearchScreen.kt:201-258` — **medium** | **patch** — Setting `searchQuery` to `category` (length >= 2) immediately hid the `FilterChip` row, preventing users from seeing the active chip or switching categories.
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/search/SearchScreen.kt:61, 108` — **low** | **patch** — `formatCategoryBadgeLabel` and `matchesCategoryFilter` checked `"REWARD_CARD"` instead of `"REWARDS_CARD"`.
 
 ## Design Notes
 

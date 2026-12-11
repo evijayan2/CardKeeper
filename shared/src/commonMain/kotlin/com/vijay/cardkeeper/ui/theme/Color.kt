@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.theme
+package com.impactflowlabs.cardkeeper.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

@@ -1,9 +1,9 @@
-package com.vijay.cardkeeper.ui.viewmodel
+package com.impactflowlabs.cardkeeper.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.vijay.cardkeeper.data.entity.*
-import com.vijay.cardkeeper.data.repository.*
+import com.impactflowlabs.cardkeeper.data.entity.*
+import com.impactflowlabs.cardkeeper.data.repository.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,7 +19,7 @@ class ViewItemViewModel(
     private val aadharCardRepository: AadharCardRepository,
     private val panCardRepository: PanCardRepository,
     private val rewardCardRepository: RewardCardRepository,
-    private val insuranceCardRepository: com.vijay.cardkeeper.data.repository.InsuranceCardRepository
+    private val insuranceCardRepository: com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository
 ) : ViewModel() {
 
     private val _selectedAccount = MutableStateFlow<FinancialAccount?>(null)
@@ -46,8 +46,8 @@ class ViewItemViewModel(
     private val _selectedRewardCard = MutableStateFlow<RewardCard?>(null)
     val selectedRewardCard: StateFlow<RewardCard?> = _selectedRewardCard.asStateFlow()
 
-    private val _selectedInsuranceCard = MutableStateFlow<com.vijay.cardkeeper.data.entity.InsuranceCard?>(null)
-    val selectedInsuranceCard: StateFlow<com.vijay.cardkeeper.data.entity.InsuranceCard?> = _selectedInsuranceCard.asStateFlow()
+    private val _selectedInsuranceCard = MutableStateFlow<com.impactflowlabs.cardkeeper.data.entity.InsuranceCard?>(null)
+    val selectedInsuranceCard: StateFlow<com.impactflowlabs.cardkeeper.data.entity.InsuranceCard?> = _selectedInsuranceCard.asStateFlow()
 
     private val _fullScreenImage = MutableStateFlow<String?>(null)
     val fullScreenImage: StateFlow<String?> = _fullScreenImage.asStateFlow()
@@ -143,7 +143,7 @@ class ViewItemViewModel(
         }
     }
 
-    fun deleteInsuranceCard(insuranceCard: com.vijay.cardkeeper.data.entity.InsuranceCard) {
+    fun deleteInsuranceCard(insuranceCard: com.impactflowlabs.cardkeeper.data.entity.InsuranceCard) {
         viewModelScope.launch { insuranceCardRepository.delete(insuranceCard) }
     }
 }

@@ -1,9 +1,9 @@
-package com.vijay.cardkeeper.ui.viewmodel
+package com.impactflowlabs.cardkeeper.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.vijay.cardkeeper.data.repository.*
-import com.vijay.cardkeeper.data.entity.*
+import com.impactflowlabs.cardkeeper.data.repository.*
+import com.impactflowlabs.cardkeeper.data.entity.*
 import kotlinx.coroutines.flow.*
 import kotlinx.datetime.*
 

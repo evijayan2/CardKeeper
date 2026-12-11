@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.item.forms
+package com.impactflowlabs.cardkeeper.ui.item.forms
 
 
 import androidx.compose.foundation.layout.*
@@ -11,16 +11,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.vijay.cardkeeper.data.entity.DocumentType
-import com.vijay.cardkeeper.data.entity.IdentityDocument
-import com.vijay.cardkeeper.ui.common.CardKeeperTextField
-import com.vijay.cardkeeper.ui.common.CardKeeperScanButtons
-import com.vijay.cardkeeper.ui.common.CardKeeperScanActionButton
-import com.vijay.cardkeeper.ui.common.CardKeeperSaveButton
-import com.vijay.cardkeeper.ui.common.DateFormatType
-import com.vijay.cardkeeper.util.DateUtils
-import com.vijay.cardkeeper.ui.common.DateVisualTransformation
-import com.vijay.cardkeeper.util.DateNormalizer
+import com.impactflowlabs.cardkeeper.data.entity.DocumentType
+import com.impactflowlabs.cardkeeper.data.entity.IdentityDocument
+import com.impactflowlabs.cardkeeper.ui.common.CardKeeperTextField
+import com.impactflowlabs.cardkeeper.ui.common.CardKeeperScanButtons
+import com.impactflowlabs.cardkeeper.ui.common.CardKeeperScanActionButton
+import com.impactflowlabs.cardkeeper.ui.common.CardKeeperSaveButton
+import com.impactflowlabs.cardkeeper.ui.common.DateFormatType
+import com.impactflowlabs.cardkeeper.util.DateUtils
+import com.impactflowlabs.cardkeeper.ui.common.DateVisualTransformation
+import com.impactflowlabs.cardkeeper.util.DateNormalizer
 
 class IdentityFormState(initialDoc: IdentityDocument?, initialType: DocumentType? = null) {
     var type by mutableStateOf(initialDoc?.type ?: initialType ?: DocumentType.DRIVER_LICENSE)
@@ -63,9 +63,9 @@ class IdentityFormState(initialDoc: IdentityDocument?, initialType: DocumentType
     // Helper to determine date format based on country
     val dateFormatType: DateFormatType
         get() = when (country.trim().uppercase()) {
-            "USA", "UNITED STATES", "US" -> com.vijay.cardkeeper.ui.common.DateFormatType.USA
-            "INDIA", "IN", "BHARAT" -> com.vijay.cardkeeper.ui.common.DateFormatType.INDIA
-            else -> if (country.contains("United States", ignoreCase = true)) com.vijay.cardkeeper.ui.common.DateFormatType.USA else com.vijay.cardkeeper.ui.common.DateFormatType.GENERIC
+            "USA", "UNITED STATES", "US" -> com.impactflowlabs.cardkeeper.ui.common.DateFormatType.USA
+            "INDIA", "IN", "BHARAT" -> com.impactflowlabs.cardkeeper.ui.common.DateFormatType.INDIA
+            else -> if (country.contains("United States", ignoreCase = true)) com.impactflowlabs.cardkeeper.ui.common.DateFormatType.USA else com.impactflowlabs.cardkeeper.ui.common.DateFormatType.GENERIC
         }
 }
 
@@ -133,7 +133,7 @@ fun IdentityForm(
                 label = "Document Number"
             )
         
-            val dateLabel = if (state.dateFormatType == com.vijay.cardkeeper.ui.common.DateFormatType.USA) "Expires (MM/DD/YYYY)" else "Expires (DD/MM/YYYY)"
+            val dateLabel = if (state.dateFormatType == com.impactflowlabs.cardkeeper.ui.common.DateFormatType.USA) "Expires (MM/DD/YYYY)" else "Expires (DD/MM/YYYY)"
             CardKeeperTextField(
                 value = state.rawExpiry,
                 onValueChange = { 
@@ -170,7 +170,7 @@ fun IdentityForm(
                 minLines = 2
             )
 
-            val dobLabel = if (state.dateFormatType == com.vijay.cardkeeper.ui.common.DateFormatType.USA) "Date of Birth (MM/DD/YYYY)" else "Date of Birth (DD/MM/YYYY)"
+            val dobLabel = if (state.dateFormatType == com.impactflowlabs.cardkeeper.ui.common.DateFormatType.USA) "Date of Birth (MM/DD/YYYY)" else "Date of Birth (DD/MM/YYYY)"
             CardKeeperTextField(
                 value = state.rawDob,
                 onValueChange = { 

@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.item
+package com.impactflowlabs.cardkeeper.ui.item
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,9 +12,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.vijay.cardkeeper.ui.item.forms.*
-import com.vijay.cardkeeper.ui.item.forms.InsuranceCardFormState // Explicit import if not covered by wildcard or just to be safe
-import com.vijay.cardkeeper.ui.common.CardKeeperTopBar
+import com.impactflowlabs.cardkeeper.ui.item.forms.*
+import com.impactflowlabs.cardkeeper.ui.item.forms.InsuranceCardFormState // Explicit import if not covered by wildcard or just to be safe
+import com.impactflowlabs.cardkeeper.ui.common.CardKeeperTopBar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.item
+package com.impactflowlabs.cardkeeper.ui.item
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,10 +33,10 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import kards.shared.generated.resources.Res
 import kards.shared.generated.resources.ic_flag_india
-import com.vijay.cardkeeper.data.entity.AadharCard
-import com.vijay.cardkeeper.ui.common.CardImagePair
-import com.vijay.cardkeeper.ui.common.MaskedFieldRow
-import com.vijay.cardkeeper.ui.viewmodel.ViewItemViewModel
+import com.impactflowlabs.cardkeeper.data.entity.AadharCard
+import com.impactflowlabs.cardkeeper.ui.common.CardImagePair
+import com.impactflowlabs.cardkeeper.ui.common.MaskedFieldRow
+import com.impactflowlabs.cardkeeper.ui.viewmodel.ViewItemViewModel
 import org.jetbrains.compose.resources.painterResource
 
 @OptIn(ExperimentalMaterial3Api::class)

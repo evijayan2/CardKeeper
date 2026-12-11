@@ -6,7 +6,7 @@ parent: epic-ux-modernization
 covers: [REQ-05, REQ-06, REQ-07]
 okrs: [OKR-1]
 invariants: [INV-2, INV-3]
-context: [_bmad-output/ux-system-cardkeeper/EXPERIENCE.md, shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/HomeScreen.kt, shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/viewmodel/HomeViewModel.kt, docs/project_spec.md]
+context: [_bmad-output/ux-system-cardkeeper/EXPERIENCE.md, shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/HomeScreen.kt, shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/viewmodel/HomeViewModel.kt, docs/project_spec.md]
 after: [1]
 refined: true
 hitl: false

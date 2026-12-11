@@ -6,7 +6,7 @@ parent: epic-ux-modernization
 covers: [REQ-10, REQ-11]
 okrs: [OKR-1]
 invariants: [INV-2, INV-3]
-context: [_bmad-output/ux-system-cardkeeper/EXPERIENCE.md, app/src/main/java/com/vijay/cardkeeper/ui/scanner/BarcodeScannerScreen.kt, shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/search/SearchScreen.kt, app/src/main/java/com/vijay/cardkeeper/ui/auth/WelcomeScreen.kt]
+context: [_bmad-output/ux-system-cardkeeper/EXPERIENCE.md, app/src/main/java/com/impactflowlabs/cardkeeper/ui/scanner/BarcodeScannerScreen.kt, shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/search/SearchScreen.kt, app/src/main/java/com/impactflowlabs/cardkeeper/ui/auth/WelcomeScreen.kt]
 after: [1]
 refined: true
 hitl: false

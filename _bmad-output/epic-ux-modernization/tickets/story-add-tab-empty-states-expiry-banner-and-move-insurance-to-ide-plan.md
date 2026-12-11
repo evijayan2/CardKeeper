@@ -15,8 +15,8 @@ review_loop_iteration: 0
 context:
   - _bmad-output/ux-system-cardkeeper/EXPERIENCE.md
   - _bmad-output/ux-system-cardkeeper/DESIGN.md
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/HomeScreen.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/viewmodel/HomeViewModel.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/HomeScreen.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/viewmodel/HomeViewModel.kt
   - docs/project_spec.md
 ---
 
@@ -49,21 +49,21 @@ context:
 
 ## Code Map
 
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/viewmodel/HomeViewModel.kt` -- Holds `bankAccounts`, `identityDocuments`, `passports`, `greenCards`, `insuranceCards`, `rewardsCards`, `giftCards`, `aadharCards`, `panCards` `StateFlow`s; add `ExpiringItem` model, pure `parseExpiryDate`/`findExpiringSoonItems` helpers, and `expiringSoonItems: StateFlow<List<ExpiringItem>>`.
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/HomeScreen.kt` -- `PrimaryTabRow` with 4 tabs (lines 98, 242-286); `RewardsList` currently renders `InsuranceCardItem` (lines 327-338); `IdentityList` (lines 753-772), `FinancialList` (lines 294-299), `PassportList` (lines 745-750) lack empty states; `ExpirationBadge` (lines 1111-1162) shows existing `MM/yy` + `DateNormalizer.parseStrict` pattern.
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/` -- Shared UI components (`MaskedFieldRow.kt`, etc.); add `ExpiringSoonBanner.kt` (or keep `EmptyTabState` + `ExpiringSoonBanner` in `ui/common/` for Story 5 reuse).
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/util/DateNormalizer.kt` -- `parseStrict(input: String): LocalDate?` (lines 70-77) for standard date formats.
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/viewmodel/HomeViewModel.kt` -- Holds `bankAccounts`, `identityDocuments`, `passports`, `greenCards`, `insuranceCards`, `rewardsCards`, `giftCards`, `aadharCards`, `panCards` `StateFlow`s; add `ExpiringItem` model, pure `parseExpiryDate`/`findExpiringSoonItems` helpers, and `expiringSoonItems: StateFlow<List<ExpiringItem>>`.
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/HomeScreen.kt` -- `PrimaryTabRow` with 4 tabs (lines 98, 242-286); `RewardsList` currently renders `InsuranceCardItem` (lines 327-338); `IdentityList` (lines 753-772), `FinancialList` (lines 294-299), `PassportList` (lines 745-750) lack empty states; `ExpirationBadge` (lines 1111-1162) shows existing `MM/yy` + `DateNormalizer.parseStrict` pattern.
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/` -- Shared UI components (`MaskedFieldRow.kt`, etc.); add `ExpiringSoonBanner.kt` (or keep `EmptyTabState` + `ExpiringSoonBanner` in `ui/common/` for Story 5 reuse).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/util/DateNormalizer.kt` -- `parseStrict(input: String): LocalDate?` (lines 70-77) for standard date formats.
 - `docs/project_spec.md` -- Section 2.2 (lines 17-33) has truncated tab list missing `Finance`, `Identity`, `Passports`, and `Insurance`.
-- `app/src/test/java/com/vijay/cardkeeper/ui/viewmodel/HomeViewModelTest.kt` -- JUnit 5 + `UnconfinedTestDispatcher` + `mockk` + `turbine` + `Truth` test suite.
+- `app/src/test/java/com/impactflowlabs/cardkeeper/ui/viewmodel/HomeViewModelTest.kt` -- JUnit 5 + `UnconfinedTestDispatcher` + `mockk` + `turbine` + `Truth` test suite.
 
 ## Tasks & Acceptance
 
 **Execution:**
-- [x] `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/viewmodel/HomeViewModel.kt` -- Add `ExpiringItem` (id, title, category, daysRemaining), pure `parseExpiryDate` (`MM/yy` end-of-month + `DateNormalizer.parseStrict`) and `findExpiringSoonItems(..., today)` helpers, and `expiringSoonItems: StateFlow<List<ExpiringItem>>` combining the 5 expiring entity flows -- Satisfies `REQ-07`.
-- [x] `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/HomeBannersAndEmptyState.kt` -- Add `EmptyTabState` (centered card, domain icon, 1-line copy, `"Add or Scan"` primary button `>= 48dp`) and `ExpiringSoonBanner` (warning-surface/warning tokens from `DESIGN.md`, item count text, tap-to-open action, `>= 48dp` dismiss button with `contentDescription`) -- Satisfies `REQ-05`, `REQ-07`, `INV-2`.
-- [x] `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/HomeScreen.kt` -- Move `insuranceCards` and `InsuranceCardItem` from `RewardsList` into `IdentityList` under a `"Health & Insurance"` section header (`titleSmall`); render `EmptyTabState` when any of the 4 tabs has 0 items (`"Add or Scan"` opens `showMenu = true`); render `ExpiringSoonBanner` above tab content when `expiringSoonItems` is non-empty and route banner tap to the soonest item's detail screen -- Satisfies `REQ-05`, `REQ-06`, `REQ-07`, `INV-2`.
+- [x] `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/viewmodel/HomeViewModel.kt` -- Add `ExpiringItem` (id, title, category, daysRemaining), pure `parseExpiryDate` (`MM/yy` end-of-month + `DateNormalizer.parseStrict`) and `findExpiringSoonItems(..., today)` helpers, and `expiringSoonItems: StateFlow<List<ExpiringItem>>` combining the 5 expiring entity flows -- Satisfies `REQ-07`.
+- [x] `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/HomeBannersAndEmptyState.kt` -- Add `EmptyTabState` (centered card, domain icon, 1-line copy, `"Add or Scan"` primary button `>= 48dp`) and `ExpiringSoonBanner` (warning-surface/warning tokens from `DESIGN.md`, item count text, tap-to-open action, `>= 48dp` dismiss button with `contentDescription`) -- Satisfies `REQ-05`, `REQ-07`, `INV-2`.
+- [x] `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/HomeScreen.kt` -- Move `insuranceCards` and `InsuranceCardItem` from `RewardsList` into `IdentityList` under a `"Health & Insurance"` section header (`titleSmall`); render `EmptyTabState` when any of the 4 tabs has 0 items (`"Add or Scan"` opens `showMenu = true`); render `ExpiringSoonBanner` above tab content when `expiringSoonItems` is non-empty and route banner tap to the soonest item's detail screen -- Satisfies `REQ-05`, `REQ-06`, `REQ-07`, `INV-2`.
 - [x] `docs/project_spec.md` -- Update Section 2.2 to list all 4 live Home tabs (`Finance`, `Identity` with `Health & Insurance`, `Passports`, `Rewards`) and `Insurance` in the add options -- Satisfies `REQ-06`.
-- [x] `app/src/test/java/com/vijay/cardkeeper/ui/viewmodel/HomeViewModelTest.kt` -- Add JUnit 5 tests for `parseExpiryDate` (`MM/yy`, ISO/slash formats, invalid strings), `findExpiringSoonItems` (`0..30` day window, `< 0` and `> 30` exclusion, sorting), `expiringSoonItems` `StateFlow` emission, and Insurance-in-Identity vs Rewards emptiness logic -- Proves `REQ-05`–`REQ-07`.
+- [x] `app/src/test/java/com/impactflowlabs/cardkeeper/ui/viewmodel/HomeViewModelTest.kt` -- Add JUnit 5 tests for `parseExpiryDate` (`MM/yy`, ISO/slash formats, invalid strings), `findExpiringSoonItems` (`0..30` day window, `< 0` and `> 30` exclusion, sorting), `expiringSoonItems` `StateFlow` emission, and Insurance-in-Identity vs Rewards emptiness logic -- Proves `REQ-05`–`REQ-07`.
 
 **Acceptance Criteria:**
 - REQ-05: WHEN any of the 4 Home tabs (`Finance`, `Identity`, `Passports`, `Rewards`) has 0 items, the system shall display a centered `EmptyTabState` card with an `"Add or Scan"` button.
@@ -79,7 +79,7 @@ context:
 
 ### Pass 1 (`quick`)
 - **Counts:** high: 0, medium: 1, low: 0, false: 0, maybe-false: 0
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/HomeBannersAndEmptyState.kt:62` — **medium** | **patch** — `EmptyTabState` used `MaterialTheme.colorScheme.outlineVariant`, which is unset in `Theme.kt` and falls back to Material 3's default purple-tinted `#CAC4D0`/`#49454F` instead of `MaterialTheme.colorScheme.outline` (`LightBorderHairline`/`DarkBorderHairline`).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/HomeBannersAndEmptyState.kt:62` — **medium** | **patch** — `EmptyTabState` used `MaterialTheme.colorScheme.outlineVariant`, which is unset in `Theme.kt` and falls back to Material 3's default purple-tinted `#CAC4D0`/`#49454F` instead of `MaterialTheme.colorScheme.outline` (`LightBorderHairline`/`DarkBorderHairline`).
 
 ## Design Notes
 

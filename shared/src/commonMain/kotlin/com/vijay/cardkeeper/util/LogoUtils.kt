@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.util
+package com.impactflowlabs.cardkeeper.util
 
 object LogoUtils {
 

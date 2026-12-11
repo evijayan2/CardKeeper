@@ -15,9 +15,9 @@ review_loop_iteration: 0
 context:
   - _bmad-output/ux-system-cardkeeper/DESIGN.md
   - _bmad-output/ux-system-cardkeeper/EXPERIENCE.md
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/HomeScreen.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/AddItemScreen.kt
-  - app/src/main/java/com/vijay/cardkeeper/ui/item/AddItemRoute.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/HomeScreen.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/AddItemScreen.kt
+  - app/src/main/java/com/impactflowlabs/cardkeeper/ui/item/AddItemRoute.kt
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -49,21 +49,21 @@ context:
 
 ## Code Map
 
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/HomeScreen.kt` -- `showMenu` state (L112), `+` `FloatingActionButton` + 10-item `DropdownMenu` (L138-247), and 4 `EmptyTabState` `onAddClick` callbacks (L304, L320, L342, L353) calling `navigateToItemEntry: (Int, String?) -> Unit`.
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/AddItemSheet.kt` -- New shared `ModalBottomSheet` composable (and pure `AddSheetCategory` / `addSheetGroups` data model for unit testing) with `{colors.accent}` `"Scan Document"` CTA and 4 grouped 2-column category tile sections.
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/AddItemScreen.kt` -- `showCategoryTabs` controls `ScrollableTabRow` (L57-68); ensure `!showCategoryTabs` hides the 9-tab scroller cleanly for both edit and pre-selected add flows.
-- `app/src/main/java/com/vijay/cardkeeper/ui/item/AddItemRoute.kt` -- `showCategoryTabs = documentId == null && documentType.isNullOrEmpty()` (L506); `initialAccountType` maps `documentType` (L98-106); `scannerLauncher` launches ML Kit `GmsDocumentScanning` (L156-163). Add `"SCAN_DOCUMENT"` handling to auto-trigger document scan once on entry.
-- `app/src/androidTest/java/com/vijay/cardkeeper/ui/AppNavigationTest.kt` -- `addItem_opensAddItemScreen` (L51-64) clicks `"Add Item"` FAB and selects Credit Card; update selector to match `AddItemSheet`.
-- `app/src/test/java/com/vijay/cardkeeper/ui/home/AddItemSheetTest.kt` -- New JUnit 5 test verifying all 4 groups, 10 category tile mappings, and `"SCAN_DOCUMENT"` route contract.
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/HomeScreen.kt` -- `showMenu` state (L112), `+` `FloatingActionButton` + 10-item `DropdownMenu` (L138-247), and 4 `EmptyTabState` `onAddClick` callbacks (L304, L320, L342, L353) calling `navigateToItemEntry: (Int, String?) -> Unit`.
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/AddItemSheet.kt` -- New shared `ModalBottomSheet` composable (and pure `AddSheetCategory` / `addSheetGroups` data model for unit testing) with `{colors.accent}` `"Scan Document"` CTA and 4 grouped 2-column category tile sections.
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/AddItemScreen.kt` -- `showCategoryTabs` controls `ScrollableTabRow` (L57-68); ensure `!showCategoryTabs` hides the 9-tab scroller cleanly for both edit and pre-selected add flows.
+- `app/src/main/java/com/impactflowlabs/cardkeeper/ui/item/AddItemRoute.kt` -- `showCategoryTabs = documentId == null && documentType.isNullOrEmpty()` (L506); `initialAccountType` maps `documentType` (L98-106); `scannerLauncher` launches ML Kit `GmsDocumentScanning` (L156-163). Add `"SCAN_DOCUMENT"` handling to auto-trigger document scan once on entry.
+- `app/src/androidTest/java/com/impactflowlabs/cardkeeper/ui/AppNavigationTest.kt` -- `addItem_opensAddItemScreen` (L51-64) clicks `"Add Item"` FAB and selects Credit Card; update selector to match `AddItemSheet`.
+- `app/src/test/java/com/impactflowlabs/cardkeeper/ui/home/AddItemSheetTest.kt` -- New JUnit 5 test verifying all 4 groups, 10 category tile mappings, and `"SCAN_DOCUMENT"` route contract.
 
 ## Tasks & Acceptance
 
 **Execution:**
-- [x] `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/AddItemSheet.kt` -- Create `AddSheetItem`, `AddSheetGroup`, `addSheetGroups()` (4 groups: *Finance*, *Identity*, *Health & Insurance*, *Gift & Rewards* covering all 10 `(category, type)` pairs), and `AddItemSheet` (`ModalBottomSheet` with `24.dp` top corners, `{colors.accent}` `"Scan Document"` CTA, 2-column category tiles >= `48dp` with `contentDescription`) -- Satisfies `REQ-08`, `INV-2`.
-- [x] `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/HomeScreen.kt` -- Replace the 10-item `DropdownMenu` and `showMenu` with `showAddSheet` + `AddItemSheet`, routing `"Scan Document"` to `navigateToItemEntry(0, "SCAN_DOCUMENT")` and category tiles to `navigateToItemEntry(item.category, item.type)` -- Satisfies `REQ-08`.
-- [x] `app/src/main/java/com/vijay/cardkeeper/ui/item/AddItemRoute.kt` & `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/AddItemScreen.kt` -- Map `"SCAN_DOCUMENT"` in `AddItemRoute` to `AccountType.CREDIT_CARD` and launch `GmsDocumentScanning` once via `LaunchedEffect` when `documentType == "SCAN_DOCUMENT"`, while keeping `showCategoryTabs = false` for all non-empty `documentType` launches -- Satisfies `REQ-08`, `REQ-09`.
-- [x] `app/src/androidTest/java/com/vijay/cardkeeper/ui/AppNavigationTest.kt` -- Update `addItem_opensAddItemScreen` to tap `"Credit / Debit Card"` in `AddItemSheet` -- Keeps instrumented navigation test aligned with `REQ-08`.
-- [x] `app/src/test/java/com/vijay/cardkeeper/ui/home/AddItemSheetTest.kt` -- Add JUnit 5 tests verifying `addSheetGroups()` has all 4 groups, all 10 item `(category, type)` mappings, unique types, and non-empty labels -- Proves `REQ-08`, `REQ-09`.
+- [x] `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/AddItemSheet.kt` -- Create `AddSheetItem`, `AddSheetGroup`, `addSheetGroups()` (4 groups: *Finance*, *Identity*, *Health & Insurance*, *Gift & Rewards* covering all 10 `(category, type)` pairs), and `AddItemSheet` (`ModalBottomSheet` with `24.dp` top corners, `{colors.accent}` `"Scan Document"` CTA, 2-column category tiles >= `48dp` with `contentDescription`) -- Satisfies `REQ-08`, `INV-2`.
+- [x] `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/HomeScreen.kt` -- Replace the 10-item `DropdownMenu` and `showMenu` with `showAddSheet` + `AddItemSheet`, routing `"Scan Document"` to `navigateToItemEntry(0, "SCAN_DOCUMENT")` and category tiles to `navigateToItemEntry(item.category, item.type)` -- Satisfies `REQ-08`.
+- [x] `app/src/main/java/com/impactflowlabs/cardkeeper/ui/item/AddItemRoute.kt` & `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/AddItemScreen.kt` -- Map `"SCAN_DOCUMENT"` in `AddItemRoute` to `AccountType.CREDIT_CARD` and launch `GmsDocumentScanning` once via `LaunchedEffect` when `documentType == "SCAN_DOCUMENT"`, while keeping `showCategoryTabs = false` for all non-empty `documentType` launches -- Satisfies `REQ-08`, `REQ-09`.
+- [x] `app/src/androidTest/java/com/impactflowlabs/cardkeeper/ui/AppNavigationTest.kt` -- Update `addItem_opensAddItemScreen` to tap `"Credit / Debit Card"` in `AddItemSheet` -- Keeps instrumented navigation test aligned with `REQ-08`.
+- [x] `app/src/test/java/com/impactflowlabs/cardkeeper/ui/home/AddItemSheetTest.kt` -- Add JUnit 5 tests verifying `addSheetGroups()` has all 4 groups, all 10 item `(category, type)` mappings, unique types, and non-empty labels -- Proves `REQ-08`, `REQ-09`.
 
 **Acceptance Criteria:**
 - REQ-08: WHEN `+` or `EmptyTabState` `"Add or Scan"` is tapped on `HomeScreen`, the system shall open `AddItemSheet` (`ModalBottomSheet`) with a primary `"Scan Document"` CTA and 4 grouped category sections instead of the 10-item `DropdownMenu`.
@@ -78,11 +78,11 @@ context:
 
 ### Pass 1 (`quick`)
 - **Counts:** high: 0, medium: 0, low: 1, false: 0, maybe-false: 0
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/AddItemSheet.kt:247` — **low** | **patch** — `AddSheetTile` uses `Arrangement.spacedBy(10.dp)` instead of the `4dp` base grid (`8.dp` / `12.dp`) in `DESIGN.md:140`.
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/AddItemSheet.kt:247` — **low** | **patch** — `AddSheetTile` uses `Arrangement.spacedBy(10.dp)` instead of the `4dp` base grid (`8.dp` / `12.dp`) in `DESIGN.md:140`.
 
 ### Pass 1 (`quick`)
 - **Counts:** high: 0, medium: 0, low: 1, false: 0, maybe-false: 0
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/AddItemSheet.kt:247` — **low** | **patch** — `AddSheetTile` used `Arrangement.spacedBy(10.dp)`, deviating from `DESIGN.md`'s `4dp` base grid (`8.dp`).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/AddItemSheet.kt:247` — **low** | **patch** — `AddSheetTile` used `Arrangement.spacedBy(10.dp)`, deviating from `DESIGN.md`'s `4dp` base grid (`8.dp`).
 
 ## Design Notes
 

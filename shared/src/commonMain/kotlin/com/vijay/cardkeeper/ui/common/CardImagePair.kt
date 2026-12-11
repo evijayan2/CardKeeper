@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.common
+package com.impactflowlabs.cardkeeper.ui.common
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable

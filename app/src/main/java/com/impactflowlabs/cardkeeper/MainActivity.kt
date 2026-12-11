@@ -1,0 +1,105 @@
+package com.impactflowlabs.cardkeeper
+
+import android.os.Bundle
+import androidx.fragment.app.FragmentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.navigation.compose.rememberNavController
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import com.impactflowlabs.cardkeeper.ui.navigation.CardKeeperNavHost
+import com.impactflowlabs.cardkeeper.ui.theme.CardKeeperTheme
+
+class MainActivity : FragmentActivity() {
+    private var lastBackgroundTime = 0L
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        
+        System.out.println("CardKeeperUI: MainActivity onCreate called")
+
+        if (com.impactflowlabs.cardkeeper.util.KeyManager.cachedPassphrase == null) {
+            if (com.impactflowlabs.cardkeeper.util.KeyManager.isKeyCreated(this)) {
+                System.out.println("CardKeeperUI: MainActivity: Redirection to AuthActivity")
+                startActivity(android.content.Intent(this, AuthActivity::class.java))
+                finish()
+                return
+            }
+        }
+        
+        // Trigger background migration
+        val app = application as CardKeeperApplication
+        lifecycleScope.launch {
+           app.container.imageMigrationManager.performMigration()
+        }
+
+        setContent {
+            CardKeeperApp()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        lastBackgroundTime = System.currentTimeMillis()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        checkAutoLock()
+    }
+
+    private fun checkAutoLock() {
+        if (lastBackgroundTime == 0L) return
+        val app = application as CardKeeperApplication
+        lifecycleScope.launch {
+            try {
+                val timeoutMinutes = app.container.userPreferencesRepository.autoLockTimeout.first()
+                if (timeoutMinutes != -1) {
+                    val elapsed = System.currentTimeMillis() - lastBackgroundTime
+                    val timeoutMs = timeoutMinutes * 60 * 1000L
+                    if (timeoutMinutes == 0 || elapsed >= timeoutMs) {
+                        com.impactflowlabs.cardkeeper.util.KeyManager.lock()
+                        startActivity(android.content.Intent(this@MainActivity, AuthActivity::class.java))
+                        finish()
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardKeeperApp() {
+    val context = LocalContext.current
+    val userPreferencesRepository = (context.applicationContext as CardKeeperApplication).container.userPreferencesRepository
+    val themeMode by userPreferencesRepository.themeMode.collectAsState(initial = "SYSTEM")
+    
+    println("CardKeeperUI: CardKeeperApp Composing. Theme: $themeMode")
+
+    val useDarkTheme = when (themeMode) {
+        "DARK" -> true
+        "LIGHT" -> false
+        else -> isSystemInDarkTheme()
+    }
+
+    // Create NavController at this level so it survives theme changes
+    val navController = rememberNavController()
+
+    CardKeeperTheme(darkTheme = useDarkTheme) {
+        CardKeeperNavHost(
+            navController = navController,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}

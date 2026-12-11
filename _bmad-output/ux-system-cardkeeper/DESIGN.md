@@ -7,9 +7,9 @@ updated: "2026-12-07"
 sources:
   - ../ux-audit-cardkeeper/ux-audit-cardkeeper.md
   - ../../docs/project_spec.md
-  - ../../shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Color.kt
-  - ../../shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Theme.kt
-  - ../../shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Type.kt
+  - ../../shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Color.kt
+  - ../../shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Theme.kt
+  - ../../shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Type.kt
 colors:
   surface-base: "#F6F8FA"
   surface-raised: "#FFFFFF"
@@ -112,7 +112,7 @@ The interface avoids decorative gradients, neon accents, and starter-template pu
 
 ## Colors
 
-The palette replaces the default Material 3 `Purple80` / `Pink80` starter tokens in [Color.kt](file:///c:/dev/CardKeeper/shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Color.kt) with a restrained slate-and-emerald vault system. Both Light and Dark modes are first-class and switchable in Settings.
+The palette replaces the default Material 3 `Purple80` / `Pink80` starter tokens in [Color.kt](file:///c:/dev/CardKeeper/shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Color.kt) with a restrained slate-and-emerald vault system. Both Light and Dark modes are first-class and switchable in Settings.
 
 - **Surface Base (`{colors.surface-base}` / `{colors.surface-base-dark}`):** Cool crisp paper (`#F6F8FA`) in Light mode and deep obsidian slate (`#0B0F17`) in Dark mode. Used for screen backgrounds.
 - **Surface Raised (`{colors.surface-raised}` / `{colors.surface-raised-dark}`):** Pure white (`#FFFFFF`) in Light mode and `#151C28` in Dark mode. Used for card rows, detail cards, and modal sheets.
@@ -126,7 +126,7 @@ The palette replaces the default Material 3 `Purple80` / `Pink80` starter tokens
 
 ## Typography
 
-CardKeeper inherits Material 3 type roles and completes the missing definitions in [Type.kt](file:///c:/dev/CardKeeper/shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Type.kt):
+CardKeeper inherits Material 3 type roles and completes the missing definitions in [Type.kt](file:///c:/dev/CardKeeper/shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Type.kt):
 
 - **Display (`{typography.display}`):** `HeadlineMedium` (`28sp / 36sp`) for the `WelcomeScreen` headline and empty-state hero titles.
 - **Title (`{typography.title}`):** `TitleLarge` (`22sp / 28sp`, SemiBold) for top app bars and detail screen headers.

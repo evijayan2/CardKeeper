@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.settings
+package com.impactflowlabs.cardkeeper.ui.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -13,9 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.vijay.cardkeeper.ui.viewmodel.DocumentExpiryItem
-import com.vijay.cardkeeper.ui.viewmodel.ExpiryStatus
-import com.vijay.cardkeeper.ui.viewmodel.ExpirationsViewModel
+import com.impactflowlabs.cardkeeper.ui.viewmodel.DocumentExpiryItem
+import com.impactflowlabs.cardkeeper.ui.viewmodel.ExpiryStatus
+import com.impactflowlabs.cardkeeper.ui.viewmodel.ExpirationsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

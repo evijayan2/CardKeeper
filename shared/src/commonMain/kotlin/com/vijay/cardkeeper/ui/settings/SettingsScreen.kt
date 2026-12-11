@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.settings
+package com.impactflowlabs.cardkeeper.ui.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,7 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.vijay.cardkeeper.ui.viewmodel.SettingsViewModel
+import com.impactflowlabs.cardkeeper.ui.viewmodel.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

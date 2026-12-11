@@ -1,6 +1,6 @@
-package com.vijay.cardkeeper.data.repository
+package com.impactflowlabs.cardkeeper.data.repository
 
-import com.vijay.cardkeeper.data.model.SearchResult
+import com.impactflowlabs.cardkeeper.data.model.SearchResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -102,56 +102,56 @@ class SearchRepository(
                         @Suppress("UNCHECKED_CAST")
                         val accounts =
                                 results[0] as
-                                        List<com.vijay.cardkeeper.data.entity.FinancialAccount>
+                                        List<com.impactflowlabs.cardkeeper.data.entity.FinancialAccount>
                         @Suppress("UNCHECKED_CAST")
                         val identities =
                                 results[1] as
-                                        List<com.vijay.cardkeeper.data.entity.IdentityDocument>
+                                        List<com.impactflowlabs.cardkeeper.data.entity.IdentityDocument>
                         @Suppress("UNCHECKED_CAST")
                         val passports =
-                                results[2] as List<com.vijay.cardkeeper.data.entity.Passport>
+                                results[2] as List<com.impactflowlabs.cardkeeper.data.entity.Passport>
                         @Suppress("UNCHECKED_CAST")
                         val greenCards =
-                                results[3] as List<com.vijay.cardkeeper.data.entity.GreenCard>
+                                results[3] as List<com.impactflowlabs.cardkeeper.data.entity.GreenCard>
                         @Suppress("UNCHECKED_CAST")
                         val aadharCards =
-                                results[4] as List<com.vijay.cardkeeper.data.entity.AadharCard>
+                                results[4] as List<com.impactflowlabs.cardkeeper.data.entity.AadharCard>
                         @Suppress("UNCHECKED_CAST")
                         val rewardCards =
-                                results[5] as List<com.vijay.cardkeeper.data.entity.RewardCard>
+                                results[5] as List<com.impactflowlabs.cardkeeper.data.entity.RewardCard>
                         @Suppress("UNCHECKED_CAST")
                         val giftCards =
-                                results[6] as List<com.vijay.cardkeeper.data.entity.GiftCard>
+                                results[6] as List<com.impactflowlabs.cardkeeper.data.entity.GiftCard>
                         @Suppress("UNCHECKED_CAST")
                         val panCards =
-                                results[7] as List<com.vijay.cardkeeper.data.entity.PanCard>
+                                results[7] as List<com.impactflowlabs.cardkeeper.data.entity.PanCard>
 
                         @Suppress("UNCHECKED_CAST")
                         val allAccounts =
                                 results[8] as
-                                        List<com.vijay.cardkeeper.data.entity.FinancialAccount>
+                                        List<com.impactflowlabs.cardkeeper.data.entity.FinancialAccount>
                         @Suppress("UNCHECKED_CAST")
                         val allIdentities =
                                 results[9] as
-                                        List<com.vijay.cardkeeper.data.entity.IdentityDocument>
+                                        List<com.impactflowlabs.cardkeeper.data.entity.IdentityDocument>
                         @Suppress("UNCHECKED_CAST")
                         val allPassportsList =
-                                results[10] as List<com.vijay.cardkeeper.data.entity.Passport>
+                                results[10] as List<com.impactflowlabs.cardkeeper.data.entity.Passport>
                         @Suppress("UNCHECKED_CAST")
                         val allGreenCardsList =
-                                results[11] as List<com.vijay.cardkeeper.data.entity.GreenCard>
+                                results[11] as List<com.impactflowlabs.cardkeeper.data.entity.GreenCard>
                         @Suppress("UNCHECKED_CAST")
                         val allAadharCardsList =
-                                results[12] as List<com.vijay.cardkeeper.data.entity.AadharCard>
+                                results[12] as List<com.impactflowlabs.cardkeeper.data.entity.AadharCard>
                         @Suppress("UNCHECKED_CAST")
                         val allRewardCardsList =
-                                results[13] as List<com.vijay.cardkeeper.data.entity.RewardCard>
+                                results[13] as List<com.impactflowlabs.cardkeeper.data.entity.RewardCard>
                         @Suppress("UNCHECKED_CAST")
                         val allGiftCardsList =
-                                results[14] as List<com.vijay.cardkeeper.data.entity.GiftCard>
+                                results[14] as List<com.impactflowlabs.cardkeeper.data.entity.GiftCard>
                         @Suppress("UNCHECKED_CAST")
                         val allPanCardsList =
-                                results[15] as List<com.vijay.cardkeeper.data.entity.PanCard>
+                                results[15] as List<com.impactflowlabs.cardkeeper.data.entity.PanCard>
 
                         val searchResults = mutableListOf<SearchResult>()
                         val addedIds =
@@ -159,7 +159,7 @@ class SearchRepository(
 
                         // Helper to add financial account
                         fun addFinancialResult(
-                                account: com.vijay.cardkeeper.data.entity.FinancialAccount
+                                account: com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
                         ) {
                                 val key = "finance_${account.id}"
                                 if (key !in addedIds) {
@@ -180,7 +180,7 @@ class SearchRepository(
 
                         // Helper to add identity document
                         fun addIdentityResult(
-                                identity: com.vijay.cardkeeper.data.entity.IdentityDocument
+                                identity: com.impactflowlabs.cardkeeper.data.entity.IdentityDocument
                         ) {
                                 val key = "identity_${identity.id}"
                                 if (key !in addedIds) {
@@ -202,7 +202,7 @@ class SearchRepository(
                         }
 
                         // Helper to add passport
-                        fun addPassportResult(passport: com.vijay.cardkeeper.data.entity.Passport) {
+                        fun addPassportResult(passport: com.impactflowlabs.cardkeeper.data.entity.Passport) {
                                 val key = "passport_${passport.id}"
                                 if (key !in addedIds) {
                                         addedIds.add(key)
@@ -220,7 +220,7 @@ class SearchRepository(
                         }
 
                         // Helper to add green card
-                        fun addGreenCardResult(gc: com.vijay.cardkeeper.data.entity.GreenCard) {
+                        fun addGreenCardResult(gc: com.impactflowlabs.cardkeeper.data.entity.GreenCard) {
                                 val key = "greencard_${gc.id}"
                                 if (key !in addedIds) {
                                         addedIds.add(key)
@@ -237,7 +237,7 @@ class SearchRepository(
                         }
 
                         // Helper to add aadhar card
-                        fun addAadharResult(aadhar: com.vijay.cardkeeper.data.entity.AadharCard) {
+                        fun addAadharResult(aadhar: com.impactflowlabs.cardkeeper.data.entity.AadharCard) {
                                 val key = "aadhar_${aadhar.id}"
                                 if (key !in addedIds) {
                                         addedIds.add(key)
@@ -256,7 +256,7 @@ class SearchRepository(
                         }
 
                         // Helper to add gift card
-                        fun addGiftCardResult(gc: com.vijay.cardkeeper.data.entity.GiftCard) {
+                        fun addGiftCardResult(gc: com.impactflowlabs.cardkeeper.data.entity.GiftCard) {
                                 val key = "gift_${gc.id}"
                                 if (key !in addedIds) {
                                         addedIds.add(key)
@@ -273,7 +273,7 @@ class SearchRepository(
                                 }
                         }
                         // Helper to add reward card
-                        fun addRewardResult(rewardCard: com.vijay.cardkeeper.data.entity.RewardCard) {
+                        fun addRewardResult(rewardCard: com.impactflowlabs.cardkeeper.data.entity.RewardCard) {
                                 val key = "reward_${rewardCard.id}"
                                 if (key !in addedIds) {
                                         addedIds.add(key)
@@ -291,7 +291,7 @@ class SearchRepository(
                         }
 
                         // Helper to add Pan Card
-                        fun addPanCardResult(panCard: com.vijay.cardkeeper.data.entity.PanCard) {
+                        fun addPanCardResult(panCard: com.impactflowlabs.cardkeeper.data.entity.PanCard) {
                                 val key = "pancard_${panCard.id}"
                                 if (key !in addedIds) {
                                         addedIds.add(key)
@@ -317,10 +317,10 @@ class SearchRepository(
                                         allAccounts
                                                 .filter {
                                                         it.type !=
-                                                                com.vijay.cardkeeper.data.entity
+                                                                com.impactflowlabs.cardkeeper.data.entity
                                                                         .AccountType.REWARDS_CARD &&
                                                                 it.type !=
-                                                                        com.vijay.cardkeeper.data
+                                                                        com.impactflowlabs.cardkeeper.data
                                                                                 .entity.AccountType
                                                                                 .LIBRARY_CARD
                                                 }

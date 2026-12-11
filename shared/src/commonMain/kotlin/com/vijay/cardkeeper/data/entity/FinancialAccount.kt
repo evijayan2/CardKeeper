@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.data.entity
+package com.impactflowlabs.cardkeeper.data.entity
 
 
 

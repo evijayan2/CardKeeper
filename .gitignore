@@ -13,4 +13,4 @@ use-java.ps1
 .kotlin/
 vendor/
 .bundle/
-com.vijay.cardkeeper/
+com.impactflowlabs.cardkeeper/

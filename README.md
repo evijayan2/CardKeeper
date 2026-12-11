@@ -2,7 +2,7 @@
 
 **Your Secure Digital Vault for Personal Documents.**
 
-[Documentation](https://evijayan2.github.io/CardKeeper/) | [Releases](https://github.com/evijayan2/CardKeeper/releases)
+[Documentation](https://eimpactflowlabsan2.github.io/CardKeeper/) | [Releases](https://github.com/eimpactflowlabsan2/CardKeeper/releases)
 
 ---
 

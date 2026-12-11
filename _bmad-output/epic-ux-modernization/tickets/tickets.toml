@@ -13,10 +13,10 @@ invariants = ["INV-1", "INV-2", "INV-3"]
 context = [
   "_bmad-output/ux-system-cardkeeper/DESIGN.md",
   "_bmad-output/ux-system-cardkeeper/EXPERIENCE.md",
-  "shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Color.kt",
-  "shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Theme.kt",
-  "shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Type.kt",
-  "shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/ViewItemScreen.kt"
+  "shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Color.kt",
+  "shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Theme.kt",
+  "shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Type.kt",
+  "shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/ViewItemScreen.kt"
 ]
 references = [
   "design — _bmad-output/ux-system-cardkeeper/DESIGN.md#colors",
@@ -39,8 +39,8 @@ okrs = ["OKR-1"]
 invariants = ["INV-2", "INV-3"]
 context = [
   "_bmad-output/ux-system-cardkeeper/EXPERIENCE.md",
-  "shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/HomeScreen.kt",
-  "shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/viewmodel/HomeViewModel.kt",
+  "shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/HomeScreen.kt",
+  "shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/viewmodel/HomeViewModel.kt",
   "docs/project_spec.md"
 ]
 references = [
@@ -64,9 +64,9 @@ invariants = ["INV-2", "INV-3"]
 context = [
   "_bmad-output/ux-system-cardkeeper/DESIGN.md",
   "_bmad-output/ux-system-cardkeeper/EXPERIENCE.md",
-  "shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/HomeScreen.kt",
-  "shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/AddItemScreen.kt",
-  "app/src/main/java/com/vijay/cardkeeper/ui/item/AddItemRoute.kt"
+  "shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/HomeScreen.kt",
+  "shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/AddItemScreen.kt",
+  "app/src/main/java/com/impactflowlabs/cardkeeper/ui/item/AddItemRoute.kt"
 ]
 references = [
   "design — _bmad-output/ux-system-cardkeeper/DESIGN.md#components",
@@ -88,9 +88,9 @@ okrs = ["OKR-1"]
 invariants = ["INV-2", "INV-3"]
 context = [
   "_bmad-output/ux-system-cardkeeper/EXPERIENCE.md",
-  "app/src/main/java/com/vijay/cardkeeper/ui/scanner/BarcodeScannerScreen.kt",
-  "shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/search/SearchScreen.kt",
-  "app/src/main/java/com/vijay/cardkeeper/ui/auth/WelcomeScreen.kt"
+  "app/src/main/java/com/impactflowlabs/cardkeeper/ui/scanner/BarcodeScannerScreen.kt",
+  "shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/search/SearchScreen.kt",
+  "app/src/main/java/com/impactflowlabs/cardkeeper/ui/auth/WelcomeScreen.kt"
 ]
 references = [
   "design — _bmad-output/ux-system-cardkeeper/EXPERIENCE.md#state-patterns",
@@ -113,8 +113,8 @@ invariants = ["INV-1", "INV-2", "INV-3"]
 context = [
   "_bmad-output/ux-system-cardkeeper/DESIGN.md",
   "_bmad-output/ux-system-cardkeeper/EXPERIENCE.md",
-  "shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/HomeScreen.kt",
-  "shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/CardKeeperTextField.kt"
+  "shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/HomeScreen.kt",
+  "shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/CardKeeperTextField.kt"
 ]
 references = [
   "design — _bmad-output/ux-system-cardkeeper/DESIGN.md#components",

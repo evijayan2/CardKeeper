@@ -1,6 +1,6 @@
-package com.vijay.cardkeeper.util
+package com.impactflowlabs.cardkeeper.util
 
-import com.vijay.cardkeeper.ui.common.DateFormatType
+import com.impactflowlabs.cardkeeper.ui.common.DateFormatType
 import kotlinx.datetime.*
 import kotlinx.datetime.format.*
 

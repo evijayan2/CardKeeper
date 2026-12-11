@@ -15,10 +15,10 @@ review_loop_iteration: 0
 context:
   - _bmad-output/ux-system-cardkeeper/DESIGN.md
   - _bmad-output/ux-system-cardkeeper/EXPERIENCE.md
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Color.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Theme.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Type.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/ViewItemScreen.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Color.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Theme.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Type.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/ViewItemScreen.kt
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -52,22 +52,22 @@ context:
 
 ## Code Map
 
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Color.kt` -- Replace legacy `Purple*`/`Pink*` and generic surface constants with `DESIGN.md` Light/Dark tokens (only referenced by `Theme.kt`).
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Theme.kt` -- Update `LightColorScheme` and `DarkColorScheme` inside `CardKeeperTheme` (invoked in `MainActivity.kt:65` and `AuthActivity.kt:88`).
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Type.kt` -- Complete `Typography` roles and export `CardNumberTextStyle` (`Monospace`, `20.sp`, SemiBold, `28.sp` lineHeight, `1.5.sp` letterSpacing).
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/` -- Shared Compose UI package (`CardKeeperTextField.kt`, `CardKeeperTopBar.kt`, etc.); add `MaskedFieldRow.kt` and `ColorContrast.kt` (or keep `selectContrastInk` in `ui/common/`).
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/ViewItemScreen.kt` -- Replace `val isDark = cardColor != MaterialTheme.colorScheme.surface` (line 108), unmasked header number (lines 178-185), unmasked `DetailRow("Number", ...)` (lines 318-325), and `SecureDetailRow` (lines 327-328, 464-486); keep `onCopyContent: (String, String) -> Unit` wired to `ViewItemRoute.kt:42-47`.
-- `app/src/test/java/com/vijay/cardkeeper/` -- JUnit 5 test suite (`tasks.withType<Test> { useJUnitPlatform() }` in `app/build.gradle.kts`).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Color.kt` -- Replace legacy `Purple*`/`Pink*` and generic surface constants with `DESIGN.md` Light/Dark tokens (only referenced by `Theme.kt`).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Theme.kt` -- Update `LightColorScheme` and `DarkColorScheme` inside `CardKeeperTheme` (invoked in `MainActivity.kt:65` and `AuthActivity.kt:88`).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Type.kt` -- Complete `Typography` roles and export `CardNumberTextStyle` (`Monospace`, `20.sp`, SemiBold, `28.sp` lineHeight, `1.5.sp` letterSpacing).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/` -- Shared Compose UI package (`CardKeeperTextField.kt`, `CardKeeperTopBar.kt`, etc.); add `MaskedFieldRow.kt` and `ColorContrast.kt` (or keep `selectContrastInk` in `ui/common/`).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/ViewItemScreen.kt` -- Replace `val isDark = cardColor != MaterialTheme.colorScheme.surface` (line 108), unmasked header number (lines 178-185), unmasked `DetailRow("Number", ...)` (lines 318-325), and `SecureDetailRow` (lines 327-328, 464-486); keep `onCopyContent: (String, String) -> Unit` wired to `ViewItemRoute.kt:42-47`.
+- `app/src/test/java/com/impactflowlabs/cardkeeper/` -- JUnit 5 test suite (`tasks.withType<Test> { useJUnitPlatform() }` in `app/build.gradle.kts`).
 
 ## Tasks & Acceptance
 
 **Execution:**
-- [x] `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Color.kt` -- Replace `Purple*`/`Pink*` and old surface tokens with Deep Slate & Emerald Trust Light/Dark `Color` constants from `DESIGN.md` -- Satisfies `REQ-01`.
-- [x] `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Theme.kt` -- Wire Light/Dark color tokens into `LightColorScheme` and `DarkColorScheme` (`primary`, `onPrimary`, `secondary`/`tertiary` accent, `background`, `surface`, `surfaceVariant`, `onBackground`, `onSurface`, `onSurfaceVariant`, `error`, `outline`) -- Satisfies `REQ-01`.
-- [x] `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Type.kt` -- Define `headlineMedium`, `titleLarge`, `titleSmall`, `bodyLarge`, `bodySmall`, `labelMedium`, and `CardNumberTextStyle` matching `DESIGN.md#typography` -- Satisfies `REQ-02`.
-- [x] `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/MaskedFieldRow.kt` -- Implement `MaskedFieldRow` composable (`surfaceVariant` sunken background, `8.dp` radius, `CardNumberTextStyle`, `48.dp` Reveal/Copy `IconButton`s with `contentDescription`), `formatMaskedValue`, and `selectContrastInk` luminance helper -- Satisfies `REQ-03`, `REQ-04`, `INV-1`, `INV-2`.
-- [x] `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/ViewItemScreen.kt` -- Switch header ink selection to `selectContrastInk`, mask the header number by default (`formatMaskedValue`), and replace `DetailRow("Number")` and `SecureDetailRow` (CVV/PIN) with `MaskedFieldRow` passing raw unformatted values to `onCopyContent` -- Satisfies `REQ-03`, `REQ-04`, `INV-1`, `INV-2`.
-- [x] `app/src/test/java/com/vijay/cardkeeper/ui/theme/ThemeAndMaskingTest.kt` -- Add JUnit 5 unit tests verifying Light/Dark `ColorScheme` hex values, `Typography` + `CardNumberTextStyle` attributes, `selectContrastInk` luminance threshold, and `formatMaskedValue` edge cases -- Proves `REQ-01`–`REQ-04`, `INV-1`.
+- [x] `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Color.kt` -- Replace `Purple*`/`Pink*` and old surface tokens with Deep Slate & Emerald Trust Light/Dark `Color` constants from `DESIGN.md` -- Satisfies `REQ-01`.
+- [x] `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Theme.kt` -- Wire Light/Dark color tokens into `LightColorScheme` and `DarkColorScheme` (`primary`, `onPrimary`, `secondary`/`tertiary` accent, `background`, `surface`, `surfaceVariant`, `onBackground`, `onSurface`, `onSurfaceVariant`, `error`, `outline`) -- Satisfies `REQ-01`.
+- [x] `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Type.kt` -- Define `headlineMedium`, `titleLarge`, `titleSmall`, `bodyLarge`, `bodySmall`, `labelMedium`, and `CardNumberTextStyle` matching `DESIGN.md#typography` -- Satisfies `REQ-02`.
+- [x] `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/MaskedFieldRow.kt` -- Implement `MaskedFieldRow` composable (`surfaceVariant` sunken background, `8.dp` radius, `CardNumberTextStyle`, `48.dp` Reveal/Copy `IconButton`s with `contentDescription`), `formatMaskedValue`, and `selectContrastInk` luminance helper -- Satisfies `REQ-03`, `REQ-04`, `INV-1`, `INV-2`.
+- [x] `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/ViewItemScreen.kt` -- Switch header ink selection to `selectContrastInk`, mask the header number by default (`formatMaskedValue`), and replace `DetailRow("Number")` and `SecureDetailRow` (CVV/PIN) with `MaskedFieldRow` passing raw unformatted values to `onCopyContent` -- Satisfies `REQ-03`, `REQ-04`, `INV-1`, `INV-2`.
+- [x] `app/src/test/java/com/impactflowlabs/cardkeeper/ui/theme/ThemeAndMaskingTest.kt` -- Add JUnit 5 unit tests verifying Light/Dark `ColorScheme` hex values, `Typography` + `CardNumberTextStyle` attributes, `selectContrastInk` luminance threshold, and `formatMaskedValue` edge cases -- Proves `REQ-01`–`REQ-04`, `INV-1`.
 
 **Acceptance Criteria:**
 - REQ-01: WHEN `CardKeeperTheme` renders in Light or Dark mode, the system shall apply the Deep Slate & Emerald Trust palette with zero `Purple80`/`Pink80` references remaining.
@@ -84,8 +84,8 @@ context:
 
 ### Pass 1 (`quick`)
 - **Counts:** high: 0, medium: 1, low: 1, false: 0, maybe-false: 0
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/ViewItemScreen.kt:183-187, 346` — **medium** | **patch** — `formatMaskedValue` strips whitespace before chunking, whereas revealed formatting used `chunked(4).joinToString(" ")` directly; numbers stored with spaces (`"4111 2222 3333 4444"`) would render mis-spaced on Reveal (`REQ-04`).
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/ViewItemScreen.kt:28` — **low** | **patch** — `import androidx.compose.ui.unit.sp` is unused after replacing inline `letterSpacing = 2.sp` with `CardNumberTextStyle`.
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/ViewItemScreen.kt:183-187, 346` — **medium** | **patch** — `formatMaskedValue` strips whitespace before chunking, whereas revealed formatting used `chunked(4).joinToString(" ")` directly; numbers stored with spaces (`"4111 2222 3333 4444"`) would render mis-spaced on Reveal (`REQ-04`).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/ViewItemScreen.kt:28` — **low** | **patch** — `import androidx.compose.ui.unit.sp` is unused after replacing inline `letterSpacing = 2.sp` with `CardNumberTextStyle`.
 
 ## Design Notes
 

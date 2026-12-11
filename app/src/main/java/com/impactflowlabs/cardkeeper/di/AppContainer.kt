@@ -1,0 +1,132 @@
+package com.impactflowlabs.cardkeeper.di
+
+import android.content.Context
+
+import com.impactflowlabs.cardkeeper.data.repository.AadharCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
+import com.impactflowlabs.cardkeeper.data.repository.GreenCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.GiftCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.IdentityRepository
+import com.impactflowlabs.cardkeeper.data.repository.SearchRepository
+import com.impactflowlabs.cardkeeper.data.repository.PanCardRepository
+import androidx.datastore.preferences.preferencesDataStoreFile
+import com.impactflowlabs.cardkeeper.SqlDelightDatabase
+import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+
+
+import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepositoryImpl
+import com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository
+
+/** AppContainer for manual dependency injection. */
+interface AppContainer {
+    val financialRepository: FinancialRepository
+    val identityRepository: IdentityRepository
+    val passportRepository: com.impactflowlabs.cardkeeper.data.repository.PassportRepository
+    val greenCardRepository: GreenCardRepository
+    val giftCardRepository: GiftCardRepository
+    val aadharCardRepository: AadharCardRepository
+    val rewardCardRepository: RewardCardRepository
+    val panCardRepository: PanCardRepository
+    val insuranceCardRepository: InsuranceCardRepository
+    val searchRepository: SearchRepository
+    val userPreferencesRepository: com.impactflowlabs.cardkeeper.data.repository.UserPreferencesRepository
+    val imageMigrationManager: com.impactflowlabs.cardkeeper.util.ImageMigrationManager
+    val backupManager: com.impactflowlabs.cardkeeper.data.backup.AndroidBackupManager
+}
+
+class DefaultAppContainer(private val context: Context) : AppContainer {
+
+    // We assume that by the time this is accessed, the secure key is unlocked and cached.
+    // If not, it means we bypassed AuthActivity, which is a security violation, so crashing is
+    // appropriate.
+
+
+    private val sqlDelightDatabase: SqlDelightDatabase by lazy {
+        val key =
+                com.impactflowlabs.cardkeeper.util.KeyManager.cachedPassphrase
+                        ?: throw IllegalStateException("Database accessed before authentication!")
+        val factory = net.zetetic.database.sqlcipher.SupportOpenHelperFactory(key)
+        val driver = AndroidSqliteDriver(
+            schema = SqlDelightDatabase.Schema,
+            context = context,
+            name = "cardkeeper_database",
+            factory = factory
+        )
+        SqlDelightDatabase(driver)
+    }
+
+    override val financialRepository: FinancialRepository by lazy {
+        FinancialRepository(sqlDelightDatabase)
+    }
+
+    override val identityRepository: IdentityRepository by lazy {
+        IdentityRepository(sqlDelightDatabase)
+    }
+
+    override val passportRepository:
+            com.impactflowlabs.cardkeeper.data.repository.PassportRepository by lazy {
+        com.impactflowlabs.cardkeeper.data.repository.PassportRepository(sqlDelightDatabase)
+    }
+    override val greenCardRepository: GreenCardRepository by lazy {
+        GreenCardRepository(sqlDelightDatabase)
+    }
+
+    override val giftCardRepository: GiftCardRepository by lazy {
+        com.impactflowlabs.cardkeeper.data.repository.GiftCardRepositoryImpl(sqlDelightDatabase)
+    }
+
+    override val aadharCardRepository: AadharCardRepository by lazy {
+        AadharCardRepository(sqlDelightDatabase)
+    }
+
+    override val rewardCardRepository: RewardCardRepository by lazy {
+        RewardCardRepositoryImpl(sqlDelightDatabase)
+    }
+
+    override val panCardRepository: PanCardRepository by lazy {
+        PanCardRepository(sqlDelightDatabase)
+    }
+
+    override val insuranceCardRepository: InsuranceCardRepository by lazy {
+        InsuranceCardRepository(sqlDelightDatabase)
+    }
+
+    override val searchRepository: SearchRepository by lazy {
+        SearchRepository(
+                financialRepository,
+                identityRepository,
+                passportRepository,
+                greenCardRepository,
+                aadharCardRepository,
+                rewardCardRepository,
+                giftCardRepository,
+                panCardRepository
+        )
+    }
+
+    override val userPreferencesRepository: com.impactflowlabs.cardkeeper.data.repository.UserPreferencesRepository by lazy {
+        val dataStore = androidx.datastore.preferences.core.PreferenceDataStoreFactory.create {
+            context.preferencesDataStoreFile("user_preferences")
+        }
+        com.impactflowlabs.cardkeeper.data.repository.UserPreferencesRepository(dataStore)
+    }
+
+    override val imageMigrationManager: com.impactflowlabs.cardkeeper.util.ImageMigrationManager by lazy {
+        com.impactflowlabs.cardkeeper.util.ImageMigrationManager(
+            context = context,
+            financialRepository = financialRepository,
+            identityRepository = identityRepository,
+            passportRepository = passportRepository,
+            greenCardRepository = greenCardRepository,
+            aadharCardRepository = aadharCardRepository,
+            giftCardRepository = giftCardRepository,
+            panCardRepository = panCardRepository,
+            rewardCardRepository = rewardCardRepository
+        )
+    }
+
+    override val backupManager: com.impactflowlabs.cardkeeper.data.backup.AndroidBackupManager by lazy {
+        com.impactflowlabs.cardkeeper.data.backup.AndroidBackupManager(context, this)
+    }
+}

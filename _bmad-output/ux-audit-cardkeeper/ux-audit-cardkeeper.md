@@ -10,17 +10,17 @@ updated: "2026-12-07"
 sources:
   - README.md
   - docs/project_spec.md
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Color.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Theme.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Type.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/HomeScreen.kt
-  - app/src/main/java/com/vijay/cardkeeper/ui/auth/WelcomeScreen.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/AddItemScreen.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/ViewItemScreen.kt
-  - app/src/main/java/com/vijay/cardkeeper/ui/scanner/BarcodeScannerScreen.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/search/SearchScreen.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/settings/SettingsScreen.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/CardKeeperTextField.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Color.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Theme.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Type.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/HomeScreen.kt
+  - app/src/main/java/com/impactflowlabs/cardkeeper/ui/auth/WelcomeScreen.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/AddItemScreen.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/ViewItemScreen.kt
+  - app/src/main/java/com/impactflowlabs/cardkeeper/ui/scanner/BarcodeScannerScreen.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/search/SearchScreen.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/settings/SettingsScreen.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/CardKeeperTextField.kt
 ---
 
 # CardKeeper (Kards) — UX Audit
@@ -59,12 +59,12 @@ sources:
 - **Product:** CardKeeper (user-facing name: **Kards**), offline-first encrypted Android/KMP personal document vault.
 - **Audit Goal:** Evaluate and improve clarity (*easy to understand*), visual craft (*pleasant to the eyes and modern*), and day-to-day ergonomics (*easy to use*), with practical Android usability and readability checks.
 - **Inspected Surfaces:**
-  - Auth / Onboarding: `app/src/main/java/com/vijay/cardkeeper/ui/auth/WelcomeScreen.kt`
-  - Dashboard: `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/HomeScreen.kt` (4 tabs: Finance, Identity, Passports, Rewards; `+` FAB menu)
-  - Add / Edit / Scan: `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/AddItemScreen.kt`, `app/src/main/java/com/vijay/cardkeeper/ui/scanner/BarcodeScannerScreen.kt`, 9 form screens
+  - Auth / Onboarding: `app/src/main/java/com/impactflowlabs/cardkeeper/ui/auth/WelcomeScreen.kt`
+  - Dashboard: `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/HomeScreen.kt` (4 tabs: Finance, Identity, Passports, Rewards; `+` FAB menu)
+  - Add / Edit / Scan: `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/AddItemScreen.kt`, `app/src/main/java/com/impactflowlabs/cardkeeper/ui/scanner/BarcodeScannerScreen.kt`, 9 form screens
   - Detail Views: 9 view screens (`ViewItemScreen.kt`, `ViewIdentityScreen.kt`, `ViewPassportScreen.kt`, `ViewGreenCardScreen.kt`, `ViewAadharCardScreen.kt`, `ViewPanCardScreen.kt`, `ViewInsuranceCardScreen.kt`, `ViewGiftCardScreen.kt`, `ViewRewardsScreen.kt`)
-  - Search & Settings: `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/search/SearchScreen.kt`, `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/settings/SettingsScreen.kt`
-  - Theme Baseline: `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/theme/Color.kt`, `Theme.kt`, `Type.kt` (no `DESIGN.md` or `EXPERIENCE.md` exists yet)
+  - Search & Settings: `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/search/SearchScreen.kt`, `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/settings/SettingsScreen.kt`
+  - Theme Baseline: `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/theme/Color.kt`, `Theme.kt`, `Type.kt` (no `DESIGN.md` or `EXPERIENCE.md` exists yet)
 - **Primary User Tasks:**
   1. First-time biometric setup (`WelcomeScreen`)
   2. Scanning or manually adding a card/document (`AddItemScreen` + camera scanners)

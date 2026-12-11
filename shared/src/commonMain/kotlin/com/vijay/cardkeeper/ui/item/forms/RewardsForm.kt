@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.item.forms
+package com.impactflowlabs.cardkeeper.ui.item.forms
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -11,11 +11,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.vijay.cardkeeper.data.entity.AccountType
-import com.vijay.cardkeeper.data.entity.RewardCard
-import com.vijay.cardkeeper.ui.common.CardKeeperSaveButton
-import com.vijay.cardkeeper.ui.common.CardKeeperScanButtons
-import com.vijay.cardkeeper.ui.common.CardKeeperTextField
+import com.impactflowlabs.cardkeeper.data.entity.AccountType
+import com.impactflowlabs.cardkeeper.data.entity.RewardCard
+import com.impactflowlabs.cardkeeper.ui.common.CardKeeperSaveButton
+import com.impactflowlabs.cardkeeper.ui.common.CardKeeperScanButtons
+import com.impactflowlabs.cardkeeper.ui.common.CardKeeperTextField
 
 class RewardsFormState(
     initialReward: RewardCard? = null,

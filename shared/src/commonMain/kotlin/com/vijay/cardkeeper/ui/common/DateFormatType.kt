@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.common
+package com.impactflowlabs.cardkeeper.ui.common
 
 enum class DateFormatType(val formatPattern: String) {
     USA("MM/dd/yyyy"), // MM/DD/YYYY

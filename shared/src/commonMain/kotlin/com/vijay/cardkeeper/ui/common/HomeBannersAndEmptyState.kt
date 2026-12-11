@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.common
+package com.impactflowlabs.cardkeeper.ui.common
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -34,10 +34,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.vijay.cardkeeper.ui.theme.DarkWarning
-import com.vijay.cardkeeper.ui.theme.DarkWarningSurface
-import com.vijay.cardkeeper.ui.theme.LightWarning
-import com.vijay.cardkeeper.ui.theme.LightWarningSurface
+import com.impactflowlabs.cardkeeper.ui.theme.DarkWarning
+import com.impactflowlabs.cardkeeper.ui.theme.DarkWarningSurface
+import com.impactflowlabs.cardkeeper.ui.theme.LightWarning
+import com.impactflowlabs.cardkeeper.ui.theme.LightWarningSurface
 
 /**
  * Centered empty-state card displayed when a Home tab has no stored items.

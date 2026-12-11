@@ -47,13 +47,13 @@ kotlin {
 sqldelight {
     databases {
         create("SqlDelightDatabase") {
-            packageName.set("com.vijay.cardkeeper")
+            packageName.set("com.impactflowlabs.cardkeeper")
         }
     }
 }
 
 android {
-    namespace = "com.vijay.cardkeeper.shared"
+    namespace = "com.impactflowlabs.cardkeeper.shared"
     compileSdk = 36
     defaultConfig {
         minSdk = 26

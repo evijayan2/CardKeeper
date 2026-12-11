@@ -1,6 +1,6 @@
 # Add project specific ProGuard rules here.
 # By default, the flags in this file are appended to flags specified
-# in /Users/vijay/Library/Android/sdk/tools/proguard/proguard-android.txt
+# in /Users/impactflowlabs/Library/Android/sdk/tools/proguard/proguard-android.txt
 # You can edit the include path and order by changing the proguardFiles
 # directive in build.gradle.
 
@@ -25,8 +25,8 @@
 -dontwarn androidx.room.paging.**
 
 # Data Classes (Preserve for potential reflection/serialization)
--keep class com.vijay.cardkeeper.data.entity.** { *; }
--keep class com.vijay.cardkeeper.data.model.** { *; }
+-keep class com.impactflowlabs.cardkeeper.data.entity.** { *; }
+-keep class com.impactflowlabs.cardkeeper.data.model.** { *; }
 
 # Navigation (if using nav args)
 -keepnames class * extends androidx.navigation.Navigator

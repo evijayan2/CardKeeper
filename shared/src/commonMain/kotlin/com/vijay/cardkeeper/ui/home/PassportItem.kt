@@ -1,11 +1,11 @@
-package com.vijay.cardkeeper.ui.home
+package com.impactflowlabs.cardkeeper.ui.home
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.runtime.Composable
-import com.vijay.cardkeeper.data.entity.Passport
-import com.vijay.cardkeeper.ui.common.VaultListItem
-import com.vijay.cardkeeper.ui.common.formatVaultLastFour
+import com.impactflowlabs.cardkeeper.data.entity.Passport
+import com.impactflowlabs.cardkeeper.ui.common.VaultListItem
+import com.impactflowlabs.cardkeeper.ui.common.formatVaultLastFour
 
 @Composable
 fun PassportItem(passport: Passport, onClick: () -> Unit) {

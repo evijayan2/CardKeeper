@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.item
+package com.impactflowlabs.cardkeeper.ui.item
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons

@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.search
+package com.impactflowlabs.cardkeeper.ui.search
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -27,8 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.vijay.cardkeeper.data.model.SearchResult
-import com.vijay.cardkeeper.ui.viewmodel.SearchViewModel
+import com.impactflowlabs.cardkeeper.data.model.SearchResult
+import com.impactflowlabs.cardkeeper.ui.viewmodel.SearchViewModel
 
 internal val SEARCH_CATEGORY_CHIPS = listOf("Finance", "Identity", "Passports", "Rewards")
 

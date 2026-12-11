@@ -10,11 +10,11 @@ plugins {
 
 
 android {
-    namespace = "com.vijay.cardkeeper"
+    namespace = "com.impactflowlabs.cardkeeper"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.vijay.cardkeeper"
+        applicationId = "com.impactflowlabs.cardkeeper"
         minSdk = 26
         targetSdk = 36
         versionCode = 24

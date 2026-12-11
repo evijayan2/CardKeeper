@@ -1,9 +1,9 @@
-package com.vijay.cardkeeper.ui.viewmodel
+package com.impactflowlabs.cardkeeper.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.vijay.cardkeeper.data.model.SearchResult
-import com.vijay.cardkeeper.data.repository.SearchRepository
+import com.impactflowlabs.cardkeeper.data.model.SearchResult
+import com.impactflowlabs.cardkeeper.data.repository.SearchRepository
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi

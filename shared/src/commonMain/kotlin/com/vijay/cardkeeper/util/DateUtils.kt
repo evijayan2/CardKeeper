@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.util
+package com.impactflowlabs.cardkeeper.util
 
 import kotlinx.datetime.*
 import kotlinx.datetime.format.*
@@ -34,14 +34,14 @@ object DateUtils {
         return null
     }
 
-    fun formatDate(timestamp: Long?, type: com.vijay.cardkeeper.ui.common.DateFormatType = com.vijay.cardkeeper.ui.common.DateFormatType.USA): String {
+    fun formatDate(timestamp: Long?, type: com.impactflowlabs.cardkeeper.ui.common.DateFormatType = com.impactflowlabs.cardkeeper.ui.common.DateFormatType.USA): String {
         if (timestamp == null) return ""
         return try {
             val instant = Instant.fromEpochMilliseconds(timestamp)
             val date = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
             val format = when (type) {
-                com.vijay.cardkeeper.ui.common.DateFormatType.USA -> DISPLAY_FORMAT_USA
-                com.vijay.cardkeeper.ui.common.DateFormatType.INDIA, com.vijay.cardkeeper.ui.common.DateFormatType.GENERIC -> DISPLAY_FORMAT_INDIA
+                com.impactflowlabs.cardkeeper.ui.common.DateFormatType.USA -> DISPLAY_FORMAT_USA
+                com.impactflowlabs.cardkeeper.ui.common.DateFormatType.INDIA, com.impactflowlabs.cardkeeper.ui.common.DateFormatType.GENERIC -> DISPLAY_FORMAT_INDIA
             }
             date.format(format)
         } catch (e: Exception) {
@@ -49,7 +49,7 @@ object DateUtils {
         }
     }
 
-    fun isValidDate(input: String, type: com.vijay.cardkeeper.ui.common.DateFormatType): Boolean {
+    fun isValidDate(input: String, type: com.impactflowlabs.cardkeeper.ui.common.DateFormatType): Boolean {
         // Expected input is 8 digits: d1d2m1m2y1y2y3y4
         if (input.length != 8 || !input.all { it.isDigit() }) return false
 
@@ -61,8 +61,8 @@ object DateUtils {
         if (year < 1900 || year > 2100) return false
 
         val (day, month) = when (type) {
-            com.vijay.cardkeeper.ui.common.DateFormatType.USA -> Pair(part2, part1)
-            com.vijay.cardkeeper.ui.common.DateFormatType.INDIA, com.vijay.cardkeeper.ui.common.DateFormatType.GENERIC -> Pair(part1, part2)
+            com.impactflowlabs.cardkeeper.ui.common.DateFormatType.USA -> Pair(part2, part1)
+            com.impactflowlabs.cardkeeper.ui.common.DateFormatType.INDIA, com.impactflowlabs.cardkeeper.ui.common.DateFormatType.GENERIC -> Pair(part1, part2)
         }
 
         if (month < 1 || month > 12) return false
@@ -84,7 +84,7 @@ object DateUtils {
      * Formats raw digits "12345678" to "12/34/5678".
      * Does not validate, just formats.
      */
-    fun formatRawDate(raw: String, type: com.vijay.cardkeeper.ui.common.DateFormatType = com.vijay.cardkeeper.ui.common.DateFormatType.USA): String {
+    fun formatRawDate(raw: String, type: com.impactflowlabs.cardkeeper.ui.common.DateFormatType = com.impactflowlabs.cardkeeper.ui.common.DateFormatType.USA): String {
         if (raw.length != 8) return raw
         // Just format the raw digits with slashes based on the type (DD/MM/YYYY or MM/DD/YYYY)
         // This is primarily for the VisualTransformation and preview.

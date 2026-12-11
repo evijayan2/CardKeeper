@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.home
+package com.impactflowlabs.cardkeeper.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -16,11 +16,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.vijay.cardkeeper.data.entity.AccountType
-import com.vijay.cardkeeper.data.entity.FinancialAccount
-import com.vijay.cardkeeper.ui.common.VaultListItem
-import com.vijay.cardkeeper.ui.common.formatVaultLastFour
-import com.vijay.cardkeeper.util.LogoUtils
+import com.impactflowlabs.cardkeeper.data.entity.AccountType
+import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
+import com.impactflowlabs.cardkeeper.ui.common.VaultListItem
+import com.impactflowlabs.cardkeeper.ui.common.formatVaultLastFour
+import com.impactflowlabs.cardkeeper.util.LogoUtils
 import kards.shared.generated.resources.Res
 import kards.shared.generated.resources.ic_brand_amex
 import kards.shared.generated.resources.ic_brand_capitolone

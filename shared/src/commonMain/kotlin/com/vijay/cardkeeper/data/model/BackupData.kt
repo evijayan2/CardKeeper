@@ -1,6 +1,6 @@
-package com.vijay.cardkeeper.data.model
+package com.impactflowlabs.cardkeeper.data.model
 
-import com.vijay.cardkeeper.data.entity.*
+import com.impactflowlabs.cardkeeper.data.entity.*
 import kotlinx.serialization.Serializable
 
 @Serializable

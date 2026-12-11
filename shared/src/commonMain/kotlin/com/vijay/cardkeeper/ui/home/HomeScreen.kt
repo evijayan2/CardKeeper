@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.home
+package com.impactflowlabs.cardkeeper.ui.home
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
@@ -39,11 +39,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.vijay.cardkeeper.ui.common.AddItemSheet
-import com.vijay.cardkeeper.ui.common.EmptyTabState
-import com.vijay.cardkeeper.ui.common.ExpiringSoonBanner
-import com.vijay.cardkeeper.ui.viewmodel.ExpiringCategory
-import com.vijay.cardkeeper.ui.viewmodel.HomeViewModel
+import com.impactflowlabs.cardkeeper.ui.common.AddItemSheet
+import com.impactflowlabs.cardkeeper.ui.common.EmptyTabState
+import com.impactflowlabs.cardkeeper.ui.common.ExpiringSoonBanner
+import com.impactflowlabs.cardkeeper.ui.viewmodel.ExpiringCategory
+import com.impactflowlabs.cardkeeper.ui.viewmodel.HomeViewModel
 import kards.shared.generated.resources.Res
 import kards.shared.generated.resources.ic_app_logo_1
 import org.jetbrains.compose.resources.painterResource

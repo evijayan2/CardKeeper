@@ -1,8 +1,8 @@
-package com.vijay.cardkeeper.data.repository
+package com.impactflowlabs.cardkeeper.data.repository
 
-import com.vijay.cardkeeper.SqlDelightDatabase
-import com.vijay.cardkeeper.Passports
-import com.vijay.cardkeeper.data.entity.Passport
+import com.impactflowlabs.cardkeeper.SqlDelightDatabase
+import com.impactflowlabs.cardkeeper.Passports
+import com.impactflowlabs.cardkeeper.data.entity.Passport
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import app.cash.sqldelight.coroutines.asFlow

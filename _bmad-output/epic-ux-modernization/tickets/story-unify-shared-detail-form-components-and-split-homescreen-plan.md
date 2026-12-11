@@ -15,8 +15,8 @@ review_loop_iteration: 0
 context:
   - _bmad-output/ux-system-cardkeeper/DESIGN.md
   - _bmad-output/ux-system-cardkeeper/EXPERIENCE.md
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/HomeScreen.kt
-  - shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/CardKeeperTextField.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/HomeScreen.kt
+  - shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/CardKeeperTextField.kt
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -48,21 +48,21 @@ context:
 
 ## Code Map
 
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/MaskedFieldRow.kt` -- Existing shared `MaskedFieldRow`, `formatMaskedValue`, `selectContrastInk` (129 lines).
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/CardImagePair.kt` -- New shared Front/Back thumbnail pair composable + `shouldShowCardImagePair` pure helper.
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/VaultListItem.kt` -- New shared list item card composable (`48dp x 32dp` visual slot, `12.dp` radius, `outline` hairline border, optional trailing badge).
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/` -- 9 `View*Screen.kt` files (`ViewAadharCardScreen.kt`, `ViewGiftCardScreen.kt`, `ViewGreenCardScreen.kt`, `ViewIdentityScreen.kt`, `ViewInsuranceCardScreen.kt`, `ViewItemScreen.kt`, `ViewPanCardScreen.kt`, `ViewPassportScreen.kt`, `ViewRewardsScreen.kt`).
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/HomeScreen.kt` -- 1,294 lines containing `HomeScreen`, tab lists, 7 item composables, `ExpirationBadge`, `DashboardImageThumbnail`, `getAccountColor`, `getCardLogoResId`, and `println` calls at L100, L1173, L1179–1181.
-- `app/src/test/java/com/vijay/cardkeeper/ui/common/Story5ComponentsTest.kt` -- New JUnit 5 tests for `shouldShowCardImagePair` and `VaultListItem` helpers.
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/MaskedFieldRow.kt` -- Existing shared `MaskedFieldRow`, `formatMaskedValue`, `selectContrastInk` (129 lines).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/CardImagePair.kt` -- New shared Front/Back thumbnail pair composable + `shouldShowCardImagePair` pure helper.
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/VaultListItem.kt` -- New shared list item card composable (`48dp x 32dp` visual slot, `12.dp` radius, `outline` hairline border, optional trailing badge).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/` -- 9 `View*Screen.kt` files (`ViewAadharCardScreen.kt`, `ViewGiftCardScreen.kt`, `ViewGreenCardScreen.kt`, `ViewIdentityScreen.kt`, `ViewInsuranceCardScreen.kt`, `ViewItemScreen.kt`, `ViewPanCardScreen.kt`, `ViewPassportScreen.kt`, `ViewRewardsScreen.kt`).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/HomeScreen.kt` -- 1,294 lines containing `HomeScreen`, tab lists, 7 item composables, `ExpirationBadge`, `DashboardImageThumbnail`, `getAccountColor`, `getCardLogoResId`, and `println` calls at L100, L1173, L1179–1181.
+- `app/src/test/java/com/impactflowlabs/cardkeeper/ui/common/Story5ComponentsTest.kt` -- New JUnit 5 tests for `shouldShowCardImagePair` and `VaultListItem` helpers.
 
 ## Tasks & Acceptance
 
 **Execution:**
-- [x] `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/CardImagePair.kt` -- Create `shouldShowCardImagePair(frontImagePath, backImagePath)` and `CardImagePair` composable (`12.dp` rounded thumbnails, `contentDescription`, `>= 48dp` clickable target) -- Satisfies `REQ-12`, `INV-2`.
-- [x] `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/common/VaultListItem.kt` -- Create `VaultListItem` composable (`12.dp` radius, `1.dp` `outline` border, `48dp x 32dp` thumbnail/icon slot, 2-line title + subtitle, optional trailing badge, `>= 48dp` tap target) -- Satisfies `REQ-12`, `INV-2`.
-- [x] `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/View*.kt` (all 9 files) -- Adopt `MaskedFieldRow` + `formatMaskedValue` for all sensitive numbers and `CardImagePair` for Front/Back images across all 9 `View*Screen` files (preserving existing screen signatures and ViewModel contracts) -- Satisfies `REQ-12`, `INV-1`, `INV-2`.
-- [x] `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/` -- Split `HomeScreen.kt` into `< 300`-line modules (`HomeScreen.kt`, `HomeCommonComponents.kt`, `FinancialAccountItem.kt`, `RewardsListItems.kt`, `IdentityListItems.kt`, `IndianIdentityListItems.kt`), adopt `VaultListItem`, and remove all `println` calls in `@Composable` code -- Satisfies `REQ-12`, `REQ-13`, `INV-2`.
-- [x] `app/src/test/java/com/vijay/cardkeeper/ui/common/Story5ComponentsTest.kt` -- Add JUnit 5 tests for `shouldShowCardImagePair` and `CardImagePair`/`VaultListItem` edge cases -- Proves `REQ-12`.
+- [x] `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/CardImagePair.kt` -- Create `shouldShowCardImagePair(frontImagePath, backImagePath)` and `CardImagePair` composable (`12.dp` rounded thumbnails, `contentDescription`, `>= 48dp` clickable target) -- Satisfies `REQ-12`, `INV-2`.
+- [x] `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/common/VaultListItem.kt` -- Create `VaultListItem` composable (`12.dp` radius, `1.dp` `outline` border, `48dp x 32dp` thumbnail/icon slot, 2-line title + subtitle, optional trailing badge, `>= 48dp` tap target) -- Satisfies `REQ-12`, `INV-2`.
+- [x] `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/View*.kt` (all 9 files) -- Adopt `MaskedFieldRow` + `formatMaskedValue` for all sensitive numbers and `CardImagePair` for Front/Back images across all 9 `View*Screen` files (preserving existing screen signatures and ViewModel contracts) -- Satisfies `REQ-12`, `INV-1`, `INV-2`.
+- [x] `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/` -- Split `HomeScreen.kt` into `< 300`-line modules (`HomeScreen.kt`, `HomeCommonComponents.kt`, `FinancialAccountItem.kt`, `RewardsListItems.kt`, `IdentityListItems.kt`, `IndianIdentityListItems.kt`), adopt `VaultListItem`, and remove all `println` calls in `@Composable` code -- Satisfies `REQ-12`, `REQ-13`, `INV-2`.
+- [x] `app/src/test/java/com/impactflowlabs/cardkeeper/ui/common/Story5ComponentsTest.kt` -- Add JUnit 5 tests for `shouldShowCardImagePair` and `CardImagePair`/`VaultListItem` edge cases -- Proves `REQ-12`.
 
 **Acceptance Criteria:**
 - REQ-12: WHEN any of the 9 `View*Screen` files or `HomeScreen` renders sensitive numbers, front/back images, or vault list items, the system shall reuse `MaskedFieldRow`, `CardImagePair`, and `VaultListItem` from `ui/common/`.
@@ -77,10 +77,10 @@ context:
 
 ### Pass 1 (`quick`)
 - **Counts:** high: 0, medium: 2, low: 2, false: 0, maybe-false: 0
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/ViewItemScreen.kt:290-298` — **medium** | **patch** — `acc.barcode` (`barcodeVal`) rendered unmasked in `Text` instead of `MaskedFieldRow` (`REQ-12`, `INV-1`).
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/ViewGiftCardScreen.kt:184-204, 219-240` — **medium** | **patch** — `card.qrCode` and `card.barcode` rendered unmasked with `24.dp` copy `IconButton`s instead of `MaskedFieldRow` (`REQ-12`, `INV-1`, `INV-2`).
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/ViewGiftCardScreen.kt:277-284`, `ViewPanCardScreen.kt:187-209`, `ViewRewardsScreen.kt:194-201` — **low** | **patch** — Image section headers/cards guarded with `!= null` instead of `shouldShowCardImagePair(...)`, risking orphaned headers on blank paths (`REQ-12`).
-- `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/item/ViewAadharCardScreen.kt:202` — **low** | **patch** — `card.uid ?: card.maskedAadhaarNumber` did not guard against blank `card.uid` (`takeIf { it.isNotBlank() }`).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/ViewItemScreen.kt:290-298` — **medium** | **patch** — `acc.barcode` (`barcodeVal`) rendered unmasked in `Text` instead of `MaskedFieldRow` (`REQ-12`, `INV-1`).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/ViewGiftCardScreen.kt:184-204, 219-240` — **medium** | **patch** — `card.qrCode` and `card.barcode` rendered unmasked with `24.dp` copy `IconButton`s instead of `MaskedFieldRow` (`REQ-12`, `INV-1`, `INV-2`).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/ViewGiftCardScreen.kt:277-284`, `ViewPanCardScreen.kt:187-209`, `ViewRewardsScreen.kt:194-201` — **low** | **patch** — Image section headers/cards guarded with `!= null` instead of `shouldShowCardImagePair(...)`, risking orphaned headers on blank paths (`REQ-12`).
+- `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/item/ViewAadharCardScreen.kt:202` — **low** | **patch** — `card.uid ?: card.maskedAadhaarNumber` did not guard against blank `card.uid` (`takeIf { it.isNotBlank() }`).
 
 ## Design Notes
 
@@ -91,5 +91,5 @@ context:
 
 **Commands:**
 - `.\gradlew.bat :app:testDebugUnitTest --no-daemon --console=plain "-Dorg.gradle.java.home=C:\Users\evija\.jdks\jbr-21.0.11"` -- expected: all unit tests pass, including `Story5ComponentsTest`.
-- Line count & `println` check on `shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/home/*.kt` -- expected: all files `< 300` lines and 0 `println` matches.
+- Line count & `println` check on `shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/home/*.kt` -- expected: all files `< 300` lines and 0 `println` matches.
 - `MaskedFieldRow` / `CardImagePair` usage check across all 9 `View*Screen.kt` files -- expected: 9/9 files use both.

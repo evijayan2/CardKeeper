@@ -1,39 +1,39 @@
-package com.vijay.cardkeeper.ui.viewmodel
+package com.impactflowlabs.cardkeeper.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.vijay.cardkeeper.data.entity.AadharCard
-import com.vijay.cardkeeper.data.entity.AccountType
-import com.vijay.cardkeeper.data.entity.BankAccountSubType
-import com.vijay.cardkeeper.data.entity.DocumentType
-import com.vijay.cardkeeper.data.entity.FinancialAccount
-import com.vijay.cardkeeper.data.entity.GreenCard
-import com.vijay.cardkeeper.data.entity.GiftCard
-import com.vijay.cardkeeper.data.entity.IdentityDocument
-import com.vijay.cardkeeper.data.entity.PanCard
-import com.vijay.cardkeeper.data.entity.RewardCard
-import com.vijay.cardkeeper.data.repository.AadharCardRepository
-import com.vijay.cardkeeper.data.repository.FinancialRepository
-import com.vijay.cardkeeper.data.repository.GiftCardRepository
-import com.vijay.cardkeeper.data.repository.GreenCardRepository
-import com.vijay.cardkeeper.data.repository.IdentityRepository
-import com.vijay.cardkeeper.data.repository.PanCardRepository
-import com.vijay.cardkeeper.data.repository.RewardCardRepository
+import com.impactflowlabs.cardkeeper.data.entity.AadharCard
+import com.impactflowlabs.cardkeeper.data.entity.AccountType
+import com.impactflowlabs.cardkeeper.data.entity.BankAccountSubType
+import com.impactflowlabs.cardkeeper.data.entity.DocumentType
+import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
+import com.impactflowlabs.cardkeeper.data.entity.GreenCard
+import com.impactflowlabs.cardkeeper.data.entity.GiftCard
+import com.impactflowlabs.cardkeeper.data.entity.IdentityDocument
+import com.impactflowlabs.cardkeeper.data.entity.PanCard
+import com.impactflowlabs.cardkeeper.data.entity.RewardCard
+import com.impactflowlabs.cardkeeper.data.repository.AadharCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
+import com.impactflowlabs.cardkeeper.data.repository.GiftCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.GreenCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.IdentityRepository
+import com.impactflowlabs.cardkeeper.data.repository.PanCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.launch
 
 class AddItemViewModel(
         private val financialRepository: FinancialRepository,
         private val identityRepository: IdentityRepository,
-        private val passportRepository: com.vijay.cardkeeper.data.repository.PassportRepository,
+        private val passportRepository: com.impactflowlabs.cardkeeper.data.repository.PassportRepository,
         private val greenCardRepository: GreenCardRepository,
         private val aadharCardRepository: AadharCardRepository,
 
         private val giftCardRepository: GiftCardRepository,
         private val panCardRepository: PanCardRepository,
         private val rewardCardRepository: RewardCardRepository,
-        private val insuranceCardRepository: com.vijay.cardkeeper.data.repository.InsuranceCardRepository,
-        private val expirationScheduler: com.vijay.cardkeeper.domain.ExpirationScheduler
+        private val insuranceCardRepository: com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository,
+        private val expirationScheduler: com.impactflowlabs.cardkeeper.domain.ExpirationScheduler
 ) : ViewModel() {
 
         private fun scheduleExpirationCheck() {
@@ -190,7 +190,7 @@ class AddItemViewModel(
                         scheduleExpirationCheck()
                 }
 
-        fun savePassport(passport: com.vijay.cardkeeper.data.entity.Passport) = viewModelScope.launch {
+        fun savePassport(passport: com.impactflowlabs.cardkeeper.data.entity.Passport) = viewModelScope.launch {
                         if (passport.id > 0) {
                                 passportRepository.update(passport)
                         } else {
@@ -206,7 +206,7 @@ class AddItemViewModel(
                 }
         }
 
-        fun deletePassport(passport: com.vijay.cardkeeper.data.entity.Passport) {
+        fun deletePassport(passport: com.impactflowlabs.cardkeeper.data.entity.Passport) {
                 viewModelScope.launch { 
                     passportRepository.delete(passport)
                     scheduleExpirationCheck()
@@ -286,7 +286,7 @@ class AddItemViewModel(
                 scheduleExpirationCheck()
         }
 
-        fun saveInsuranceCard(insuranceCard: com.vijay.cardkeeper.data.entity.InsuranceCard) = viewModelScope.launch {
+        fun saveInsuranceCard(insuranceCard: com.impactflowlabs.cardkeeper.data.entity.InsuranceCard) = viewModelScope.launch {
                 if (insuranceCard.id > 0) {
                         insuranceCardRepository.update(insuranceCard)
                 } else {
@@ -295,7 +295,7 @@ class AddItemViewModel(
                 scheduleExpirationCheck()
         }
 
-        fun deleteInsuranceCard(insuranceCard: com.vijay.cardkeeper.data.entity.InsuranceCard) {
+        fun deleteInsuranceCard(insuranceCard: com.impactflowlabs.cardkeeper.data.entity.InsuranceCard) {
                 viewModelScope.launch { 
                     insuranceCardRepository.delete(insuranceCard)
                     scheduleExpirationCheck()

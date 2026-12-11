@@ -1,26 +1,26 @@
-package com.vijay.cardkeeper.ui.viewmodel
+package com.impactflowlabs.cardkeeper.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.vijay.cardkeeper.data.entity.AadharCard
-import com.vijay.cardkeeper.data.entity.FinancialAccount
-import com.vijay.cardkeeper.data.entity.GiftCard
-import com.vijay.cardkeeper.data.entity.GreenCard
-import com.vijay.cardkeeper.data.entity.IdentityDocument
-import com.vijay.cardkeeper.data.entity.InsuranceCard
-import com.vijay.cardkeeper.data.entity.Passport
-import com.vijay.cardkeeper.data.entity.PanCard
-import com.vijay.cardkeeper.data.entity.RewardCard
-import com.vijay.cardkeeper.data.repository.AadharCardRepository
-import com.vijay.cardkeeper.data.repository.FinancialRepository
-import com.vijay.cardkeeper.data.repository.GiftCardRepository
-import com.vijay.cardkeeper.data.repository.GreenCardRepository
-import com.vijay.cardkeeper.data.repository.IdentityRepository
-import com.vijay.cardkeeper.data.repository.InsuranceCardRepository
-import com.vijay.cardkeeper.data.repository.PassportRepository
-import com.vijay.cardkeeper.data.repository.PanCardRepository
-import com.vijay.cardkeeper.data.repository.RewardCardRepository
-import com.vijay.cardkeeper.util.DateNormalizer
+import com.impactflowlabs.cardkeeper.data.entity.AadharCard
+import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
+import com.impactflowlabs.cardkeeper.data.entity.GiftCard
+import com.impactflowlabs.cardkeeper.data.entity.GreenCard
+import com.impactflowlabs.cardkeeper.data.entity.IdentityDocument
+import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
+import com.impactflowlabs.cardkeeper.data.entity.Passport
+import com.impactflowlabs.cardkeeper.data.entity.PanCard
+import com.impactflowlabs.cardkeeper.data.entity.RewardCard
+import com.impactflowlabs.cardkeeper.data.repository.AadharCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
+import com.impactflowlabs.cardkeeper.data.repository.GiftCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.GreenCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.IdentityRepository
+import com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.PassportRepository
+import com.impactflowlabs.cardkeeper.data.repository.PanCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
+import com.impactflowlabs.cardkeeper.util.DateNormalizer
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -151,10 +151,10 @@ class HomeViewModel(
                         .map { list ->
                                 list.filter {
                                         it.type !=
-                                                com.vijay.cardkeeper.data.entity.AccountType
+                                                com.impactflowlabs.cardkeeper.data.entity.AccountType
                                                         .REWARDS_CARD &&
                                                 it.type !=
-                                                        com.vijay.cardkeeper.data.entity.AccountType
+                                                        com.impactflowlabs.cardkeeper.data.entity.AccountType
                                                                 .LIBRARY_CARD
                                 }
                         }

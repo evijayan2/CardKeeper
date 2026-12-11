@@ -19,20 +19,20 @@ Implement a feature to aggregate all scanned document images across all categori
 - Define cache path for exported PDF sharing.
 
 ### Utilities & Managers
-#### [NEW] [PdfExportManager.kt](file:///C:/dev/CardKeeper/app/src/main/java/com/vijay/cardkeeper/util/PdfExportManager.kt)
+#### [NEW] [PdfExportManager.kt](file:///C:/dev/CardKeeper/app/src/main/java/com/impactflowlabs/cardkeeper/util/PdfExportManager.kt)
 - Collects all items from all 9 repositories.
 - Decrypts encrypted image files (`.enc`) using `KeyManager.cachedPassphrase`.
 - Generates a PDF document using `android.graphics.pdf.PdfDocument`.
 - Saves PDF to `cacheDir` and returns the file.
 
-#### [NEW] [BiometricAuthHelper.kt](file:///C:/dev/CardKeeper/app/src/main/java/com/vijay/cardkeeper/util/BiometricAuthHelper.kt)
+#### [NEW] [BiometricAuthHelper.kt](file:///C:/dev/CardKeeper/app/src/main/java/com/impactflowlabs/cardkeeper/util/BiometricAuthHelper.kt)
 - Helper wrapping `BiometricPrompt` with BIOMETRIC_STRONG and DEVICE_CREDENTIAL for authentication before sharing.
 
 ### UI & Settings Integration
-#### [MODIFY] [SettingsScreen.kt](file:///C:/dev/CardKeeper/shared/src/commonMain/kotlin/com/vijay/cardkeeper/ui/settings/SettingsScreen.kt)
+#### [MODIFY] [SettingsScreen.kt](file:///C:/dev/CardKeeper/shared/src/commonMain/kotlin/com/impactflowlabs/cardkeeper/ui/settings/SettingsScreen.kt)
 - Add "Export & Share Scanned Documents as PDF" option in Settings.
 
-#### [MODIFY] [SettingsRoute.kt](file:///C:/dev/CardKeeper/app/src/main/java/com/vijay/cardkeeper/ui/settings/SettingsRoute.kt)
+#### [MODIFY] [SettingsRoute.kt](file:///C:/dev/CardKeeper/app/src/main/java/com/impactflowlabs/cardkeeper/ui/settings/SettingsRoute.kt)
 - Wire up the share PDF action, invoking `BiometricAuthHelper`, then `PdfExportManager`, and launching the Android Share Sheet via `FileProvider`.
 
 ## Verification Plan

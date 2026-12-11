@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.data.model
+package com.impactflowlabs.cardkeeper.data.model
 
 data class SearchResult(
         val id: Int,

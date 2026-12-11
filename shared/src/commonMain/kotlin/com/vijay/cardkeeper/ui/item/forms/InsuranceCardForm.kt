@@ -1,4 +1,4 @@
-package com.vijay.cardkeeper.ui.item.forms
+package com.impactflowlabs.cardkeeper.ui.item.forms
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -9,11 +9,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.vijay.cardkeeper.data.entity.InsuranceCard
-import com.vijay.cardkeeper.data.entity.InsuranceCardType
-import com.vijay.cardkeeper.ui.common.CardKeeperSaveButton
-import com.vijay.cardkeeper.ui.common.CardKeeperScanButtons
-import com.vijay.cardkeeper.ui.common.CardKeeperTextField
+import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
+import com.impactflowlabs.cardkeeper.data.entity.InsuranceCardType
+import com.impactflowlabs.cardkeeper.ui.common.CardKeeperSaveButton
+import com.impactflowlabs.cardkeeper.ui.common.CardKeeperScanButtons
+import com.impactflowlabs.cardkeeper.ui.common.CardKeeperTextField
 
 class InsuranceCardFormState(
     initialCard: InsuranceCard? = null
