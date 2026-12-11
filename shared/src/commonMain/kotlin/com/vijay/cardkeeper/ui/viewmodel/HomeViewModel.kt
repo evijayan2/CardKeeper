@@ -49,7 +49,7 @@ data class ExpiringItem(
     val daysRemaining: Int
 )
 
-private val MONTH_YEAR_REGEX = Regex("""\d{2}/\d{2}""")
+private val MONTH_YEAR_REGEX = Regex("""\d{1,2}/\d{2}""")
 
 /**
  * Parses `MM/yy` (end of month) or any [DateNormalizer.parseStrict] date format into a [LocalDate].

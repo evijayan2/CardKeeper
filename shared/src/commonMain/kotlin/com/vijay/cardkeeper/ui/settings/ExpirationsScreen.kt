@@ -72,6 +72,11 @@ fun ExpirationsScreen(
                     label = { Text("Soon") }
                 )
                 FilterChip(
+                    selected = selectedFilter == "LATER",
+                    onClick = { selectedFilter = "LATER" },
+                    label = { Text("Later") }
+                )
+                FilterChip(
                     selected = selectedFilter == "VALID",
                     onClick = { selectedFilter = "VALID" },
                     label = { Text("Valid") }
