@@ -10,8 +10,7 @@ import kotlinx.datetime.*
 enum class ExpiryStatus {
     EXPIRED,
     EXPIRING_SOON, // 0-30 days
-    EXPIRING_LATER, // 31-90 days
-    VALID // >90 days
+    EXPIRING_LATER // 31-90 days
 }
 
 data class DocumentExpiryItem(
@@ -60,9 +59,11 @@ class ExpirationsViewModel(
                 daysRemaining < 0 -> ExpiryStatus.EXPIRED
                 daysRemaining <= 30 -> ExpiryStatus.EXPIRING_SOON
                 daysRemaining <= 90 -> ExpiryStatus.EXPIRING_LATER
-                else -> ExpiryStatus.VALID
+                else -> null // Omit valid documents far in the future (>90 days)
             }
-            list.add(DocumentExpiryItem(id, title, subtitle, rawDate.orEmpty(), daysRemaining, status, "$routePrefix/$id"))
+            if (status != null) {
+                list.add(DocumentExpiryItem(id, title, subtitle, rawDate.orEmpty(), daysRemaining, status, "$routePrefix/$id"))
+            }
         }
 
         passports.forEach { addItem(it.id, "Passport (${it.countryCode})", it.passportNumber, it.dateOfExpiry, "view_passport") }

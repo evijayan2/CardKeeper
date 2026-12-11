@@ -31,7 +31,6 @@ fun ExpirationsScreen(
         "EXPIRED" -> expirations.filter { it.status == ExpiryStatus.EXPIRED }
         "SOON" -> expirations.filter { it.status == ExpiryStatus.EXPIRING_SOON }
         "LATER" -> expirations.filter { it.status == ExpiryStatus.EXPIRING_LATER }
-        "VALID" -> expirations.filter { it.status == ExpiryStatus.VALID }
         else -> expirations
     }
 
@@ -69,23 +68,18 @@ fun ExpirationsScreen(
                 FilterChip(
                     selected = selectedFilter == "SOON",
                     onClick = { selectedFilter = "SOON" },
-                    label = { Text("Soon") }
+                    label = { Text("Soon (<=30d)") }
                 )
                 FilterChip(
                     selected = selectedFilter == "LATER",
                     onClick = { selectedFilter = "LATER" },
-                    label = { Text("Later") }
-                )
-                FilterChip(
-                    selected = selectedFilter == "VALID",
-                    onClick = { selectedFilter = "VALID" },
-                    label = { Text("Valid") }
+                    label = { Text("Later (31-90d)") }
                 )
             }
 
             if (filteredList.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No documents found for this filter.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("No expiring documents found.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyColumn(
@@ -107,14 +101,12 @@ fun ExpiryCard(item: DocumentExpiryItem, onClick: () -> Unit) {
         ExpiryStatus.EXPIRED -> Color(0xFFD32F2F)
         ExpiryStatus.EXPIRING_SOON -> Color(0xFFF57C00)
         ExpiryStatus.EXPIRING_LATER -> Color(0xFFFBC02D)
-        ExpiryStatus.VALID -> Color(0xFF388E3C)
     }
 
     val statusText = when (item.status) {
         ExpiryStatus.EXPIRED -> "Expired ${-item.daysRemaining} days ago"
         ExpiryStatus.EXPIRING_SOON -> "Expires in ${item.daysRemaining} days"
         ExpiryStatus.EXPIRING_LATER -> "Expires in ${item.daysRemaining} days"
-        ExpiryStatus.VALID -> "Valid (${item.daysRemaining} days left)"
     }
 
     Card(
