@@ -10,6 +10,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vijay.cardkeeper.ui.item.forms.*
 import com.vijay.cardkeeper.ui.item.forms.InsuranceCardFormState // Explicit import if not covered by wildcard or just to be safe
@@ -41,7 +42,12 @@ fun AddItemScreen(
         topBar = {
             CardKeeperTopBar(
                 title = title,
-                onNavigateBack = onNavigateBack
+                onNavigateBack = onNavigateBack,
+                actions = {
+                    TextButton(onClick = onSave) {
+                        Text("Save", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
