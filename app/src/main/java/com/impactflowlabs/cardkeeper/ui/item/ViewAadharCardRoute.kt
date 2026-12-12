@@ -37,7 +37,7 @@ fun ViewAadharCardRoute(
             aadharCard?.let { card ->
                 com.impactflowlabs.cardkeeper.util.ItemShareUtils.shareItemAsPdf(
                     context = context,
-                    itemTitle = "Aadhaar Card (${card.maskedAadhaarNumber})",
+                    itemTitle = "Aadhaar Card",
                     imagePaths = listOf(
                         "Front" to card.frontImagePath.orEmpty(),
                         "Back" to card.backImagePath.orEmpty()

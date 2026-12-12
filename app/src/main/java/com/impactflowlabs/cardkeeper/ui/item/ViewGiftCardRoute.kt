@@ -57,7 +57,7 @@ fun ViewGiftCardRoute(
             giftCard?.let { card ->
                 com.impactflowlabs.cardkeeper.util.ItemShareUtils.shareItemAsPdf(
                     context = context,
-                    itemTitle = "Gift Card (${card.providerName})",
+                    itemTitle = "Gift Card",
                     imagePaths = listOf(
                         "Front" to card.frontImagePath.orEmpty(),
                         "Back" to card.backImagePath.orEmpty()

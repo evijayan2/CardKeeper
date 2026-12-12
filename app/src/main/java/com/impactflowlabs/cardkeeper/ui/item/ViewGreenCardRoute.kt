@@ -30,7 +30,7 @@ fun ViewGreenCardRoute(
             greenCard?.let { card ->
                 com.impactflowlabs.cardkeeper.util.ItemShareUtils.shareItemAsPdf(
                     context = context,
-                    itemTitle = "Green Card (${card.uscisNumber})",
+                    itemTitle = "Green Card",
                     imagePaths = listOf(
                         "Front" to card.frontImagePath.orEmpty(),
                         "Back" to card.backImagePath.orEmpty()

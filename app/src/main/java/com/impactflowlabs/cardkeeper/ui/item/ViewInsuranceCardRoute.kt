@@ -55,7 +55,7 @@ fun ViewInsuranceCardRoute(
             onShareClick = {
                 com.impactflowlabs.cardkeeper.util.ItemShareUtils.shareItemAsPdf(
                     context = context,
-                    itemTitle = "Insurance Card (${insuranceCard.providerName})",
+                    itemTitle = "Insurance Card",
                     imagePaths = listOf(
                         "Front" to insuranceCard.frontImagePath.orEmpty(),
                         "Back" to insuranceCard.backImagePath.orEmpty()

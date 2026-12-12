@@ -30,7 +30,7 @@ fun ViewPanCardRoute(
             panCard?.let { card ->
                 com.impactflowlabs.cardkeeper.util.ItemShareUtils.shareItemAsPdf(
                     context = context,
-                    itemTitle = "PAN Card (${card.panNumber})",
+                    itemTitle = "PAN Card",
                     imagePaths = listOf(
                         "Front" to card.frontImagePath.orEmpty(),
                         "Back" to card.backImagePath.orEmpty()

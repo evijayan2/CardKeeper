@@ -65,7 +65,7 @@ object ItemShareUtils {
             }
         ).authenticate(
             title = "Authentication Required",
-            subtitle = "Confirm your identity to share $itemTitle PDF"
+            subtitle = "Confirm your identity to share $itemTitle"
         )
     }
 

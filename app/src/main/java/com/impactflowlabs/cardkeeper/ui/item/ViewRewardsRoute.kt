@@ -30,7 +30,7 @@ fun ViewRewardsRoute(
             rewardCard?.let { rc ->
                 com.impactflowlabs.cardkeeper.util.ItemShareUtils.shareItemAsPdf(
                     context = context,
-                    itemTitle = "${rc.name} (${rc.linkedPhoneNumber.orEmpty()})",
+                    itemTitle = rc.name,
                     imagePaths = listOf(
                         "Front" to rc.frontImagePath.orEmpty(),
                         "Back" to rc.backImagePath.orEmpty()
