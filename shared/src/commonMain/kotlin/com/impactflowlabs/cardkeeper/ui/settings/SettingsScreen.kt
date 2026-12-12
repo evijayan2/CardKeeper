@@ -58,7 +58,8 @@ fun SettingsScreen(
     onOpenExpirations: (() -> Unit)? = null,
     onOpenPrivacy: (() -> Unit)? = null,
     onOpenTerms: (() -> Unit)? = null,
-    onOpenLicenses: (() -> Unit)? = null
+    onOpenLicenses: (() -> Unit)? = null,
+    onOpenCompanyWebsite: (() -> Unit)? = null
 ) {
     val themeMode by viewModel.themeMode.collectAsState()
     val dateFormat by viewModel.dateFormat.collectAsState()
@@ -77,7 +78,8 @@ fun SettingsScreen(
     if (showAboutDialog.value) {
         AboutDialog(
             appVersion = appVersion,
-            onDismiss = { showAboutDialog.value = false }
+            onDismiss = { showAboutDialog.value = false },
+            onOpenCompanyWebsite = onOpenCompanyWebsite
         )
     }
 
@@ -328,15 +330,25 @@ internal fun formatAboutDialogVersion(appVersion: String?): String =
     appVersion?.trim()?.takeIf { it.isNotEmpty() }?.let { "Version $it" } ?: "Version —"
 
 @Composable
-fun AboutDialog(appVersion: String, onDismiss: () -> Unit) {
+fun AboutDialog(
+    appVersion: String,
+    onDismiss: () -> Unit,
+    onOpenCompanyWebsite: (() -> Unit)? = null
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("About Kards") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Kards: Secure Vault for your Cards and Documents.")
+                Text("Developed by Impact Flow Labs LLC.")
                 Text("Version: ${appVersion.ifEmpty { "1.0.0" }}")
                 Text("All your data is encrypted with AES-256 GCM using your biometric-secured master key.")
+                onOpenCompanyWebsite?.let { openWebsite ->
+                    TextButton(onClick = openWebsite) {
+                        Text("Visit impactflowlabs.com")
+                    }
+                }
             }
         },
         confirmButton = {

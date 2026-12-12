@@ -68,6 +68,14 @@ fun SettingsRoute(
                 )
             )
         },
+        onOpenCompanyWebsite = {
+            context.startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://www.impactflowlabs.com/")
+                )
+            )
+        },
         onNotificationToggle = { enabled ->
             if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 if (ContextCompat.checkSelfPermission(
