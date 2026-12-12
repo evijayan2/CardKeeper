@@ -17,8 +17,8 @@ android {
         applicationId = "com.impactflowlabs.cardkeeper"
         minSdk = 26
         targetSdk = 36
-        versionCode = 26
-        versionName = "1.0.0-alpha.28"
+        versionCode = 27
+        versionName = "1.0.0-alpha.29"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
