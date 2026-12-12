@@ -20,6 +20,10 @@ android {
         versionCode = 30
         versionName = "1.0.2"
 
+        ndk {
+            debugSymbolLevel = "FULL"
+        }
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true

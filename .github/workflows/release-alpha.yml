@@ -81,6 +81,8 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
           packageName: com.impactflowlabs.cardkeeper
           releaseFiles: app/build/outputs/bundle/release/Kards-${{ steps.release_meta.outputs.tag }}.aab
+          mappingFile: app/build/outputs/mapping/release/mapping.txt
+          debugSymbols: app/build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib
           tracks: internal
           status: completed
           releaseName: ${{ steps.release_meta.outputs.tag }}
