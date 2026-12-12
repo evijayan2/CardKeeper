@@ -25,6 +25,7 @@ data class Passport(
         // Images
         val frontImagePath: String? = null,
         val backImagePath: String? = null,
+        val extraImagePaths: List<String> = emptyList(), // Visa / Stamping pages
 
         // Indian Specific
         val fatherName: String? = null,

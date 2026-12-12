@@ -203,6 +203,35 @@ fun ViewPassportScreen(
                     onImageClick = { viewModel.setFullScreenImage(it) }
                 )
 
+                // Visa & Stamping Pages
+                if (pass.extraImagePaths.isNotEmpty()) {
+                    SectionHeader("Visa & Stamping Pages (${pass.extraImagePaths.size})")
+                    androidx.compose.foundation.lazy.LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth().height(140.dp)
+                    ) {
+                        items(pass.extraImagePaths.size) { index ->
+                            val path = pass.extraImagePaths[index]
+                            Column(
+                                modifier = Modifier.size(100.dp, 140.dp).clickable { viewModel.setFullScreenImage(path) }
+                            ) {
+                                AsyncImage(
+                                    model = ImageRequest.Builder(platformContext).data(path).crossfade(true).build(),
+                                    contentDescription = "Visa Page ${index + 1}",
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(0.75f),
+                                    contentScale = ContentScale.Crop
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Page ${index + 1}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (pass.passportNumber.isNotBlank()) {
                     MaskedFieldRow(
                         label = "Passport Number",

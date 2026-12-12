@@ -1,7 +1,6 @@
 package com.impactflowlabs.cardkeeper.util
 
 import android.content.Context
-import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
 import com.impactflowlabs.cardkeeper.data.repository.AadharCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
 import com.impactflowlabs.cardkeeper.data.repository.GiftCardRepository
@@ -99,11 +98,15 @@ class ImageMigrationManager(
                     var changed = false
                     val newFront = migratePath(passport.frontImagePath, filesToDelete)?.also { changed = true }
                     val newBack = migratePath(passport.backImagePath, filesToDelete)?.also { changed = true }
+                    val newExtras = passport.extraImagePaths.map { path ->
+                        migratePath(path, filesToDelete)?.also { changed = true } ?: path
+                    }
                     
                     if (changed) {
                         passportRepository.update(passport.copy(
                             frontImagePath = newFront ?: passport.frontImagePath,
-                            backImagePath = newBack ?: passport.backImagePath
+                            backImagePath = newBack ?: passport.backImagePath,
+                            extraImagePaths = newExtras
                         ))
                         filesToDelete.forEach { try { it.delete() } catch(e: Exception) { e.printStackTrace() } }
                     }

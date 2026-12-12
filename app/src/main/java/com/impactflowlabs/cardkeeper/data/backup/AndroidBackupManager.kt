@@ -13,7 +13,6 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.BufferedOutputStream
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.security.SecureRandom
 import java.util.zip.ZipEntry
@@ -338,7 +337,7 @@ class AndroidBackupManager(
         data.greenCards.forEach { add(it.frontImagePath); add(it.backImagePath) }
         data.insuranceCards.forEach { add(it.frontImagePath); add(it.backImagePath) }
         data.panCards.forEach { add(it.frontImagePath); add(it.backImagePath) }
-        data.passports.forEach { add(it.frontImagePath); add(it.backImagePath) }
+        data.passports.forEach { add(it.frontImagePath); add(it.backImagePath); it.extraImagePaths.forEach { p -> add(p) } }
         data.rewardCards.forEach { add(it.frontImagePath); add(it.backImagePath); add(it.logoImagePath) }
 
         return paths

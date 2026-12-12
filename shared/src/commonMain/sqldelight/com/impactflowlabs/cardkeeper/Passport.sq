@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS passports (
     endorsements TEXT,
     frontImagePath TEXT,
     backImagePath TEXT,
+    extraImagePaths TEXT,
     fatherName TEXT,
     motherName TEXT,
     spouseName TEXT,
@@ -36,16 +37,16 @@ insert:
 INSERT OR REPLACE INTO passports(
     id, passportNumber, countryCode, surname, givenNames, nationality, dob,
     placeOfBirth, sex, dateOfIssue, dateOfExpiry, authority, endorsements,
-    frontImagePath, backImagePath, fatherName, motherName, spouseName, address,
+    frontImagePath, backImagePath, extraImagePaths, fatherName, motherName, spouseName, address,
     placeOfIssue, fileNumber
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 update:
 UPDATE passports
 SET passportNumber = ?, countryCode = ?, surname = ?, givenNames = ?, nationality = ?,
     dob = ?, placeOfBirth = ?, sex = ?, dateOfIssue = ?, dateOfExpiry = ?, authority = ?,
-    endorsements = ?, frontImagePath = ?, backImagePath = ?, fatherName = ?, motherName = ?,
+    endorsements = ?, frontImagePath = ?, backImagePath = ?, extraImagePaths = ?, fatherName = ?, motherName = ?,
     spouseName = ?, address = ?, placeOfIssue = ?, fileNumber = ?
 WHERE id = ?;
 

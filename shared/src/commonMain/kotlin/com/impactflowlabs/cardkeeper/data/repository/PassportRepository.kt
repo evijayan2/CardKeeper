@@ -9,9 +9,12 @@ import com.impactflowlabs.cardkeeper.data.entity.Passport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 class PassportRepository(private val database: SqlDelightDatabase) {
     private val queries = database.passportQueries
+    private val json = Json { ignoreUnknownKeys = true }
 
     val allPassports: Flow<List<Passport>> = queries.getAllPassports()
         .asFlow()
@@ -40,6 +43,7 @@ class PassportRepository(private val database: SqlDelightDatabase) {
             endorsements = passport.endorsements,
             frontImagePath = passport.frontImagePath,
             backImagePath = passport.backImagePath,
+            extraImagePaths = if (passport.extraImagePaths.isEmpty()) null else json.encodeToString(passport.extraImagePaths),
             fatherName = passport.fatherName,
             motherName = passport.motherName,
             spouseName = passport.spouseName,
@@ -66,6 +70,7 @@ class PassportRepository(private val database: SqlDelightDatabase) {
             endorsements = passport.endorsements,
             frontImagePath = passport.frontImagePath,
             backImagePath = passport.backImagePath,
+            extraImagePaths = if (passport.extraImagePaths.isEmpty()) null else json.encodeToString(passport.extraImagePaths),
             fatherName = passport.fatherName,
             motherName = passport.motherName,
             spouseName = passport.spouseName,
@@ -104,6 +109,7 @@ class PassportRepository(private val database: SqlDelightDatabase) {
             endorsements = endorsements,
             frontImagePath = frontImagePath,
             backImagePath = backImagePath,
+            extraImagePaths = if (extraImagePaths.isNullOrBlank()) emptyList() else try { json.decodeFromString(extraImagePaths) } catch (e: Exception) { emptyList() },
             fatherName = fatherName,
             motherName = motherName,
             spouseName = spouseName,

@@ -2,26 +2,57 @@ package com.impactflowlabs.cardkeeper.ui.item
 
 import android.app.Activity
 import android.graphics.BitmapFactory
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.google.mlkit.vision.documentscanner.GmsDocumentScanner
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
-import com.impactflowlabs.cardkeeper.data.entity.*
-import com.impactflowlabs.cardkeeper.scanning.*
-import com.impactflowlabs.cardkeeper.ui.item.forms.*
+import com.impactflowlabs.cardkeeper.data.entity.AadharCard
+import com.impactflowlabs.cardkeeper.data.entity.AccountType
+import com.impactflowlabs.cardkeeper.data.entity.DocumentType
+import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
+import com.impactflowlabs.cardkeeper.data.entity.GiftCard
+import com.impactflowlabs.cardkeeper.data.entity.GreenCard
+import com.impactflowlabs.cardkeeper.data.entity.IdentityDocument
+import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
+import com.impactflowlabs.cardkeeper.data.entity.PanCard
+import com.impactflowlabs.cardkeeper.data.entity.Passport
+import com.impactflowlabs.cardkeeper.data.entity.RewardCard
+import com.impactflowlabs.cardkeeper.scanning.AadharQrScanner
+import com.impactflowlabs.cardkeeper.scanning.AadharScanner
+import com.impactflowlabs.cardkeeper.scanning.ChequeScanner
+import com.impactflowlabs.cardkeeper.scanning.DriverLicenseScanner
+import com.impactflowlabs.cardkeeper.scanning.GreenCardScanner
+import com.impactflowlabs.cardkeeper.scanning.IdentityScanner
+import com.impactflowlabs.cardkeeper.scanning.InsuranceCardScanner
+import com.impactflowlabs.cardkeeper.scanning.PanCardScanner
+import com.impactflowlabs.cardkeeper.scanning.PassportScanner
+import com.impactflowlabs.cardkeeper.scanning.PaymentCardScanner
+import com.impactflowlabs.cardkeeper.scanning.RewardsScanner
+import com.impactflowlabs.cardkeeper.ui.item.forms.rememberAadharCardFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.rememberFinancialFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.rememberGiftCardFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.rememberGreenCardFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.rememberIdentityFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.rememberInsuranceCardFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.rememberPanCardFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.rememberPassportFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.rememberRewardsFormState
 import com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScannerScreen
 import com.impactflowlabs.cardkeeper.ui.viewmodel.AddItemViewModel
 import com.impactflowlabs.cardkeeper.ui.viewmodel.AppViewModelProvider
@@ -159,6 +190,7 @@ fun AddItemRoute(
 
     // State for Camera/Barcode logic
     var scanningBack by remember { mutableStateOf(false) }
+    var scanningExtraPage by remember { mutableStateOf(false) }
     var showBarcodeScanner by remember { mutableStateOf(false) }
 
     // Scan Processor
@@ -186,16 +218,25 @@ fun AddItemRoute(
 
                     bitmap?.let { b ->
                         val path = saveImageToInternalStorage(context, b, "scan_${System.currentTimeMillis()}")
-                        scanProcessor.process(
-                            bitmap = b, path = path, category = selectedCategory, isBack = scanningBack,
-                            financialState = financialState, rewardsState = rewardsState, identityState = identityState,
-                            passportState = passportState, greenCardState = greenCardState,
-                            aadharCardState = aadharCardState, giftCardState = giftCardState,
-                            panCardState = panCardState, insuranceState = insuranceState
-                        )
+                        if (selectedCategory == 2 && scanningExtraPage) {
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                passportState.extraImagePaths = passportState.extraImagePaths + path
+                                scanningExtraPage = false
+                            }
+                        } else {
+                            scanProcessor.process(
+                                bitmap = b, path = path, category = selectedCategory, isBack = scanningBack,
+                                financialState = financialState, rewardsState = rewardsState, identityState = identityState,
+                                passportState = passportState, greenCardState = greenCardState,
+                                aadharCardState = aadharCardState, giftCardState = giftCardState,
+                                panCardState = panCardState, insuranceState = insuranceState
+                            )
+                        }
                     }
                 }
             }
+        } else {
+            scanningExtraPage = false
         }
     }
 
@@ -241,6 +282,14 @@ fun AddItemRoute(
             }
             ScanRequestType.BACK -> {
                 scanningBack = true
+                scanningExtraPage = false
+                scanner.getStartScanIntent(activity).addOnSuccessListener { 
+                    scannerLauncher.launch(IntentSenderRequest.Builder(it).build())
+                }
+            }
+            ScanRequestType.EXTRA_PAGE -> {
+                scanningExtraPage = true
+                scanningBack = false
                 scanner.getStartScanIntent(activity).addOnSuccessListener { 
                     scannerLauncher.launch(IntentSenderRequest.Builder(it).build())
                 }
@@ -349,6 +398,7 @@ fun AddItemRoute(
                             nationality = passportState.nationality,
                             frontImagePath = passportState.frontPath,
                             backImagePath = passportState.backPath,
+                            extraImagePaths = passportState.extraImagePaths,
                             fatherName = passportState.fatherName,
                             motherName = passportState.motherName,
                             spouseName = passportState.spouseName,

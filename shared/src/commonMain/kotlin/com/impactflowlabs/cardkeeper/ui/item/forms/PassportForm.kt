@@ -1,10 +1,28 @@
 package com.impactflowlabs.cardkeeper.ui.item.forms
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,9 +30,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperSaveButton
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperScanButtons
@@ -60,6 +85,7 @@ class PassportFormState(initialDoc: Passport? = null) {
 
         var frontPath by mutableStateOf(initialDoc?.frontImagePath)
         var backPath by mutableStateOf(initialDoc?.backImagePath)
+        var extraImagePaths by mutableStateOf(initialDoc?.extraImagePaths ?: emptyList())
 
         var hasFrontImage by mutableStateOf(initialDoc?.frontImagePath != null)
         var hasBackImage by mutableStateOf(initialDoc?.backImagePath != null)
@@ -84,10 +110,13 @@ fun PassportForm(
         state: PassportFormState,
         onScanFront: () -> Unit,
         onScanBack: () -> Unit,
-    onSave: () -> Unit,
-    onNavigateBack: () -> Unit
+        onScanExtraPage: () -> Unit,
+        onRemoveExtraPage: (String) -> Unit,
+        onSave: () -> Unit,
+        onNavigateBack: () -> Unit
 ) {
     val dateVisualTransformation = remember { DateVisualTransformation() }
+    val platformContext = LocalPlatformContext.current
 
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -100,6 +129,66 @@ fun PassportForm(
                 hasBackImage = state.hasBackImage,
                 onScanBack = onScanBack
             )
+
+            // Visa & Stamping Pages Section
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Visa & Stamping Pages (${state.extraImagePaths.size})",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Button(onClick = onScanExtraPage) {
+                            Icon(Icons.Filled.PhotoCamera, contentDescription = null)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Add Page")
+                        }
+                    }
+
+                    if (state.extraImagePaths.isNotEmpty()) {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth().height(120.dp)
+                        ) {
+                            items(state.extraImagePaths.size) { index ->
+                                val path = state.extraImagePaths[index]
+                                Box(modifier = Modifier.size(90.dp, 120.dp)) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(platformContext).data(path).crossfade(true).build(),
+                                        contentDescription = "Visa Page ${index + 1}",
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                    IconButton(
+                                        onClick = { onRemoveExtraPage(path) },
+                                        modifier = Modifier.align(Alignment.TopEnd).size(28.dp).background(Color.Black.copy(alpha = 0.5f))
+                                    ) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Delete Page", tint = Color.White, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = "No additional visa or stamping pages scanned yet.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
 
             CardKeeperTextField(
                     value = state.countryCode,
