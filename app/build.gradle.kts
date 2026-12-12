@@ -17,8 +17,8 @@ android {
         applicationId = "com.impactflowlabs.cardkeeper"
         minSdk = 26
         targetSdk = 36
-        versionCode = 30
-        versionName = "1.0.2"
+        versionCode = 31
+        versionName = "1.0.3"
 
         ndk {
             debugSymbolLevel = "FULL"
