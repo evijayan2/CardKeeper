@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -67,6 +68,7 @@ fun ViewRewardsScreen(
     onDialNumber: (String) -> Unit,
     onGenerateBarcode: (String, Int?) -> ImageBitmap?,
     onSetBrightness: (Float) -> Unit,
+    onShareClick: (() -> Unit)? = null,
     viewModel: ViewItemViewModel
 ) {
     LaunchedEffect(itemId) {
@@ -88,6 +90,11 @@ fun ViewRewardsScreen(
                 },
                 actions = {
                     rewardCard?.let { rc ->
+                        if (onShareClick != null) {
+                            IconButton(onClick = onShareClick) {
+                                Icon(Icons.Default.Share, contentDescription = "Share as PDF")
+                            }
+                        }
                         IconButton(onClick = { onEditClick(rc.id) }) {
                             Icon(Icons.Filled.Edit, "Edit")
                         }

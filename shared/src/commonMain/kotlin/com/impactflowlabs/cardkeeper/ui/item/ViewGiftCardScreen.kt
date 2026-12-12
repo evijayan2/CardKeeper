@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -64,6 +65,7 @@ fun ViewGiftCardScreen(
     onCopyContent: (String, String) -> Unit, // content, label for message
     qrCodeContent: @Composable (String) -> Unit,
     barcodeContent: @Composable (String, Int?) -> Unit, // content, format
+    onShareClick: (() -> Unit)? = null,
     viewModel: ViewItemViewModel,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
@@ -85,6 +87,11 @@ fun ViewGiftCardScreen(
                     }
                 },
                 actions = {
+                    if (onShareClick != null) {
+                        IconButton(onClick = onShareClick) {
+                            Icon(Icons.Default.Share, contentDescription = "Share as PDF")
+                        }
+                    }
                     IconButton(onClick = { onEdit(giftCardId) }) {
                         Icon(Icons.Default.Edit, "Edit")
                     }

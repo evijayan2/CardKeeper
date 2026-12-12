@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -57,6 +58,7 @@ fun ViewPanCardScreen(
     navigateBack: () -> Unit,
     onEditClick: (Int) -> Unit,
     onCopyContent: (String, String) -> Unit,
+    onShareClick: (() -> Unit)? = null,
     viewModel: ViewItemViewModel
 ) {
     val panCard by viewModel.selectedPanCard.collectAsState()
@@ -77,6 +79,11 @@ fun ViewPanCardScreen(
                     }
                 },
                 actions = {
+                    if (onShareClick != null) {
+                        IconButton(onClick = onShareClick) {
+                            Icon(Icons.Default.Share, contentDescription = "Share as PDF")
+                        }
+                    }
                     IconButton(onClick = { onEditClick(panCardId) }) {
                         Icon(Icons.Default.Edit, "Edit")
                     }

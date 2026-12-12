@@ -3,23 +3,17 @@ package com.impactflowlabs.cardkeeper.ui.item
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.impactflowlabs.cardkeeper.ui.viewmodel.AppViewModelProvider
 import com.impactflowlabs.cardkeeper.ui.viewmodel.ViewItemViewModel
-import com.impactflowlabs.cardkeeper.ui.item.ViewInsuranceCardScreen
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 fun ViewInsuranceCardRoute(
@@ -57,6 +51,16 @@ fun ViewInsuranceCardRoute(
             onDeleteClick = {
                 viewModel.deleteInsuranceCard(insuranceCard)
                 navigateBack()
+            },
+            onShareClick = {
+                com.impactflowlabs.cardkeeper.util.ItemShareUtils.shareItemAsPdf(
+                    context = context,
+                    itemTitle = "Insurance Card (${insuranceCard.providerName})",
+                    imagePaths = listOf(
+                        "Front" to insuranceCard.frontImagePath.orEmpty(),
+                        "Back" to insuranceCard.backImagePath.orEmpty()
+                    )
+                )
             },
             onCopyContent = { text, label ->
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.QrCode
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -69,6 +70,7 @@ fun ViewAadharCardScreen(
     onCopyContent: (String, String) -> Unit,
     onDecodeBase64: (String) -> ImageBitmap?,
     onGenerateQrCode: (String) -> ImageBitmap?,
+    onShareClick: (() -> Unit)? = null,
     viewModel: ViewItemViewModel
 ) {
     val aadharCard by viewModel.selectedAadharCard.collectAsState()
@@ -90,6 +92,11 @@ fun ViewAadharCardScreen(
                     }
                 },
                 actions = {
+                    if (onShareClick != null) {
+                        IconButton(onClick = onShareClick) {
+                            Icon(Icons.Default.Share, contentDescription = "Share as PDF")
+                        }
+                    }
                     IconButton(onClick = { showQrDialog = true }) {
                         Icon(Icons.Default.QrCode, "Show QR")
                     }

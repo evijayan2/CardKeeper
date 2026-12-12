@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -18,11 +20,24 @@ fun ViewRewardsRoute(
     viewModel: ViewItemViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val context = LocalContext.current
-    
+    val rewardCard by viewModel.selectedRewardCard.collectAsState()
+
     com.impactflowlabs.cardkeeper.ui.item.ViewRewardsScreen(
         itemId = itemId,
         navigateBack = navigateBack,
         onEditClick = onEditClick,
+        onShareClick = {
+            rewardCard?.let { rc ->
+                com.impactflowlabs.cardkeeper.util.ItemShareUtils.shareItemAsPdf(
+                    context = context,
+                    itemTitle = "${rc.name} (${rc.linkedPhoneNumber.orEmpty()})",
+                    imagePaths = listOf(
+                        "Front" to rc.frontImagePath.orEmpty(),
+                        "Back" to rc.backImagePath.orEmpty()
+                    )
+                )
+            }
+        },
         onDialNumber = { phone ->
             val intent = Intent(Intent.ACTION_DIAL).apply {
                 data = Uri.parse("tel:$phone")

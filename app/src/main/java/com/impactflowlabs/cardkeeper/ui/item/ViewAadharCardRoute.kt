@@ -9,7 +9,8 @@ import android.graphics.Color
 import android.util.Base64
 import android.widget.Toast
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -26,11 +27,24 @@ fun ViewAadharCardRoute(
     viewModel: ViewItemViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val context = LocalContext.current
-    
+    val aadharCard by viewModel.selectedAadharCard.collectAsState()
+
     com.impactflowlabs.cardkeeper.ui.item.ViewAadharCardScreen(
         aadharCardId = aadharCardId,
         navigateBack = navigateBack,
         onEditClick = onEditClick,
+        onShareClick = {
+            aadharCard?.let { card ->
+                com.impactflowlabs.cardkeeper.util.ItemShareUtils.shareItemAsPdf(
+                    context = context,
+                    itemTitle = "Aadhaar Card (${card.maskedAadhaarNumber})",
+                    imagePaths = listOf(
+                        "Front" to card.frontImagePath.orEmpty(),
+                        "Back" to card.backImagePath.orEmpty()
+                    )
+                )
+            }
+        },
         onCopyContent = { text, label ->
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val clip = ClipData.newPlainText(label, text)
