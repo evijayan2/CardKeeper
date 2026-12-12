@@ -1,10 +1,18 @@
 # Google Play Store Release Checklist
 
+## GitHub Actions upload setup
+
+- [ ] Upload the first app bundle manually in Play Console so the app is initialized for API uploads
+- [ ] Enable the Google Play Android Developer API and grant a service account release access in Play Console
+- [ ] Add the service account JSON as the GitHub Actions secret `PLAY_STORE_SERVICE_ACCOUNT_JSON`
+- [ ] Confirm internal testers and their tester list are configured in Play Console
+- [ ] Push a `v*` tag to build, sign, and upload the bundle to the Internal testing track
+
 ## Version and build
 
-- [ ] Set a stable `versionName` (currently `1.0.0`)
+- [ ] Set the intended `versionName` before tagging a release (currently `1.0.1`)
 - [ ] Increase `versionCode` for every Play upload
-- [ ] Upload `app/build/outputs/bundle/release/app-release.aab`
+- [ ] Verify the uploaded bundle appears in Play Console Internal testing
 - [ ] Test an uploaded bundle through Play Console Internal testing
 - [ ] Verify Play App Signing is enabled and securely store recovery information
 - [ ] Complete at least one real-device test pass before promotion
