@@ -1,4 +1,4 @@
-name: Release Alpha
+name: Release
 
 on:
   push:
@@ -45,14 +45,14 @@ jobs:
       - name: Run Unit Tests
         run: ./gradlew test
 
-      - name: Build with Gradle
-        run: ./gradlew assembleRelease -x lintVitalRelease
+      - name: Build release bundle
+        run: ./gradlew bundleRelease -x lintVitalRelease
 
       - name: Sign APK
         id: sign_app
         uses: r0adkll/sign-android-release@v1
         with:
-          releaseDirectory: app/build/outputs/apk/release
+          releaseDirectory: app/build/outputs/bundle/release
           signingKeyBase64: ${{ secrets.SIGNING_KEY }}
           alias: ${{ secrets.ALIAS }}
           keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
@@ -71,15 +71,15 @@ jobs:
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
-      - name: Rename Signed APK
-        run: mv ${{ steps.sign_app.outputs.signedReleaseFile }} app/build/outputs/apk/release/Kards-${{ steps.release_meta.outputs.tag }}.apk
+      - name: Rename signed app bundle
+        run: mv "${{ steps.sign_app.outputs.signedReleaseFile }}" "app/build/outputs/bundle/release/Kards-${{ steps.release_meta.outputs.tag }}.aab"
 
       - name: Create Release
         id: create_release
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/release/Kards-${{ steps.release_meta.outputs.tag }}.apk
-          name: Alpha Release ${{ steps.release_meta.outputs.tag }}
+          files: app/build/outputs/bundle/release/Kards-${{ steps.release_meta.outputs.tag }}.aab
+          name: Release ${{ steps.release_meta.outputs.tag }}
           tag_name: ${{ steps.release_meta.outputs.tag }}
           body: ${{ steps.build_changelog.outputs.changelog }}
           draft: false
@@ -106,10 +106,9 @@ jobs:
           # Increment values
           NEW_VERSION_CODE=$((CURRENT_VERSION_CODE + 1))
           
-          # Extract alpha number from 1.0.0-alpha.X
-          ALPHA_NUM=$(echo $CURRENT_VERSION_NAME | grep -oE '[0-9]+$')
-          NEW_ALPHA_NUM=$((ALPHA_NUM + 1))
-          NEW_VERSION_NAME="1.0.0-alpha.$NEW_ALPHA_NUM"
+          # Increment the patch component for stable 1.0.x releases.
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT_VERSION_NAME"
+          NEW_VERSION_NAME="$MAJOR.$MINOR.$((PATCH + 1))"
           
           echo "New Version: $NEW_VERSION_NAME ($NEW_VERSION_CODE)"
           

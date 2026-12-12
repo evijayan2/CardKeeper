@@ -1,7 +1,9 @@
 package com.impactflowlabs.cardkeeper.ui.settings
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +44,30 @@ fun SettingsRoute(
         onExport = onExport,
         onImport = onImport,
         onOpenExpirations = onOpenExpirations,
+        onOpenPrivacy = {
+            context.startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://www.impactflowlabs.com/kards/privacy-policy")
+                )
+            )
+        },
+        onOpenTerms = {
+            context.startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://www.impactflowlabs.com/kards/terms")
+                )
+            )
+        },
+        onOpenLicenses = {
+            context.startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://www.impactflowlabs.com/kards/licenses")
+                )
+            )
+        },
         onNotificationToggle = { enabled ->
             if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 if (ContextCompat.checkSelfPermission(

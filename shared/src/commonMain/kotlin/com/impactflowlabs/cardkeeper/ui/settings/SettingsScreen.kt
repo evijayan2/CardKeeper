@@ -55,7 +55,10 @@ fun SettingsScreen(
     onNotificationToggle: ((Boolean) -> Unit)? = null,
     onExport: ((String) -> Unit)? = null,
     onImport: ((String) -> Unit)? = null,
-    onOpenExpirations: (() -> Unit)? = null
+    onOpenExpirations: (() -> Unit)? = null,
+    onOpenPrivacy: (() -> Unit)? = null,
+    onOpenTerms: (() -> Unit)? = null,
+    onOpenLicenses: (() -> Unit)? = null
 ) {
     val themeMode by viewModel.themeMode.collectAsState()
     val dateFormat by viewModel.dateFormat.collectAsState()
@@ -310,6 +313,9 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                LegalRow(text = "Privacy Policy", onClick = onOpenPrivacy)
+                LegalRow(text = "Terms of Use", onClick = onOpenTerms)
+                LegalRow(text = "Third-Party Notices", onClick = onOpenLicenses)
             }
         }
     }
@@ -422,6 +428,19 @@ fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) 
         )
         Spacer(modifier = Modifier.height(16.dp))
         content()
+    }
+}
+
+@Composable
+private fun LegalRow(text: String, onClick: (() -> Unit)?) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

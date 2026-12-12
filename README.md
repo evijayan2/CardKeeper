@@ -3,6 +3,7 @@
 **Your Secure Digital Vault for Personal Documents.**
 
 [Documentation](https://evijayan2.github.io/CardKeeper/) | [Releases](https://github.com/evijayan2/CardKeeper/releases)
+| [Privacy Policy](https://www.impactflowlabs.com/kards/privacy-policy) | [Terms](https://www.impactflowlabs.com/kards/terms) | [Third-Party Notices](https://www.impactflowlabs.com/kards/licenses)
 
 ---
 
