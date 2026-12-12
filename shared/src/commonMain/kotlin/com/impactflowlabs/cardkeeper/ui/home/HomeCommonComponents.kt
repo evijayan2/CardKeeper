@@ -1,5 +1,6 @@
 package com.impactflowlabs.cardkeeper.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -191,15 +192,16 @@ fun ExpirationBadge(expiryDateStr: String?) {
 
     status?.let { (text, color) ->
         Surface(
-            color = color,
-            shape = RoundedCornerShape(4.dp),
-            modifier = Modifier.padding(start = 4.dp)
+            color = color.copy(alpha = 0.12f),
+            shape = RoundedCornerShape(999.dp),
+            border = BorderStroke(1.dp, color.copy(alpha = 0.4f)),
+            modifier = Modifier.padding(start = 6.dp)
         ) {
             Text(
                 text = text,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White,
+                color = color,
                 fontWeight = FontWeight.Bold
             )
         }
