@@ -68,6 +68,9 @@ class ViewItemViewModel(
     private val _fullScreenImage = MutableStateFlow<String?>(null)
     val fullScreenImage: StateFlow<String?> = _fullScreenImage.asStateFlow()
 
+    private val _fullScreenImagePaths = MutableStateFlow<List<String>>(emptyList())
+    val fullScreenImagePaths: StateFlow<List<String>> = _fullScreenImagePaths.asStateFlow()
+
     private val _qrCodeBitmap = MutableStateFlow<Any?>(null) // Any? to avoid Android dependency in KMP if strictly shared, but for now we assume shared logic
     val qrCodeBitmap: StateFlow<Any?> = _qrCodeBitmap.asStateFlow()
 
@@ -77,6 +80,22 @@ class ViewItemViewModel(
 
     fun setFullScreenImage(path: String?) {
         _fullScreenImage.value = path
+        if (path == null) {
+            _fullScreenImagePaths.value = emptyList()
+        } else if (path.startsWith("QR:") || path.startsWith("BARCODE:")) {
+            _fullScreenImagePaths.value = emptyList()
+        } else {
+            _fullScreenImagePaths.value = listOf(path)
+        }
+    }
+
+    fun setFullScreenImage(path: String?, imagePaths: List<String>) {
+        val filteredPaths = imagePaths
+            .mapNotNull { it.takeIf { candidate -> candidate.isNotBlank() } }
+            .distinct()
+        val selectedPath = path?.takeIf { it.isNotBlank() && it in filteredPaths }
+        _fullScreenImagePaths.value = filteredPaths
+        _fullScreenImage.value = selectedPath
     }
 
     fun deleteAccount(account: FinancialAccount) {

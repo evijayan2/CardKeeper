@@ -57,7 +57,7 @@ Behavioral rules for shared `ui/common/` composables; visual tokens live in `DES
 |---|---|---|
 | `VaultListItem` | Home tabs, Search | Tap opens Item Detail. Displays masked last-4 (`•••• 1234`) when applicable; never exposes full number in list view. |
 | `MaskedFieldRow` | All 9 Item Detail views | Renders masked by default (`•••• •••• •••• 1234`). Tap Eye icon toggles reveal for that field; auto-re-masks when leaving screen or backgrounding. Tap Copy copies raw unformatted value and triggers subtle confirmation. |
-| `CardImagePair` | Item Detail, Add/Edit | Tap image opens full-screen viewer (Detail) or camera/gallery picker (Edit). Empty slot shows capture prompt in Edit, hidden in Detail if neither image exists. |
+| `CardImagePair` | Item Detail, Add/Edit | Tap image opens a per-item full-screen gallery at the tapped image (Detail) or camera/gallery picker (Edit). Navigate only that item's images by horizontal swipe or previous/next buttons; order Front, Back, then passport visa/stamping pages; stop at either end. Empty slot shows capture prompt in Edit, hidden in Detail if neither image exists. |
 | `AddItemSheet` | Home `+` FAB | Opens `ModalBottomSheet`. Top button launches smart scanner/type picker; category tiles navigate directly to `AddItemScreen(preselectedType)` without showing the 9-tab `ScrollableTabRow`. |
 | `ExpiringSoonBanner` | Home tabs | Appears when `>= 1` items expire within 30 days. Tap filters or opens the soonest-expiring item. |
 | `CardKeeperTextField` | All 9 `*Form` screens | Uses `OutlinedTextField` with explicit `label`, inline `supportingText` error state, and type-appropriate `keyboardOptions` (numeric for card/PIN, date picker for expiry). |

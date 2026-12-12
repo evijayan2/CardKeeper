@@ -69,6 +69,54 @@ class ViewItemViewModelTest {
         viewModel.fullScreenImage.test {
             assertThat(awaitItem()).isEqualTo(path)
         }
+        assertThat(viewModel.fullScreenImagePaths.value).containsExactly(path)
+    }
+
+    @Test
+    fun `setFullScreenImage should retain ordered filtered gallery paths and selection`() = runTest {
+        viewModel.setFullScreenImage(
+            "/path/back.jpg",
+            listOf("/path/front.jpg", "", "  ", "/path/back.jpg", "/path/front.jpg")
+        )
+
+        viewModel.fullScreenImage.test {
+            assertThat(awaitItem()).isEqualTo("/path/back.jpg")
+        }
+        viewModel.fullScreenImagePaths.test {
+            assertThat(awaitItem()).containsExactly(
+                "/path/front.jpg",
+                "/path/back.jpg"
+            ).inOrder()
+        }
+    }
+
+    @Test
+    fun `setFullScreenImage should not open a different image when selection is unavailable`() {
+        viewModel.setFullScreenImage("/missing.jpg", listOf("/path/front.jpg", "/path/back.jpg"))
+
+        assertThat(viewModel.fullScreenImage.value).isNull()
+    }
+
+    @Test
+    fun `setFullScreenImage should replace gallery paths for the newly selected item`() {
+        viewModel.setFullScreenImage("/item-a/front.jpg", listOf("/item-a/front.jpg", "/item-a/back.jpg"))
+        viewModel.setFullScreenImage("/item-b/back.jpg", listOf("/item-b/front.jpg", "/item-b/back.jpg"))
+
+        assertThat(viewModel.fullScreenImagePaths.value).containsExactly(
+            "/item-b/front.jpg",
+            "/item-b/back.jpg"
+        ).inOrder()
+    }
+
+    @Test
+    fun `setFullScreenImage should preserve barcode and QR dedicated states`() = runTest {
+        viewModel.setFullScreenImage("BARCODE:123456")
+        assertThat(viewModel.fullScreenImage.value).isEqualTo("BARCODE:123456")
+        assertThat(viewModel.fullScreenImagePaths.value).isEmpty()
+
+        viewModel.setFullScreenImage("QR:hello")
+        assertThat(viewModel.fullScreenImage.value).isEqualTo("QR:hello")
+        assertThat(viewModel.fullScreenImagePaths.value).isEmpty()
     }
 
     @Test

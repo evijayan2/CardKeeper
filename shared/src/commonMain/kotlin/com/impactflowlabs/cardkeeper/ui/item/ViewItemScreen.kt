@@ -63,6 +63,7 @@ import coil3.request.crossfade
 import com.impactflowlabs.cardkeeper.data.entity.AccountType
 import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
 import com.impactflowlabs.cardkeeper.ui.common.CardImagePair
+import com.impactflowlabs.cardkeeper.ui.common.FullScreenImageViewer
 import com.impactflowlabs.cardkeeper.ui.common.MaskedFieldRow
 import com.impactflowlabs.cardkeeper.ui.common.formatMaskedValue
 import com.impactflowlabs.cardkeeper.ui.common.selectContrastInk
@@ -285,7 +286,12 @@ fun ViewItemScreen(
                 CardImagePair(
                     frontImagePath = acc.frontImagePath,
                     backImagePath = acc.backImagePath,
-                    onImageClick = { viewModel.setFullScreenImage(it) }
+                    onImageClick = { clicked ->
+                        viewModel.setFullScreenImage(
+                            clicked,
+                            listOf(acc.frontImagePath, acc.backImagePath).filterNotNull()
+                        )
+                    }
                 )
                 
                 // Shop Logo
@@ -420,16 +426,14 @@ fun ViewItemScreen(
                 
                 // Full Screen Dialog
                 val fullScreenImage by viewModel.fullScreenImage.collectAsState()
-                if (fullScreenImage != null) {
-                     // TODO: Dialog is platform specific? No, androidx.compose.ui.window.Dialog is common in recent Compose versions but might have limitations?
-                     // Actually Dialog is available in commonMain for Compose Multiplatform now (usually).
-                     // However, properties = DialogProperties(usePlatformDefaultWidth = false) might be customizable.
-                     // I will assume basics are working.
-                     
-                     // Wait, fullScreenImage logic for Barcode needs to generate barcode.
-                     // I will reuse barcodeContent for that!
-                     // But barcodeContent is a composable.
-                     
+                val fullScreenImagePaths by viewModel.fullScreenImagePaths.collectAsState()
+                if (fullScreenImage != null && fullScreenImagePaths.isNotEmpty()) {
+                    FullScreenImageViewer(
+                        images = fullScreenImagePaths,
+                        initialImage = fullScreenImage,
+                        onDismiss = { viewModel.setFullScreenImage(null) }
+                    )
+                } else if (fullScreenImage != null) {
                      androidx.compose.ui.window.Dialog(
                          onDismissRequest = { viewModel.setFullScreenImage(null) },
                          properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)

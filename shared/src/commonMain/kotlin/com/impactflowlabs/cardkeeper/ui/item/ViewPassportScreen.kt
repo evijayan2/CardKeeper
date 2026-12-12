@@ -49,6 +49,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.impactflowlabs.cardkeeper.ui.common.CardImagePair
+import com.impactflowlabs.cardkeeper.ui.common.FullScreenImageViewer
 import com.impactflowlabs.cardkeeper.ui.common.MaskedFieldRow
 import com.impactflowlabs.cardkeeper.ui.common.formatMaskedValue
 import com.impactflowlabs.cardkeeper.ui.viewmodel.ViewItemViewModel
@@ -196,24 +197,36 @@ fun ViewPassportScreen(
                     }
                 }
 
+                val visaPagePaths = pass.extraImagePaths.filter(String::isNotBlank)
+
                 // Images Side-by-Side
                 CardImagePair(
                     frontImagePath = pass.frontImagePath,
                     backImagePath = pass.backImagePath,
-                    onImageClick = { viewModel.setFullScreenImage(it) }
+                    onImageClick = { clicked ->
+                        viewModel.setFullScreenImage(
+                            clicked,
+                            listOf(pass.frontImagePath, pass.backImagePath).filterNotNull() + visaPagePaths
+                        )
+                    }
                 )
 
                 // Visa & Stamping Pages
-                if (pass.extraImagePaths.isNotEmpty()) {
-                    SectionHeader("Visa & Stamping Pages (${pass.extraImagePaths.size})")
+                if (visaPagePaths.isNotEmpty()) {
+                    SectionHeader("Visa & Stamping Pages (${visaPagePaths.size})")
                     androidx.compose.foundation.lazy.LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth().height(140.dp)
                     ) {
-                        items(pass.extraImagePaths.size) { index ->
-                            val path = pass.extraImagePaths[index]
+                        items(visaPagePaths.size) { index ->
+                            val path = visaPagePaths[index]
                             Column(
-                                modifier = Modifier.size(100.dp, 140.dp).clickable { viewModel.setFullScreenImage(path) }
+                                modifier = Modifier.size(100.dp, 140.dp).clickable {
+                                    viewModel.setFullScreenImage(
+                                        path,
+                                        listOf(pass.frontImagePath, pass.backImagePath).filterNotNull() + visaPagePaths
+                                    )
+                                }
                             ) {
                                 AsyncImage(
                                     model = ImageRequest.Builder(platformContext).data(path).crossfade(true).build(),
@@ -281,25 +294,13 @@ fun ViewPassportScreen(
         
         // Full Screen Image Dialog
         val fullScreenImage by viewModel.fullScreenImage.collectAsState()
-        if (fullScreenImage != null) {
-            androidx.compose.ui.window.Dialog(
-                onDismissRequest = { viewModel.setFullScreenImage(null) },
-                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize().background(Color.Black).clickable {
-                        viewModel.setFullScreenImage(null)
-                    },
-                    contentAlignment = Alignment.Center
-                ) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(platformContext).data(fullScreenImage).build(),
-                        contentDescription = "Full Screen",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit
-                    )
-                }
-            }
+        val fullScreenImagePaths by viewModel.fullScreenImagePaths.collectAsState()
+        if (fullScreenImage != null && fullScreenImagePaths.isNotEmpty()) {
+            FullScreenImageViewer(
+                images = fullScreenImagePaths,
+                initialImage = fullScreenImage,
+                onDismiss = { viewModel.setFullScreenImage(null) }
+            )
         }
     }
 }

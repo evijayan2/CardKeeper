@@ -55,6 +55,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.impactflowlabs.cardkeeper.ui.common.CardImagePair
+import com.impactflowlabs.cardkeeper.ui.common.FullScreenImageViewer
 import com.impactflowlabs.cardkeeper.ui.common.MaskedFieldRow
 import com.impactflowlabs.cardkeeper.ui.common.shouldShowCardImagePair
 import com.impactflowlabs.cardkeeper.ui.viewmodel.ViewItemViewModel
@@ -228,13 +229,28 @@ fun ViewRewardsScreen(
                     CardImagePair(
                         frontImagePath = rc.frontImagePath,
                         backImagePath = rc.backImagePath,
-                        onImageClick = { viewModel.setFullScreenImage(it) }
+                        onImageClick = { clicked ->
+                            viewModel.setFullScreenImage(
+                                clicked,
+                                listOf(rc.frontImagePath, rc.backImagePath).filterNotNull()
+                            )
+                        }
                     )
                 }
 
                 // Full Screen Image Dialog
                 val fullScreenImage by viewModel.fullScreenImage.collectAsState()
-                if (fullScreenImage != null) {
+                val fullScreenImagePaths by viewModel.fullScreenImagePaths.collectAsState()
+                if (fullScreenImage != null && fullScreenImagePaths.isNotEmpty()) {
+                    FullScreenImageViewer(
+                        images = fullScreenImagePaths,
+                        initialImage = fullScreenImage,
+                        onDismiss = {
+                            onSetBrightness(-1f)
+                            viewModel.setFullScreenImage(null)
+                        }
+                    )
+                } else if (fullScreenImage != null) {
                     androidx.compose.ui.window.Dialog(
                         onDismissRequest = { 
                             onSetBrightness(-1f)

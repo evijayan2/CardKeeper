@@ -51,6 +51,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.impactflowlabs.cardkeeper.ui.common.CardImagePair
+import com.impactflowlabs.cardkeeper.ui.common.FullScreenImageViewer
 import com.impactflowlabs.cardkeeper.ui.common.MaskedFieldRow
 import com.impactflowlabs.cardkeeper.ui.common.shouldShowCardImagePair
 import com.impactflowlabs.cardkeeper.ui.viewmodel.ViewItemViewModel
@@ -256,13 +257,25 @@ fun ViewGiftCardScreen(
                     CardImagePair(
                         frontImagePath = card.frontImagePath,
                         backImagePath = card.backImagePath,
-                        onImageClick = { viewModel.setFullScreenImage(it) }
+                        onImageClick = { clicked ->
+                            viewModel.setFullScreenImage(
+                                clicked,
+                                listOf(card.frontImagePath, card.backImagePath).filterNotNull()
+                            )
+                        }
                     )
                 }
 
                 // Full Screen Image Dialog
                 val fullScreenImage by viewModel.fullScreenImage.collectAsState()
-                if (fullScreenImage != null) {
+                val fullScreenImagePaths by viewModel.fullScreenImagePaths.collectAsState()
+                if (fullScreenImage != null && fullScreenImagePaths.isNotEmpty()) {
+                    FullScreenImageViewer(
+                        images = fullScreenImagePaths,
+                        initialImage = fullScreenImage,
+                        onDismiss = { viewModel.setFullScreenImage(null) }
+                    )
+                } else if (fullScreenImage != null) {
                     androidx.compose.ui.window.Dialog(
                         onDismissRequest = { viewModel.setFullScreenImage(null) },
                         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
@@ -296,14 +309,7 @@ fun ViewGiftCardScreen(
                                         )
                                     }
                                 }
-                                else -> {
-                                    AsyncImage(
-                                        model = ImageRequest.Builder(platformContext).data(fullScreenImage).build(),
-                                        contentDescription = "Full Screen",
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Fit
-                                    )
-                                }
+                                else -> Unit
                             }
                         }
                     }
