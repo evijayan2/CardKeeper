@@ -12,6 +12,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.ui.viewmodel.AppViewModelProvider
 import com.impactflowlabs.cardkeeper.ui.viewmodel.ViewItemViewModel
+import com.impactflowlabs.cardkeeper.util.passportExportImagePaths
 
 @Composable
 fun ViewPassportRoute(
@@ -32,10 +33,7 @@ fun ViewPassportRoute(
                 com.impactflowlabs.cardkeeper.util.ItemShareUtils.shareItemAsPdf(
                     context = context,
                     itemTitle = "Passport (${pass.countryCode})",
-                    imagePaths = listOf(
-                        "Front" to pass.frontImagePath.orEmpty(),
-                        "Back" to pass.backImagePath.orEmpty()
-                    )
+                    imagePaths = passportExportImagePaths(pass)
                 )
             }
         },
