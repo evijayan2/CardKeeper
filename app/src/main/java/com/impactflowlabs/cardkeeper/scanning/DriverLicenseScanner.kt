@@ -5,7 +5,6 @@ import android.util.Log
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.common.InputImage
 import com.impactflowlabs.cardkeeper.util.IdentityDetails
 import kotlinx.coroutines.tasks.await
 
@@ -33,7 +32,7 @@ class DriverLicenseScanner {
      * IdentityDetails with parsed fields.
      */
     suspend fun scan(bitmap: Bitmap): IdentityDetails {
-        val image = InputImage.fromBitmap(bitmap, 0)
+        val image = createInputImage(bitmap, 0)
         Log.d("DriverLicenseScanner", "Starting scan of bitmap: ${bitmap.width}x${bitmap.height}")
 
         return try {

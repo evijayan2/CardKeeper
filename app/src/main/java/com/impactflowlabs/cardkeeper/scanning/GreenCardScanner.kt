@@ -2,7 +2,6 @@ package com.impactflowlabs.cardkeeper.scanning
 
 import android.graphics.Bitmap
 import android.util.Log
-import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.impactflowlabs.cardkeeper.data.model.GreenCardMrz
@@ -15,7 +14,7 @@ class GreenCardScanner {
     private val TAG = "GreenCardScanner"
 
     suspend fun scan(bitmap: Bitmap): IdentityDetails {
-        val image = InputImage.fromBitmap(bitmap, 0)
+        val image = createInputImage(bitmap, 0)
         return try {
             val result = recognizer.process(image).await()
             Log.d(TAG, "Raw OCR text:\n${result.text}")

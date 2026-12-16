@@ -1,22 +1,21 @@
 package com.impactflowlabs.cardkeeper
 
 import android.os.Bundle
-import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.background
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.Color
-import androidx.navigation.compose.rememberNavController
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import androidx.navigation.compose.rememberNavController
 import com.impactflowlabs.cardkeeper.ui.navigation.CardKeeperNavHost
 import com.impactflowlabs.cardkeeper.ui.theme.CardKeeperTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
     private var lastBackgroundTime = 0L
@@ -54,6 +53,12 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        val app = application as CardKeeperApplication
+        if (app.isExternalActionActive) {
+            app.isExternalActionActive = false
+            lastBackgroundTime = 0L
+            return
+        }
         checkAutoLock()
     }
 

@@ -2,20 +2,19 @@ package com.impactflowlabs.cardkeeper.scanning
 
 import android.graphics.Bitmap
 import android.util.Log
-import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.ui.common.DateFormatType
 import com.impactflowlabs.cardkeeper.util.DateNormalizer
-import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 class PassportScanner {
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
     suspend fun scanFront(bitmap: Bitmap): Passport = suspendCancellableCoroutine { cont ->
-        val image = InputImage.fromBitmap(bitmap, 0)
+        val image = createInputImage(bitmap, 0)
         recognizer
                 .process(image)
                 .addOnSuccessListener { visionText ->
@@ -166,7 +165,7 @@ class PassportScanner {
     }
 
     suspend fun scanBack(bitmap: Bitmap): Passport = suspendCancellableCoroutine { cont ->
-        val image = InputImage.fromBitmap(bitmap, 0)
+        val image = createInputImage(bitmap, 0)
         recognizer
                 .process(image)
                 .addOnSuccessListener { visionText ->

@@ -1,33 +1,23 @@
 package com.impactflowlabs.cardkeeper.ui.navigation
 
-import kotlinx.coroutines.launch
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import com.impactflowlabs.cardkeeper.CardKeeperApplication
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.background
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
-import com.impactflowlabs.cardkeeper.ui.home.HomeScreen
+import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.ui.item.AddItemRoute
 import com.impactflowlabs.cardkeeper.ui.item.ViewIdentityRoute
-import com.impactflowlabs.cardkeeper.ui.item.ViewItemRoute
-import com.impactflowlabs.cardkeeper.ui.search.SearchRoute
+import kotlinx.coroutines.launch
 
 object CardKeeperDestinations {
     const val HOME_ROUTE = "home?tab={tab}"
@@ -218,11 +208,15 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                 viewModel = settingsViewModel,
                 onExport = { password ->
                     currentPassword.value = password
+                    val app = context.applicationContext as CardKeeperApplication
+                    app.isExternalActionActive = true
                     val timestamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.getDefault()).format(java.util.Date())
                     exportLauncher.launch("kards_backup_$timestamp.zip")
                 },
                 onImport = { password ->
                     currentPassword.value = password
+                    val app = context.applicationContext as CardKeeperApplication
+                    app.isExternalActionActive = true
                     importLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
                 },
                 onOpenExpirations = {

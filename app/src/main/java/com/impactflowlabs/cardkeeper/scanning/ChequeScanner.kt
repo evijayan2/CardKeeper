@@ -2,7 +2,6 @@ package com.impactflowlabs.cardkeeper.scanning
 
 import android.graphics.Bitmap
 import android.util.Log
-import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.tasks.await
@@ -38,7 +37,7 @@ class ChequeScanner {
      * CHEQUE# Indian MICR format: City(3) + Bank(3) + Branch(3) digits
      */
     suspend fun scan(bitmap: Bitmap): ChequeDetails {
-        val image = InputImage.fromBitmap(bitmap, 0)
+        val image = createInputImage(bitmap, 0)
 
         return try {
             val result = textRecognizer.process(image).await()

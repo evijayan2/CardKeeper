@@ -1,24 +1,23 @@
 package com.impactflowlabs.cardkeeper
 
 import android.app.Application
-import com.impactflowlabs.cardkeeper.di.AppContainer
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-
-import com.impactflowlabs.cardkeeper.di.DefaultAppContainer
-import com.impactflowlabs.cardkeeper.worker.ExpirationCheckWorker
-import java.util.concurrent.TimeUnit
-
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.util.DebugLogger
+import com.impactflowlabs.cardkeeper.di.AppContainer
+import com.impactflowlabs.cardkeeper.di.DefaultAppContainer
 import com.impactflowlabs.cardkeeper.util.EncryptedFileFetcher
 import com.impactflowlabs.cardkeeper.util.EncryptedImageDecoder
+import com.impactflowlabs.cardkeeper.worker.ExpirationCheckWorker
+import java.util.concurrent.TimeUnit
 
 class CardKeeperApplication : Application(), SingletonImageLoader.Factory {
 
     lateinit var container: AppContainer
+    var isExternalActionActive: Boolean = false
 
     override fun onCreate() {
         super.onCreate()

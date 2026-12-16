@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
+import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.data.entity.AadharCard
 import com.impactflowlabs.cardkeeper.data.entity.AccountType
 import com.impactflowlabs.cardkeeper.data.entity.DocumentType
@@ -213,7 +214,10 @@ fun AddItemRoute(
             scanningResult?.pages?.firstOrNull()?.imageUri?.let { uri ->
                 scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                     val inputStream = context.contentResolver.openInputStream(uri)
-                    val bitmap = BitmapFactory.decodeStream(inputStream)
+                    val options = BitmapFactory.Options().apply {
+                        inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+                    }
+                    val bitmap = BitmapFactory.decodeStream(inputStream, null, options)
                     inputStream?.close()
 
                     bitmap?.let { b ->
@@ -267,6 +271,7 @@ fun AddItemRoute(
             hasAutoLaunchedScan = true
             scanningBack = false
             scanner.getStartScanIntent(activity).addOnSuccessListener {
+                (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
                 scannerLauncher.launch(IntentSenderRequest.Builder(it).build())
             }
         }
@@ -277,6 +282,7 @@ fun AddItemRoute(
             ScanRequestType.FRONT -> {
                 scanningBack = false
                 scanner.getStartScanIntent(activity).addOnSuccessListener { 
+                    (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
                     scannerLauncher.launch(IntentSenderRequest.Builder(it).build())
                 }
             }
@@ -284,6 +290,7 @@ fun AddItemRoute(
                 scanningBack = true
                 scanningExtraPage = false
                 scanner.getStartScanIntent(activity).addOnSuccessListener { 
+                    (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
                     scannerLauncher.launch(IntentSenderRequest.Builder(it).build())
                 }
             }
@@ -291,6 +298,7 @@ fun AddItemRoute(
                 scanningExtraPage = true
                 scanningBack = false
                 scanner.getStartScanIntent(activity).addOnSuccessListener { 
+                    (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
                     scannerLauncher.launch(IntentSenderRequest.Builder(it).build())
                 }
             }
@@ -298,6 +306,7 @@ fun AddItemRoute(
                 showBarcodeScanner = true
             }
             ScanRequestType.PICK_LOGO -> {
+                (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
                 logoLauncher.launch("image/*")
             }
         }

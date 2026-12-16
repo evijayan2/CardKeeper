@@ -2,12 +2,10 @@ package com.impactflowlabs.cardkeeper.scanning
 
 import android.graphics.Bitmap
 import android.util.Log
-import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import com.impactflowlabs.cardkeeper.data.entity.PanCard
-import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 /**
  * Scanner for PAN (Permanent Account Number) cards using OCR.
@@ -30,7 +28,7 @@ class PanCardScanner {
 
     suspend fun scan(bitmap: Bitmap, isBackSide: Boolean = false): PanCardScanResult =
         suspendCancellableCoroutine { cont ->
-            val image = InputImage.fromBitmap(bitmap, 0)
+            val image = createInputImage(bitmap, 0)
             
             recognizer.process(image)
                 .addOnSuccessListener { visionText ->

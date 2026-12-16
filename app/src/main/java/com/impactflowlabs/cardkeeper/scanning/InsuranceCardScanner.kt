@@ -2,7 +2,6 @@ package com.impactflowlabs.cardkeeper.scanning
 
 import android.graphics.Bitmap
 import android.util.Log
-import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.tasks.await
@@ -31,7 +30,7 @@ class InsuranceCardScanner {
     }
 
     suspend fun scan(bitmap: Bitmap): InsuranceCardDetails {
-        val image = InputImage.fromBitmap(bitmap, 0)
+        val image = createInputImage(bitmap, 0)
         Log.d(TAG, "Starting scan of Insurance Card")
 
         return try {

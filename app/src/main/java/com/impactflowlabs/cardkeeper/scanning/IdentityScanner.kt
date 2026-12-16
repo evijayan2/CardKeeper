@@ -1,11 +1,10 @@
 package com.impactflowlabs.cardkeeper.scanning
 
 import android.graphics.Bitmap
-import com.google.mlkit.vision.common.InputImage
 import com.impactflowlabs.cardkeeper.util.IdentityDetails
 import com.impactflowlabs.cardkeeper.util.IdentityTextAnalyzer
-import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 class IdentityScanner {
 
@@ -17,7 +16,7 @@ class IdentityScanner {
                                 cont.resume(details)
                             }
                         }
-                val image = InputImage.fromBitmap(bitmap, 0)
+                val image = createInputImage(bitmap, 0)
                 // We need to adapt IdentityTextAnalyzer.analyze(ImageProxy) to InputImage?
                 // Wait, IdentityTextAnalyzer implements ImageAnalysis.Analyzer (takes ImageProxy).
                 // But it also has `analyze(image: InputImage, onResult: ...)`?

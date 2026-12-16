@@ -2,7 +2,6 @@ package com.impactflowlabs.cardkeeper.scanning
 
 import android.graphics.Bitmap
 import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.tasks.await
@@ -21,7 +20,7 @@ class RewardsScanner {
     private val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
     suspend fun scan(bitmap: Bitmap): RewardsScanResult {
-        val image = InputImage.fromBitmap(bitmap, 0)
+        val image = createInputImage(bitmap, 0)
 
         var barcode: String? = null
         var format: Int? = null
