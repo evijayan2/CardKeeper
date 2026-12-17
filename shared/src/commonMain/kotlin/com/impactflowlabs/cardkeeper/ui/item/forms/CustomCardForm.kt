@@ -171,7 +171,7 @@ fun CustomCardForm(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Additional Pages (${state.extraImagePaths.size})", style = MaterialTheme.typography.titleMedium)
+                        Text("Additional pages (${state.extraImagePaths.size})", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                         Button(onClick = onScanExtraPage) {
                             Icon(Icons.Filled.PhotoCamera, contentDescription = null)
                             Text("Add Page")
@@ -225,7 +225,7 @@ fun CustomCardForm(
         )
 
         // 7. Scan Data (Barcode/QR)
-        Text("Scan Data", style = MaterialTheme.typography.titleMedium)
+        Text("Scan data", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
 
         CardKeeperTextField(
             value = state.barcode ?: state.qrCode ?: "",

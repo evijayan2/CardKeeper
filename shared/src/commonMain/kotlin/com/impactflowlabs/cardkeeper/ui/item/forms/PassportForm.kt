@@ -148,7 +148,8 @@ fun PassportForm(
                     ) {
                         Text(
                             text = "Visa & Stamping Pages (${state.extraImagePaths.size})",
-                            style = MaterialTheme.typography.titleMedium
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Button(onClick = onScanExtraPage) {
                             Icon(Icons.Filled.PhotoCamera, contentDescription = null)
@@ -290,7 +291,7 @@ fun PassportForm(
         // Expanded/India Fields if code is IND? Or always show? 
         // Showing them always as per existing form, but maybe grouped
         
-            Text("Additional Details", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+            Text("Additional details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 8.dp))
 
             CardKeeperTextField(
                     value = state.fatherName,

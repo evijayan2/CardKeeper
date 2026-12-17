@@ -50,10 +50,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.impactflowlabs.cardkeeper.ui.common.CardImagePair
 import com.impactflowlabs.cardkeeper.ui.common.FullScreenImageViewer
 import com.impactflowlabs.cardkeeper.ui.common.MaskedFieldRow
@@ -77,7 +73,6 @@ fun ViewAadharCardScreen(
     val aadharCard by viewModel.selectedAadharCard.collectAsState()
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     var showQrDialog by remember { mutableStateOf(false) }
-    val platformContext = LocalPlatformContext.current
 
     LaunchedEffect(aadharCardId) { 
         viewModel.loadAadharCard(aadharCardId) 
@@ -172,18 +167,6 @@ fun ViewAadharCardScreen(
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
-                // India Flag Background
-                AsyncImage(
-                    model = ImageRequest.Builder(platformContext)
-                        .data("https://flagcdn.com/w320/in.png")
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    alpha = 0.1f,
-                    modifier = Modifier.matchParentSize()
-                )
-
                 Column(
                     modifier = Modifier.padding(padding)
                         .fillMaxSize()
@@ -251,39 +234,35 @@ fun ViewAadharCardScreen(
                         }
                     }
 
-                    // Photo and Details Row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        // Photo from QR (Base64)
-                        if (card.photoBase64 != null) {
-                            val photoBitmap = remember(card.photoBase64) { onDecodeBase64(card.photoBase64!!) }
-                            if (photoBitmap != null) {
-                                Image(
-                                    bitmap = photoBitmap,
-                                    contentDescription = "Aadhaar Photo",
-                                    modifier = Modifier.size(100.dp).clip(RoundedCornerShape(8.dp)),
-                                    contentScale = ContentScale.Crop
-                                )
+                    // Personal details
+                    SectionHeader("Personal details")
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (card.photoBase64 != null) {
+                                val photoBitmap = remember(card.photoBase64) { onDecodeBase64(card.photoBase64!!) }
+                                if (photoBitmap != null) {
+                                    Image(
+                                        bitmap = photoBitmap,
+                                        contentDescription = "Aadhaar Photo",
+                                        modifier = Modifier.size(88.dp).clip(RoundedCornerShape(12.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
                             }
-                        }
 
-                        // Name and basic details
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = card.holderName,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "DOB: ${card.dob}",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Text(
-                                text = "Gender: ${card.gender}",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = card.holderName,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text("DOB · ${card.dob}", style = MaterialTheme.typography.bodyMedium)
+                                Text("Gender · ${card.gender}", style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
 
@@ -321,7 +300,7 @@ fun ViewAadharCardScreen(
 
                     // Contact Details
                     if (card.email != null || card.mobile != null) {
-                        SectionHeader("Contact Details")
+                        SectionHeader("Contact details")
                         if (card.mobile != null) {
                             DetailRow("Mobile", card.mobile!!)
                         }

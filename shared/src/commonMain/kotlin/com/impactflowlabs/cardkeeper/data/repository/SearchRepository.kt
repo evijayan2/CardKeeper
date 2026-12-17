@@ -5,6 +5,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 
+private fun formatSearchLastFour(value: String?): String {
+        val normalized = value?.filterNot { it.isWhitespace() }.orEmpty()
+        if (normalized.isEmpty()) return ""
+        return if (normalized.length <= 4) "•".repeat(normalized.length)
+        else "•••• ${normalized.takeLast(4)}"
+}
+
 class SearchRepository(
         private val financialRepository: FinancialRepository,
         private val identityRepository: IdentityRepository,
@@ -183,11 +190,16 @@ class SearchRepository(
                                                 SearchResult(
                                                         id = account.id,
                                                         title = account.institutionName,
-                                                         subtitle = account.accountName,
+                                                        subtitle = listOfNotNull(
+                                                                account.accountName.takeIf { it.isNotBlank() },
+                                                                formatSearchLastFour(account.number).takeIf { it.isNotBlank() }
+                                                        ).joinToString(" • "),
                                                         type = "Finance",
                                                         originalType = account.type.name,
                                                         logoUrl = account.logoImagePath
-                                                                        ?: account.frontImagePath
+                                                                        ?: account.frontImagePath,
+                                                        secondaryText = account.expiryDate?.takeIf { it.isNotBlank() }?.let { "EXP $it" },
+                                                        expiryDate = account.expiryDate
                                                 )
                                         )
                                 }
@@ -203,14 +215,18 @@ class SearchRepository(
                                         searchResults.add(
                                                 SearchResult(
                                                         id = identity.id,
-                                                        title =
-                                                                identity.type.name.replace(
-                                                                        "_",
-                                                                        " "
-                                                                ),
-                                                        subtitle = identity.holderName,
+                                                        title = identity.type.name.split("_").joinToString(" ") { part ->
+                                                                part.lowercase().replaceFirstChar { it.uppercase() }
+                                                        },
+                                                        subtitle = listOfNotNull(
+                                                                identity.holderName.takeIf { it.isNotBlank() },
+                                                                formatSearchLastFour(identity.docNumber).takeIf { it.isNotBlank() }
+                                                        ).joinToString(" • ").ifBlank { identity.country },
                                                         type = "Identity",
-                                                        originalType = identity.type.name
+                                                        originalType = identity.type.name,
+                                                        logoUrl = identity.frontImagePath,
+                                                        secondaryText = identity.expiryDate?.takeIf { it.isNotBlank() }?.let { "Expires: $it" },
+                                                        expiryDate = identity.expiryDate
                                                 )
                                         )
                                 }
@@ -224,11 +240,19 @@ class SearchRepository(
                                         searchResults.add(
                                                 SearchResult(
                                                         id = passport.id,
-                                                        title = "Passport",
-                                                        subtitle =
-                                                                "${passport.givenNames} ${passport.surname}",
+                                                        title = "Passport - ${passport.countryCode}",
+                                                        subtitle = listOfNotNull(
+                                                                listOfNotNull(passport.givenNames, passport.surname)
+                                                                        .filter { it.isNotBlank() }
+                                                                        .joinToString(" ")
+                                                                        .takeIf { it.isNotBlank() },
+                                                                formatSearchLastFour(passport.passportNumber).takeIf { it.isNotBlank() }
+                                                        ).joinToString(" • "),
                                                         type = "Passport",
-                                                        originalType = "PASSPORT"
+                                                        originalType = "PASSPORT",
+                                                        logoUrl = passport.frontImagePath,
+                                                        secondaryText = passport.dateOfExpiry?.takeIf { it.isNotBlank() }?.let { "Expires: $it" },
+                                                        expiryDate = passport.dateOfExpiry
                                                 )
                                         )
                                 }
@@ -243,9 +267,15 @@ class SearchRepository(
                                                 SearchResult(
                                                         id = gc.id,
                                                         title = "Green Card",
-                                                        subtitle = "${gc.givenName} ${gc.surname}",
+                                                        subtitle = listOfNotNull(
+                                                                listOf(gc.givenName, gc.surname).filter { it.isNotBlank() }.joinToString(" ").takeIf { it.isNotBlank() },
+                                                                formatSearchLastFour(gc.uscisNumber).takeIf { it.isNotBlank() }
+                                                        ).joinToString(" • "),
                                                         type = "Green Card",
-                                                        originalType = "GREEN_CARD"
+                                                        originalType = "GREEN_CARD",
+                                                        logoUrl = gc.frontImagePath,
+                                                        secondaryText = gc.expiryDate.takeIf { it.isNotBlank() }?.let { "Expires: $it" },
+                                                        expiryDate = gc.expiryDate
                                                 )
                                         )
                                 }
@@ -256,15 +286,19 @@ class SearchRepository(
                                 val key = "aadhar_${aadhar.id}"
                                 if (key !in addedIds) {
                                         addedIds.add(key)
-                                        val last4 = (aadhar.uid ?: aadhar.maskedAadhaarNumber).takeLast(4)
-                                        val maskedNumber = if (last4.isNotEmpty()) "XXXX XXXX $last4" else ""
+                                        val maskedNumber = formatSearchLastFour(aadhar.uid?.takeIf { it.isNotBlank() } ?: aadhar.maskedAadhaarNumber)
                                         searchResults.add(
                                                 SearchResult(
                                                         id = aadhar.id,
                                                         title = "Aadhaar Card",
-                                                        subtitle = if (maskedNumber.isNotEmpty()) "${aadhar.holderName} • $maskedNumber" else aadhar.holderName,
+                                                        subtitle = listOfNotNull(
+                                                                aadhar.holderName.takeIf { it.isNotBlank() },
+                                                                maskedNumber.takeIf { it.isNotBlank() }
+                                                        ).joinToString(" • "),
                                                         type = "Aadhar",
-                                                        originalType = "AADHAR"
+                                                        originalType = "AADHAR",
+                                                        logoUrl = aadhar.frontImagePath,
+                                                        secondaryText = aadhar.dob.takeIf { it.isNotBlank() }?.let { "DOB: $it" }
                                                 )
                                         )
                                 }
@@ -275,11 +309,14 @@ class SearchRepository(
                                 val key = "gift_${gc.id}"
                                 if (key !in addedIds) {
                                         addedIds.add(key)
+                                        val maskedNumber = formatSearchLastFour(
+                                                gc.qrCode?.takeIf { it.isNotBlank() } ?: gc.cardNumber
+                                        )
                                         searchResults.add(
                                                 SearchResult(
                                                         id = gc.id,
                                                         title = gc.providerName,
-                                                        subtitle = "GC Code: ${gc.cardNumber?.takeLast(4) ?: "..."}",
+                                                        subtitle = if (maskedNumber.isNotBlank()) "Card $maskedNumber" else "Gift Card",
                                                         type = "Gift Card",
                                                         originalType = "GIFT_CARD",
                                                         logoUrl = gc.logoImagePath ?: gc.frontImagePath
@@ -296,10 +333,11 @@ class SearchRepository(
                                                 SearchResult(
                                                         id = rewardCard.id,
                                                         title = rewardCard.name,
-                                                        subtitle = rewardCard.type.name.replace("_", " "),
+                                                        subtitle = formatSearchLastFour(rewardCard.barcode).ifBlank { "Rewards Card" },
                                                         type = "Rewards",
                                                         originalType = rewardCard.type.name,
-                                                        logoUrl = rewardCard.logoImagePath ?: rewardCard.frontImagePath
+                                                        logoUrl = rewardCard.logoImagePath ?: rewardCard.frontImagePath,
+                                                        secondaryText = rewardCard.linkedPhoneNumber?.takeIf { it.isNotBlank() }?.let { "Phone: $it" }
                                                 )
                                         )
                                 }
@@ -313,10 +351,15 @@ class SearchRepository(
                                         searchResults.add(
                                                 SearchResult(
                                                         id = panCard.id,
-                                                        title = "Pan Card",
-                                                        subtitle = panCard.panNumber,
-                                                        type = "Pan Card",
-                                                        originalType = "PAN_CARD"
+                                                        title = "PAN Card",
+                                                        subtitle = listOfNotNull(
+                                                                panCard.holderName.takeIf { it.isNotBlank() }?.uppercase(),
+                                                                formatSearchLastFour(panCard.panNumber).takeIf { it.isNotBlank() }
+                                                        ).joinToString(" • "),
+                                                        type = "PAN Card",
+                                                        originalType = "PAN_CARD",
+                                                        logoUrl = panCard.frontImagePath,
+                                                        secondaryText = panCard.dob?.takeIf { it.isNotBlank() }?.let { "DOB: $it" }
                                                 )
                                         )
                                 }
@@ -331,10 +374,15 @@ class SearchRepository(
                                                 SearchResult(
                                                         id = card.id,
                                                         title = card.title,
-                                                        subtitle = card.category,
+                                                        subtitle = listOfNotNull(
+                                                                card.category.takeIf { it.isNotBlank() },
+                                                                formatSearchLastFour(card.cardNumber).takeIf { it.isNotBlank() }
+                                                        ).joinToString(" • "),
                                                         type = "Custom",
                                                         originalType = "CUSTOM_CARD",
-                                                        logoUrl = card.logoImagePath ?: card.frontImagePath
+                                                        logoUrl = card.logoImagePath ?: card.frontImagePath,
+                                                        secondaryText = card.expiryDate?.takeIf { it.isNotBlank() }?.let { "Expires: $it" },
+                                                        expiryDate = card.expiryDate
                                                 )
                                         )
                                 }

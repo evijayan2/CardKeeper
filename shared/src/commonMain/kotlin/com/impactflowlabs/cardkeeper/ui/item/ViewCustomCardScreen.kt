@@ -155,7 +155,7 @@ fun ViewCustomCardScreen(
 
                 if (CustomCardCategories.normalize(card.category) == CustomCardCategories.TRAVEL && card.extraImagePaths.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Additional Pages (${card.extraImagePaths.size})", style = MaterialTheme.typography.titleMedium)
+                        Text("Additional pages (${card.extraImagePaths.size})", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                         val allImagePaths = listOfNotNull(card.frontImagePath, card.backImagePath) + card.extraImagePaths
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().height(120.dp)) {
                             itemsIndexed(card.extraImagePaths) { index, path ->

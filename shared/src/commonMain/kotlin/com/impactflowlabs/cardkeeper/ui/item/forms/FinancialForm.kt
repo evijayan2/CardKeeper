@@ -123,6 +123,7 @@ fun FinancialForm(
                 CardKeeperScanButtons(
                     hasFrontImage = state.hasFrontImage,
                     onScanFront = onScanFront,
+                    sectionTitle = "Card images",
                     frontLabel = frontLabel,
                     frontCapturedLabel = frontCapturedLabel,
                     hasBackImage = state.hasBackImage,
@@ -152,6 +153,7 @@ fun FinancialForm(
                         }
                 }
 
+                Text("Card details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                 CardKeeperTextField(
                         value = state.institution,
                         onValueChange = { state.institution = it },
@@ -184,6 +186,7 @@ fun FinancialForm(
 
                 // Bank Account Specific Fields
                 if (state.type == AccountType.BANK_ACCOUNT) {
+                        Text("Bank details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                         // Account Sub-Type Selector
                         Text("Account Type", style = MaterialTheme.typography.labelMedium)
                         Row(

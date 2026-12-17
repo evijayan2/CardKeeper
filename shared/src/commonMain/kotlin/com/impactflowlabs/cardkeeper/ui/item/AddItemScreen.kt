@@ -1,24 +1,35 @@
 package com.impactflowlabs.cardkeeper.ui.item
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperTopBar
 import com.impactflowlabs.cardkeeper.ui.item.forms.AadharCardForm
@@ -69,15 +80,19 @@ fun AddItemScreen(
     organizationTags: String = "",
     onOrganizationTagsChange: (String) -> Unit = {}
 ) {
+    var organizationExpanded by remember { mutableStateOf(organizationFolder.isNotBlank() || organizationTags.isNotBlank()) }
+    LaunchedEffect(organizationFolder, organizationTags) {
+        if (organizationFolder.isNotBlank() || organizationTags.isNotBlank()) {
+            organizationExpanded = true
+        }
+    }
     Scaffold(
         topBar = {
             CardKeeperTopBar(
                 title = title,
                 onNavigateBack = onNavigateBack,
                 actions = {
-                    TextButton(onClick = onSave) {
-                        Text("Save", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    }
+                    TextButton(onClick = onSave) { Text("Save") }
                 }
             )
         },
@@ -89,7 +104,13 @@ fun AddItemScreen(
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            
+            Text(
+                text = if (isEditing) "Update your details" else "Add securely to your vault",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 16.dp)
+            )
+
             // Category Tabs
             if (showCategoryTabs) {
                 ScrollableTabRow(selectedTabIndex = selectedCategory, modifier = Modifier.fillMaxWidth()) {
@@ -119,23 +140,60 @@ fun AddItemScreen(
                      9 -> "Custom Card"
                      else -> "Item"
                  }
-                 Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(vertical = 8.dp))
+                 Surface(
+                     shape = MaterialTheme.shapes.small,
+                     color = MaterialTheme.colorScheme.secondaryContainer,
+                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                     modifier = Modifier.padding(bottom = 16.dp)
+                 ) {
+                     Text(
+                         title,
+                         style = MaterialTheme.typography.labelLarge,
+                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                     )
+                 }
             }
 
-            OutlinedTextField(
-                value = organizationFolder,
-                onValueChange = onOrganizationFolderChange,
-                label = { Text("Folder (optional)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-            )
-            OutlinedTextField(
-                value = organizationTags,
-                onValueChange = onOrganizationTagsChange,
-                label = { Text("Tags (comma separated)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
-            )
+            Card(modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(top = 8.dp)) {
+                            Text("Organization", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Optional folder and tags",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = { organizationExpanded = !organizationExpanded }) {
+                            Text(if (organizationExpanded) "Hide" else "Add")
+                            Icon(
+                                imageVector = if (organizationExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null
+                            )
+                        }
+                    }
+                    if (organizationExpanded) {
+                        OutlinedTextField(
+                            value = organizationFolder,
+                            onValueChange = onOrganizationFolderChange,
+                            label = { Text("Folder (optional)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)
+                        )
+                        OutlinedTextField(
+                            value = organizationTags,
+                            onValueChange = onOrganizationTagsChange,
+                            label = { Text("Tags (comma separated)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
 
             // Forms
             when (selectedCategory) {
