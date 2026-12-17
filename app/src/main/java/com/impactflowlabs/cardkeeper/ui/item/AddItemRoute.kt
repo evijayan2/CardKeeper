@@ -25,6 +25,8 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.data.entity.AadharCard
 import com.impactflowlabs.cardkeeper.data.entity.AccountType
+import com.impactflowlabs.cardkeeper.data.entity.CustomCard
+import com.impactflowlabs.cardkeeper.data.entity.CustomCardCategories
 import com.impactflowlabs.cardkeeper.data.entity.DocumentType
 import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
 import com.impactflowlabs.cardkeeper.data.entity.GiftCard
@@ -46,6 +48,7 @@ import com.impactflowlabs.cardkeeper.scanning.PassportScanner
 import com.impactflowlabs.cardkeeper.scanning.PaymentCardScanner
 import com.impactflowlabs.cardkeeper.scanning.RewardsScanner
 import com.impactflowlabs.cardkeeper.ui.item.forms.rememberAadharCardFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.rememberCustomCardFormState
 import com.impactflowlabs.cardkeeper.ui.item.forms.rememberFinancialFormState
 import com.impactflowlabs.cardkeeper.ui.item.forms.rememberGiftCardFormState
 import com.impactflowlabs.cardkeeper.ui.item.forms.rememberGreenCardFormState
@@ -98,12 +101,13 @@ fun AddItemRoute(
             6 -> "giftcard"
             7 -> "pancard"
             8 -> "insurance"
+            9 -> "customcard"
             else -> "financial"
         }
 
     val item by viewModel.getItem(documentId, typeForLookup).collectAsState(initial = null)
 
-    var selectedCategory by remember { mutableIntStateOf(if (initialCategory in 0..8) initialCategory else 0) }
+    var selectedCategory by remember { mutableIntStateOf(if (initialCategory in 0..9) initialCategory else 0) }
     
     // Sync selectedCategory with loaded item
     LaunchedEffect(item) {
@@ -123,6 +127,7 @@ fun AddItemRoute(
                 is GiftCard -> selectedCategory = 6
                 is PanCard -> selectedCategory = 7
                 is InsuranceCard -> selectedCategory = 8
+                is CustomCard -> selectedCategory = 9
             }
         }
     }
@@ -154,6 +159,7 @@ fun AddItemRoute(
     val giftCardState = rememberGiftCardFormState(item as? GiftCard)
     val panCardState = rememberPanCardFormState(item as? PanCard)
     val insuranceState = rememberInsuranceCardFormState(item as? InsuranceCard)
+    val customCardState = rememberCustomCardFormState(item as? CustomCard)
     var organizationFolder by rememberSaveable(documentId, typeForLookup) { mutableStateOf("") }
     var organizationTagsText by rememberSaveable(documentId, typeForLookup) { mutableStateOf("") }
     LaunchedEffect(documentId, typeForLookup, item) {
@@ -222,9 +228,13 @@ fun AddItemRoute(
 
                     bitmap?.let { b ->
                         val path = saveImageToInternalStorage(context, b, "scan_${System.currentTimeMillis()}")
-                        if (selectedCategory == 2 && scanningExtraPage) {
+                        if (scanningExtraPage && (selectedCategory == 2 || selectedCategory == 9)) {
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                passportState.extraImagePaths = passportState.extraImagePaths + path
+                                if (selectedCategory == 2) {
+                                    passportState.extraImagePaths = passportState.extraImagePaths + path
+                                } else {
+                                    customCardState.extraImagePaths = customCardState.extraImagePaths + path
+                                }
                                 scanningExtraPage = false
                             }
                         } else {
@@ -233,7 +243,8 @@ fun AddItemRoute(
                                 financialState = financialState, rewardsState = rewardsState, identityState = identityState,
                                 passportState = passportState, greenCardState = greenCardState,
                                 aadharCardState = aadharCardState, giftCardState = giftCardState,
-                                panCardState = panCardState, insuranceState = insuranceState
+                                panCardState = panCardState, insuranceState = insuranceState,
+                                customCardState = customCardState
                             )
                         }
                     }
@@ -311,6 +322,11 @@ fun AddItemRoute(
             }
         }
     }
+
+    // Custom cards use form category 9 but belong to one of the four high-level Home tabs.
+    val categoryToReturn =
+        if (selectedCategory == 9) CustomCardCategories.tabIndex(customCardState.category)
+        else selectedCategory
 
     val onSave: () -> Unit = {
         scope.launch {
@@ -518,15 +534,40 @@ fun AddItemRoute(
                         viewModel.saveInsuranceCard(ic, organizationFolder, organizationTags)
                         println("CardKeeperUI: Insurance Card saved successfully")
                     }
+                    9 -> {
+                        println("CardKeeperUI: Saving Custom Card")
+                        if (!customCardState.validate()) {
+                            com.impactflowlabs.cardkeeper.ui.common.SnackbarManager.showMessage("Title is required")
+                            return@launch
+                        }
+                        val cc = CustomCard(
+                            id = if (documentId != null && typeForLookup == "customcard") documentId else 0,
+                            title = customCardState.title.trim(),
+                            category = customCardState.category,
+                            cardNumber = customCardState.cardNumber,
+                            contactNumber = customCardState.contactNumber.ifBlank { null },
+                            expiryDate = customCardState.expiryDate.ifBlank { null },
+                            frontImagePath = customCardState.frontPath,
+                            backImagePath = customCardState.backPath,
+                            barcode = customCardState.barcode,
+                            barcodeFormat = customCardState.barcodeFormat,
+                            qrCode = customCardState.qrCode,
+                            notes = customCardState.notes.ifBlank { null },
+                            extraImagePaths = customCardState.extraImagePaths,
+                            name = customCardState.name.ifBlank { null }
+                        )
+                        viewModel.saveCustomCard(cc, organizationFolder, organizationTags)
+                        println("CardKeeperUI: Custom Card saved successfully")
+                    }
                 }
                 println("CardKeeperUI: Save complete, navigating back")
-                navigateBack(selectedCategory) // Pass the category that was saved
+                navigateBack(categoryToReturn) // Land on the tab that owns the saved item
             } catch (e: Exception) {
                 println("CardKeeperUI: SAVE FAILED - Exception: ${e.message}")
                 e.printStackTrace()
                 com.impactflowlabs.cardkeeper.ui.common.SnackbarManager.showMessage("Save failed: ${e.message}")
                 // Still navigate back even on failure to prevent stuck screen
-                navigateBack(selectedCategory)
+                navigateBack(categoryToReturn)
             }
         }
     }
@@ -542,6 +583,7 @@ fun AddItemRoute(
             6 -> "Edit Gift Card"
             7 -> "Edit PAN Card"
             8 -> "Edit Insurance Card"
+            9 -> "Edit Custom Card"
             else -> "Edit Item"
         }
     } else {
@@ -555,6 +597,7 @@ fun AddItemRoute(
             6 -> "Add Gift Card"
             7 -> "Add PAN Card"
             8 -> "Add Insurance Card"
+            9 -> "Add Custom Card"
             else -> "Add Item"
         }
     }
@@ -571,6 +614,7 @@ fun AddItemRoute(
 
             panCardState = panCardState,
             insuranceState = insuranceState,
+            customCardState = customCardState,
             selectedCategory = selectedCategory,
             onCategorySelected = { selectedCategory = it },
             onScanRequest = onScanRequest,
@@ -655,6 +699,14 @@ fun AddItemRoute(
                             } else {
                                 giftCardState.barcode = barcode
                                 giftCardState.barcodeFormat = format
+                            }
+                        }
+                        9 -> { // Custom Card
+                            if (format == com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE) {
+                                customCardState.qrCode = barcode
+                            } else {
+                                customCardState.barcode = barcode
+                                customCardState.barcodeFormat = format
                             }
                         }
                     }

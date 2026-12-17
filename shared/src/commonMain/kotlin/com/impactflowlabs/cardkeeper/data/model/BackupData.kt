@@ -1,6 +1,7 @@
 package com.impactflowlabs.cardkeeper.data.model
 
 import com.impactflowlabs.cardkeeper.data.entity.AadharCard
+import com.impactflowlabs.cardkeeper.data.entity.CustomCard
 import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
 import com.impactflowlabs.cardkeeper.data.entity.GiftCard
 import com.impactflowlabs.cardkeeper.data.entity.GreenCard
@@ -16,6 +17,7 @@ data class BackupData(
     val version: Int = 1,
     val timestamp: Long,
     val aadharCards: List<AadharCard> = emptyList(),
+    val customCards: List<CustomCard> = emptyList(),
     val financialAccounts: List<FinancialAccount> = emptyList(),
     val giftCards: List<GiftCard> = emptyList(),
     val greenCards: List<GreenCard> = emptyList(),

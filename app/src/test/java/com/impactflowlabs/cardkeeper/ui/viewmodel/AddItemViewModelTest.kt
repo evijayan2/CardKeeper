@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.impactflowlabs.cardkeeper.data.entity.AadharCard
 import com.impactflowlabs.cardkeeper.data.entity.AccountType
+import com.impactflowlabs.cardkeeper.data.entity.CustomCard
 import com.impactflowlabs.cardkeeper.data.entity.DocumentType
 import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
 import com.impactflowlabs.cardkeeper.data.entity.GiftCard
@@ -40,6 +41,7 @@ class AddItemViewModelTest {
     private val panCardRepository: com.impactflowlabs.cardkeeper.data.repository.PanCardRepository = mockk(relaxed = true)
     private val rewardCardRepository: com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository = mockk(relaxed = true)
     private val insuranceCardRepository: com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository = mockk(relaxed = true)
+    private val customCardRepository: com.impactflowlabs.cardkeeper.data.repository.CustomCardRepository = mockk(relaxed = true)
     private val expirationScheduler: com.impactflowlabs.cardkeeper.domain.ExpirationScheduler = mockk(relaxed = true)
     private val organizationRepository: com.impactflowlabs.cardkeeper.data.repository.OrganizationRepository = mockk(relaxed = true)
 
@@ -55,6 +57,7 @@ class AddItemViewModelTest {
             panCardRepository,
             rewardCardRepository,
             insuranceCardRepository,
+            customCardRepository,
             expirationScheduler,
             organizationRepository
         )
@@ -300,5 +303,43 @@ class AddItemViewModelTest {
         }.exceptionOrNull()
 
         assertThat(actual).isSameInstanceAs(failure)
+    }
+
+    @Test
+    fun `saveCustomCard inserts a new card and saves its organization assignment`() = runBlocking {
+        val card = CustomCard(
+            title = "India Voter Card",
+            category = "Government",
+            cardNumber = "ABC1234567"
+        )
+        coEvery { customCardRepository.insertCustomCard(any()) } returns 12
+
+        viewModel.saveCustomCard(card, "Travel", listOf("Work"))
+
+        coVerify { customCardRepository.insertCustomCard(card) }
+        coVerify { organizationRepository.setAssignment("customcard", 12, "Travel", listOf("Work")) }
+    }
+
+    @Test
+    fun `saveCustomCard updates an existing card`() = runBlocking {
+        val card = CustomCard(
+            id = 7,
+            title = "Gym Membership",
+            category = "Membership",
+            cardNumber = "M-77"
+        )
+
+        viewModel.saveCustomCard(card, null, emptyList())
+
+        coVerify { customCardRepository.updateCustomCard(card) }
+        coVerify(exactly = 0) { customCardRepository.insertCustomCard(any()) }
+    }
+
+    @Test
+    fun `getCustomCard delegates to the repository`() = runBlocking {
+        val card = CustomCard(id = 3, title = "Library Card", category = "Personal", cardNumber = "L-3")
+        coEvery { customCardRepository.getCustomCardById(3) } returns card
+
+        assertThat(viewModel.getCustomCard(3)).isEqualTo(card)
     }
 }

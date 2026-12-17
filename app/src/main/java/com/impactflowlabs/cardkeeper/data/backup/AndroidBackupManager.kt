@@ -41,6 +41,14 @@ internal fun rewriteRestoredImagePaths(data: BackupData, imageDirectory: File): 
                 backImagePath = restoredPath(it.backImagePath)
             )
         },
+        customCards = data.customCards.map {
+            it.copy(
+                frontImagePath = restoredPath(it.frontImagePath),
+                backImagePath = restoredPath(it.backImagePath),
+                logoImagePath = restoredPath(it.logoImagePath),
+                extraImagePaths = it.extraImagePaths.map { path -> restoredPath(path) ?: path }
+            )
+        },
         financialAccounts = data.financialAccounts.map {
             it.copy(
                 frontImagePath = restoredPath(it.frontImagePath),
@@ -111,6 +119,7 @@ class AndroidBackupManager(
             val backupData = BackupData(
                 timestamp = System.currentTimeMillis(),
                 aadharCards = container.aadharCardRepository.allAadharCards.first(),
+                customCards = container.customCardRepository.getAllCustomCards().first(),
                 financialAccounts = container.financialRepository.allAccounts.first(),
                 giftCards = container.giftCardRepository.getAllGiftCards().first(),
                 greenCards = container.greenCardRepository.allGreenCards.first(),
@@ -266,6 +275,10 @@ class AndroidBackupManager(
             allAadharCards.first().forEach { delete(it) }
             data.aadharCards.forEach { insert(it) }
         }
+        with(container.customCardRepository) {
+            getAllCustomCards().first().forEach { deleteCustomCard(it) }
+            data.customCards.forEach { insertCustomCard(it) }
+        }
         // Financial
         with(container.financialRepository) {
             allAccounts.first().forEach { deleteAccount(it) }
@@ -312,6 +325,7 @@ class AndroidBackupManager(
     private fun validOrganizationAssignments(data: BackupData): List<OrganizationAssignment> {
         val itemIdsByType: Map<String, Set<Int>> = mapOf(
             "financial" to data.financialAccounts.mapTo(mutableSetOf()) { it.id },
+            "customcard" to data.customCards.mapTo(mutableSetOf()) { it.id },
             "identity" to data.identityDocuments.mapTo(mutableSetOf()) { it.id },
             "passport" to data.passports.mapTo(mutableSetOf()) { it.id },
             "greencard" to data.greenCards.mapTo(mutableSetOf()) { it.id },
@@ -331,6 +345,7 @@ class AndroidBackupManager(
         fun add(p: String?) { p?.let { paths.add(it) } }
 
         data.identityDocuments.forEach { add(it.frontImagePath); add(it.backImagePath) }
+        data.customCards.forEach { add(it.frontImagePath); add(it.backImagePath); add(it.logoImagePath); it.extraImagePaths.forEach(::add) }
         data.financialAccounts.forEach { add(it.frontImagePath); add(it.backImagePath); add(it.logoImagePath) }
         data.aadharCards.forEach { add(it.frontImagePath); add(it.backImagePath) } 
         data.giftCards.forEach { add(it.frontImagePath); add(it.backImagePath); add(it.logoImagePath) }

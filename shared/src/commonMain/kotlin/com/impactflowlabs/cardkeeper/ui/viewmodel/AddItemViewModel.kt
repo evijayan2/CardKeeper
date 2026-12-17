@@ -35,6 +35,7 @@ class AddItemViewModel(
         private val panCardRepository: PanCardRepository,
         private val rewardCardRepository: RewardCardRepository,
         private val insuranceCardRepository: com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository,
+        private val customCardRepository: com.impactflowlabs.cardkeeper.data.repository.CustomCardRepository,
         private val expirationScheduler: com.impactflowlabs.cardkeeper.domain.ExpirationScheduler,
         private val organizationRepository: OrganizationRepository
 ) : ViewModel() {
@@ -337,6 +338,27 @@ class AddItemViewModel(
                 }
         }
 
+        suspend fun getCustomCard(id: Int) = customCardRepository.getCustomCardById(id)
+
+        suspend fun saveCustomCard(customCard: com.impactflowlabs.cardkeeper.data.entity.CustomCard, folderName: String? = null, tags: List<String> = emptyList()) {
+                if (customCard.id > 0) {
+                        customCardRepository.updateCustomCard(customCard)
+                        saveOrganization("customcard", customCard.id, folderName, tags)
+                } else {
+                        val insertedId = customCardRepository.insertCustomCard(customCard)
+                        saveOrganization("customcard", insertedId, folderName, tags)
+                }
+                scheduleExpirationCheck()
+        }
+
+        fun deleteCustomCard(customCard: com.impactflowlabs.cardkeeper.data.entity.CustomCard) {
+                viewModelScope.launch {
+                        customCardRepository.deleteCustomCard(customCard)
+                        organizationRepository.deleteAssignment("customcard", customCard.id)
+                        scheduleExpirationCheck()
+                }
+        }
+
         fun getItem(id: Int?, type: String?): kotlinx.coroutines.flow.Flow<Any?> =
                 kotlinx.coroutines.flow.flow {
                         if (id == null || id == 0) {
@@ -360,6 +382,8 @@ class AddItemViewModel(
                                         emitAll(panCardRepository.getPanCard(id))
                                 } else if (type == "insurance") {
                                         emitAll(insuranceCardRepository.getInsuranceCard(id))
+                                } else if (type == "customcard") {
+                                        emit(customCardRepository.getCustomCardById(id))
                                 }
                         }
                 }

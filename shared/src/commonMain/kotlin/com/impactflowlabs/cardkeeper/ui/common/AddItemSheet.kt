@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Loyalty
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Button
@@ -61,7 +62,7 @@ data class AddSheetGroup(
 )
 
 /**
- * Returns the 4 grouped category sections covering all 10 supported document and card types.
+ * Returns the grouped category sections covering all supported document and card types.
  */
 fun addSheetGroups(): List<AddSheetGroup> = listOf(
     AddSheetGroup(
@@ -143,12 +144,23 @@ fun addSheetGroups(): List<AddSheetGroup> = listOf(
                 icon = Icons.Filled.CardGiftcard
             )
         )
+    ),
+    AddSheetGroup(
+        title = "Custom Card",
+        items = listOf(
+            AddSheetItem(
+                label = "Custom Card",
+                category = 9,
+                type = "CUSTOM_CARD",
+                icon = Icons.Filled.Description
+            )
+        )
     )
 )
 
 /**
  * 2-step ModalBottomSheet opened from the Home `+` FAB and empty-state CTAs.
- * Surfaces a primary "Scan Document" CTA and 4 grouped 2-column category sections.
+ * Surfaces a primary "Scan Document" CTA and grouped 2-column category sections.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

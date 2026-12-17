@@ -3,6 +3,7 @@ package com.impactflowlabs.cardkeeper.data.repository
 import com.impactflowlabs.cardkeeper.data.model.SearchResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 
 class SearchRepository(
         private val financialRepository: FinancialRepository,
@@ -12,7 +13,8 @@ class SearchRepository(
         private val aadharCardRepository: AadharCardRepository,
         private val rewardCardRepository: RewardCardRepository,
         private val giftCardRepository: GiftCardRepository,
-        private val panCardRepository: PanCardRepository
+        private val panCardRepository: PanCardRepository,
+        private val customCardRepository: CustomCardRepository? = null
 ) {
         fun search(query: String): Flow<List<SearchResult>> {
                 val lowerQuery = query.lowercase().trim()
@@ -59,6 +61,9 @@ class SearchRepository(
                                 lowerQuery == "pan" ||
                                         lowerQuery == "pancard" ||
                                         lowerQuery.contains("pan") && lowerQuery.contains("card") -> "pancard"
+                                lowerQuery == "custom" ||
+                                        lowerQuery == "other" ||
+                                        lowerQuery.contains("custom") -> "custom"
                                 else -> null
                         }
 
@@ -70,6 +75,7 @@ class SearchRepository(
                 val rewardSearch = rewardCardRepository.searchRewardCards(query)
                 val giftCardSearch = giftCardRepository.searchGiftCards(query)
                 val panCardSearch = panCardRepository.searchPanCards(query)
+                val customCardSearch = customCardRepository?.searchCustomCards(query) ?: flowOf(emptyList())
 
                 // Also get all items for type-based search
                 val allFinancial = financialRepository.allAccounts
@@ -80,6 +86,7 @@ class SearchRepository(
                 val allRewardCards = rewardCardRepository.getAllRewardCards()
                 val allGiftCards = giftCardRepository.getAllGiftCards()
                 val allPanCards = panCardRepository.allPanCards
+                val allCustomCards = customCardRepository?.getAllCustomCards() ?: flowOf(emptyList())
 
                 return combine(
                         financialSearch,
@@ -90,6 +97,7 @@ class SearchRepository(
                         rewardSearch,
                         giftCardSearch,
                         panCardSearch,
+                        customCardSearch,
                         allFinancial,
                         allIdentity,
                         allPassports,
@@ -97,7 +105,8 @@ class SearchRepository(
                         allAadharCards,
                         allRewardCards,
                         allGiftCards,
-                        allPanCards
+                        allPanCards,
+                        allCustomCards
                 ) { results ->
                         @Suppress("UNCHECKED_CAST")
                         val accounts =
@@ -127,31 +136,37 @@ class SearchRepository(
                                 results[7] as List<com.impactflowlabs.cardkeeper.data.entity.PanCard>
 
                         @Suppress("UNCHECKED_CAST")
+                        val customCards =
+                                results[8] as List<com.impactflowlabs.cardkeeper.data.entity.CustomCard>
+                        @Suppress("UNCHECKED_CAST")
                         val allAccounts =
-                                results[8] as
+                                results[9] as
                                         List<com.impactflowlabs.cardkeeper.data.entity.FinancialAccount>
                         @Suppress("UNCHECKED_CAST")
                         val allIdentities =
-                                results[9] as
+                                results[10] as
                                         List<com.impactflowlabs.cardkeeper.data.entity.IdentityDocument>
                         @Suppress("UNCHECKED_CAST")
                         val allPassportsList =
-                                results[10] as List<com.impactflowlabs.cardkeeper.data.entity.Passport>
+                                results[11] as List<com.impactflowlabs.cardkeeper.data.entity.Passport>
                         @Suppress("UNCHECKED_CAST")
                         val allGreenCardsList =
-                                results[11] as List<com.impactflowlabs.cardkeeper.data.entity.GreenCard>
+                                results[12] as List<com.impactflowlabs.cardkeeper.data.entity.GreenCard>
                         @Suppress("UNCHECKED_CAST")
                         val allAadharCardsList =
-                                results[12] as List<com.impactflowlabs.cardkeeper.data.entity.AadharCard>
+                                results[13] as List<com.impactflowlabs.cardkeeper.data.entity.AadharCard>
                         @Suppress("UNCHECKED_CAST")
                         val allRewardCardsList =
-                                results[13] as List<com.impactflowlabs.cardkeeper.data.entity.RewardCard>
+                                results[14] as List<com.impactflowlabs.cardkeeper.data.entity.RewardCard>
                         @Suppress("UNCHECKED_CAST")
                         val allGiftCardsList =
-                                results[14] as List<com.impactflowlabs.cardkeeper.data.entity.GiftCard>
+                                results[15] as List<com.impactflowlabs.cardkeeper.data.entity.GiftCard>
                         @Suppress("UNCHECKED_CAST")
                         val allPanCardsList =
-                                results[15] as List<com.impactflowlabs.cardkeeper.data.entity.PanCard>
+                                results[16] as List<com.impactflowlabs.cardkeeper.data.entity.PanCard>
+                        @Suppress("UNCHECKED_CAST")
+                        val allCustomCardsList =
+                                results[17] as List<com.impactflowlabs.cardkeeper.data.entity.CustomCard>
 
                         val searchResults = mutableListOf<SearchResult>()
                         val addedIds =
@@ -307,6 +322,24 @@ class SearchRepository(
                                 }
                         }
 
+                        // Helper to add a custom card
+                        fun addCustomCardResult(card: com.impactflowlabs.cardkeeper.data.entity.CustomCard) {
+                                val key = "custom_${card.id}"
+                                if (key !in addedIds) {
+                                        addedIds.add(key)
+                                        searchResults.add(
+                                                SearchResult(
+                                                        id = card.id,
+                                                        title = card.title,
+                                                        subtitle = card.category,
+                                                        type = "Custom",
+                                                        originalType = "CUSTOM_CARD",
+                                                        logoUrl = card.logoImagePath ?: card.frontImagePath
+                                                )
+                                        )
+                                }
+                        }
+
                         // If searching by type, return all items of that type
                         when (searchByType) {
                                 "greencard" -> allGreenCardsList.forEach { addGreenCardResult(it) }
@@ -328,6 +361,7 @@ class SearchRepository(
                                 "rewards" -> allRewardCardsList.forEach { addRewardResult(it) }
                                 "giftcard" -> allGiftCardsList.forEach { addGiftCardResult(it) }
                                 "pancard" -> allPanCardsList.forEach { addPanCardResult(it) }
+                                "custom" -> allCustomCardsList.forEach { addCustomCardResult(it) }
                                 else -> {
                                         // Regular field-based search
                                         accounts.forEach { addFinancialResult(it) }
@@ -338,6 +372,7 @@ class SearchRepository(
                                         rewardCards.forEach { addRewardResult(it) }
                                         giftCards.forEach { addGiftCardResult(it) }
                                         panCards.forEach { addPanCardResult(it) }
+                                        customCards.forEach { addCustomCardResult(it) }
                                 }
                         }
 

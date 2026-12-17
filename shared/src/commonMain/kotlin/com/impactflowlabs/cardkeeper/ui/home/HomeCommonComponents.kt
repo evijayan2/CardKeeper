@@ -29,6 +29,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.impactflowlabs.cardkeeper.data.entity.AadharCard
+import com.impactflowlabs.cardkeeper.data.entity.CustomCard
 import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
 import com.impactflowlabs.cardkeeper.data.entity.GiftCard
 import com.impactflowlabs.cardkeeper.data.entity.GreenCard
@@ -50,7 +51,9 @@ import kotlinx.datetime.toLocalDateTime
 fun FinancialList(
     list: List<FinancialAccount>,
     onItemClick: (Int) -> Unit,
-    onCopyContent: (String) -> Unit
+    onCopyContent: (String) -> Unit,
+    customCards: List<CustomCard> = emptyList(),
+    onCustomCardClick: (Int) -> Unit = {}
 ) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -58,6 +61,9 @@ fun FinancialList(
     ) {
         items(list, key = { it.id }) { account ->
             FinancialAccountItem(account, onItemClick, onCopyContent)
+        }
+        items(customCards, key = { "custom_${it.id}" }) { card ->
+            CustomCardItem(card, onCustomCardClick)
         }
     }
 }
@@ -67,7 +73,9 @@ fun RewardsList(
     rewardsCards: List<RewardCard>,
     giftCards: List<GiftCard>,
     onRewardClick: (Int) -> Unit,
-    onGiftCardClick: (Int) -> Unit
+    onGiftCardClick: (Int) -> Unit,
+    customCards: List<CustomCard> = emptyList(),
+    onCustomCardClick: (Int) -> Unit = {}
 ) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -105,17 +113,28 @@ fun RewardsList(
                 RewardsCardItem(rewardCard, onRewardClick)
             }
         }
+        items(customCards, key = { "custom_${it.id}" }) { card ->
+            CustomCardItem(card, onCustomCardClick)
+        }
     }
 }
 
 @Composable
-fun PassportList(list: List<Passport>, onItemClick: (Int) -> Unit) {
+fun PassportList(
+    list: List<Passport>,
+    onItemClick: (Int) -> Unit,
+    customCards: List<CustomCard> = emptyList(),
+    onCustomCardClick: (Int) -> Unit = {}
+) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(list, key = { it.id }) { passport ->
             PassportItem(passport) { onItemClick(passport.id) }
+        }
+        items(customCards, key = { "custom_${it.id}" }) { card ->
+            CustomCardItem(card, onCustomCardClick)
         }
     }
 }
@@ -131,7 +150,9 @@ fun IdentityList(
     onGreenCardClick: (Int) -> Unit,
     onAadharClick: (Int) -> Unit,
     onPanCardClick: (Int) -> Unit,
-    onInsuranceCardClick: (Int) -> Unit
+    onInsuranceCardClick: (Int) -> Unit,
+    customCards: List<CustomCard> = emptyList(),
+    onCustomCardClick: (Int) -> Unit = {}
 ) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -151,6 +172,21 @@ fun IdentityList(
             }
             items(insuranceCardList, key = { "ins_${it.id}" }) { card ->
                 InsuranceCardItem(card, onInsuranceCardClick)
+            }
+        }
+        if (customCards.isNotEmpty()) {
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                HorizontalDivider()
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Custom & Other",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            items(customCards, key = { "custom_${it.id}" }) { card ->
+                CustomCardItem(card, onCustomCardClick)
             }
         }
     }

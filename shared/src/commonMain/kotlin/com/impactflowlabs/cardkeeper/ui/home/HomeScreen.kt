@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.impactflowlabs.cardkeeper.data.entity.CustomCardCategories
 import com.impactflowlabs.cardkeeper.ui.common.AddItemSheet
 import com.impactflowlabs.cardkeeper.ui.common.EmptyTabState
 import com.impactflowlabs.cardkeeper.ui.common.ExpiringSoonBanner
@@ -64,6 +65,7 @@ fun HomeScreen(
     navigateToGiftCardView: (Int) -> Unit = {},
     navigateToRewardsView: (Int) -> Unit = {},
     navigateToInsuranceView: (Int) -> Unit = {},
+    navigateToCustomCardView: (Int) -> Unit = {},
     navigateToSearch: () -> Unit = {},
     navigateToSettings: () -> Unit = {},
     viewModel: HomeViewModel,
@@ -80,6 +82,7 @@ fun HomeScreen(
     val panCardState by viewModel.panCards.collectAsState()
     val insuranceCards by viewModel.insuranceCards.collectAsState()
     val giftCards by viewModel.giftCards.collectAsState()
+    val customCards by viewModel.customCards.collectAsState()
     val expiringSoonItems by viewModel.expiringSoonItems.collectAsState()
     val organizationAssignments by viewModel.organizationAssignments.collectAsState()
     var selectedFolder by rememberSaveable { mutableStateOf<String?>(null) }
@@ -94,7 +97,7 @@ fun HomeScreen(
         }
     }
 
-    val tabs = listOf("Finance", "Identity", "Passports", "Rewards")
+    val tabs = listOf("Finance", "Identity", "Travel", "Rewards")
     val availableFolders = organizationAssignments.mapNotNull { it.folderName }.distinct().sorted()
     val availableTags = organizationAssignments.flatMap { it.tags }.distinct().sorted()
     val hasActiveOrganizationFilter = selectedFolder != null || selectedTag != null
@@ -122,6 +125,21 @@ fun HomeScreen(
     val filteredPassports = passportState.filter { matches("passport", it.id) }
     val filteredRewards = rewardsCards.filter { matches("rewards", it.id) }
     val filteredGiftCards = giftCards.filter { matches("giftcard", it.id) }
+    val filteredCustomCards = customCards.filter { matches("customcard", it.id) }
+
+    // Custom cards appear under the Home tab matching their selected high-level category.
+    val customForFinance = filteredCustomCards.filter {
+        CustomCardCategories.normalize(it.category) == CustomCardCategories.FINANCE
+    }
+    val customForIdentity = filteredCustomCards.filter {
+        CustomCardCategories.normalize(it.category) == CustomCardCategories.IDENTITY
+    }
+    val customForPassport = filteredCustomCards.filter {
+        CustomCardCategories.normalize(it.category) == CustomCardCategories.TRAVEL
+    }
+    val customForRewards = filteredCustomCards.filter {
+        CustomCardCategories.normalize(it.category) == CustomCardCategories.REWARDS
+    }
 
     Scaffold(
         topBar = {
@@ -225,6 +243,7 @@ fun HomeScreen(
                             ExpiringCategory.PASSPORT -> navigateToPassportView(soonest.id)
                             ExpiringCategory.GREEN_CARD -> navigateToGreenCardView(soonest.id)
                             ExpiringCategory.INSURANCE -> navigateToInsuranceView(soonest.id)
+                            ExpiringCategory.CUSTOM -> navigateToCustomCardView(soonest.id)
                         }
                     },
                     onDismiss = { isBannerDismissed = true },
@@ -234,7 +253,7 @@ fun HomeScreen(
 
             when (selectedTab) {
                 0 -> {
-                    if (filteredBankAccounts.isEmpty()) {
+                    if (filteredBankAccounts.isEmpty() && customForFinance.isEmpty()) {
                         EmptyTabState(
                             icon = Icons.Filled.CreditCard,
                             message = if (hasActiveOrganizationFilter) {
@@ -245,7 +264,13 @@ fun HomeScreen(
                             onAddClick = { showAddSheet = true }
                         )
                     } else {
-                        FinancialList(filteredBankAccounts, navigateToItemView, onCopyContent)
+                        FinancialList(
+                            list = filteredBankAccounts,
+                            onItemClick = navigateToItemView,
+                            onCopyContent = onCopyContent,
+                            customCards = customForFinance,
+                            onCustomCardClick = navigateToCustomCardView
+                        )
                     }
                 }
                 1 -> {
@@ -253,7 +278,8 @@ fun HomeScreen(
                         filteredGreenCards.isEmpty() &&
                         filteredAadharCards.isEmpty() &&
                         filteredPanCards.isEmpty() &&
-                        filteredInsuranceCards.isEmpty()
+                        filteredInsuranceCards.isEmpty() &&
+                        customForIdentity.isEmpty()
                     if (isIdentityEmpty) {
                         EmptyTabState(
                             icon = Icons.Filled.Badge,
@@ -275,27 +301,34 @@ fun HomeScreen(
                             onGreenCardClick = navigateToGreenCardView,
                             onAadharClick = navigateToAadharView,
                             onPanCardClick = navigateToPanCardView,
-                            onInsuranceCardClick = navigateToInsuranceView
+                            onInsuranceCardClick = navigateToInsuranceView,
+                            customCards = customForIdentity,
+                            onCustomCardClick = navigateToCustomCardView
                         )
                     }
                 }
                 2 -> {
-                    if (filteredPassports.isEmpty()) {
+                    if (filteredPassports.isEmpty() && customForPassport.isEmpty()) {
                         EmptyTabState(
                             icon = Icons.Filled.Book,
                             message = if (hasActiveOrganizationFilter) {
                                 "No items match these filters. Tap All to clear the filters."
                             } else {
-                                "No passports yet. Scan or add a passport to get started."
+                                "No travel documents or passports yet. Scan or add a document to get started."
                             },
                             onAddClick = { showAddSheet = true }
                         )
                     } else {
-                        PassportList(filteredPassports, navigateToPassportView)
+                        PassportList(
+                            list = filteredPassports,
+                            onItemClick = navigateToPassportView,
+                            customCards = customForPassport,
+                            onCustomCardClick = navigateToCustomCardView
+                        )
                     }
                 }
                 3 -> {
-                    if (filteredRewards.isEmpty() && filteredGiftCards.isEmpty()) {
+                    if (filteredRewards.isEmpty() && filteredGiftCards.isEmpty() && customForRewards.isEmpty()) {
                         EmptyTabState(
                             icon = Icons.Filled.CardGiftcard,
                             message = if (hasActiveOrganizationFilter) {
@@ -306,7 +339,14 @@ fun HomeScreen(
                             onAddClick = { showAddSheet = true }
                         )
                     } else {
-                        RewardsList(filteredRewards, filteredGiftCards, navigateToRewardsView, navigateToGiftCardView)
+                        RewardsList(
+                            rewardsCards = filteredRewards,
+                            giftCards = filteredGiftCards,
+                            onRewardClick = navigateToRewardsView,
+                            onGiftCardClick = navigateToGiftCardView,
+                            customCards = customForRewards,
+                            onCustomCardClick = navigateToCustomCardView
+                        )
                     }
                 }
             }

@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.data.model.SearchResult
 import com.impactflowlabs.cardkeeper.ui.viewmodel.SearchViewModel
 
-internal val SEARCH_CATEGORY_CHIPS = listOf("Finance", "Identity", "Passports", "Rewards")
+internal val SEARCH_CATEGORY_CHIPS = listOf("Finance", "Identity", "Travel", "Rewards")
 
 /**
  * Formats a raw [SearchResult.type] / [SearchResult.originalType] value into a human-readable
@@ -84,6 +84,7 @@ fun formatCategoryBadgeLabel(type: String, originalType: String? = null): String
         "REWARDS" -> "Rewards"
         "LIBRARY_CARD", "LIBRARY" -> "Library Card"
         "MEMBERSHIP", "MEMBERSHIP_CARD" -> "Membership"
+        "CUSTOM_CARD", "CUSTOM" -> "Custom"
         else ->
                 raw.trim()
                         .split('_', '-', ' ')
@@ -125,7 +126,7 @@ fun matchesCategoryFilter(result: SearchResult, selectedCategory: String?): Bool
                                         "INSURANCE_DENTAL",
                                         "INSURANCE_EYE"
                                 )
-        "passports", "passport" -> typeNorm in setOf("passport", "passports") || origNorm == "PASSPORT"
+        "travel", "travels", "passports", "passport" -> typeNorm in setOf("travel", "travels", "passport", "passports") || origNorm == "PASSPORT"
         "rewards", "reward" ->
                 typeNorm in setOf("rewards", "gift card") ||
                         origNorm in
@@ -136,6 +137,8 @@ fun matchesCategoryFilter(result: SearchResult, selectedCategory: String?): Bool
                                         "LIBRARY_CARD",
                                         "MEMBERSHIP"
                                 )
+        "other", "custom" ->
+                typeNorm in setOf("custom", "other") || origNorm == "CUSTOM_CARD"
         else -> result.type.equals(selectedCategory.trim(), ignoreCase = true)
     }
 }
