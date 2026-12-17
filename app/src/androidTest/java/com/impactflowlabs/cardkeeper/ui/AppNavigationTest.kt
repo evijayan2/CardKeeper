@@ -31,10 +31,10 @@ class AppNavigationTest {
         composeTestRule.onNodeWithText("Kards").assertIsDisplayed()
         
         // Verify Bottom Navigation Items (Tabs)
-        // Tabs: Finance, Identity, Passports, Rewards
+        // Tabs: Finance, Identity, Travel, Rewards
         composeTestRule.onNodeWithText("Finance").assertIsDisplayed()
         composeTestRule.onNodeWithText("Identity").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Passports").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Travel").assertIsDisplayed()
         composeTestRule.onNodeWithText("Rewards").assertIsDisplayed()
     }
 

@@ -27,6 +27,8 @@ import com.impactflowlabs.cardkeeper.ui.item.forms.FinancialForm
 import com.impactflowlabs.cardkeeper.ui.item.forms.FinancialFormState
 import com.impactflowlabs.cardkeeper.ui.item.forms.GiftCardForm
 import com.impactflowlabs.cardkeeper.ui.item.forms.GiftCardFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.CustomCardForm
+import com.impactflowlabs.cardkeeper.ui.item.forms.CustomCardFormState
 import com.impactflowlabs.cardkeeper.ui.item.forms.GreenCardForm
 import com.impactflowlabs.cardkeeper.ui.item.forms.GreenCardFormState
 import com.impactflowlabs.cardkeeper.ui.item.forms.IdentityForm
@@ -52,6 +54,7 @@ fun AddItemScreen(
     giftCardState: GiftCardFormState,
     panCardState: PanCardFormState,
     insuranceState: InsuranceCardFormState,
+    customCardState: CustomCardFormState,
     selectedCategory: Int,
     onCategorySelected: (Int) -> Unit,
     onScanRequest: (category: Int, requestType: ScanRequestType) -> Unit,
@@ -99,6 +102,7 @@ fun AddItemScreen(
                     Tab(selected = selectedCategory == 6, onClick = { onCategorySelected(6) }, text = { Text("Gift Card") })
                     Tab(selected = selectedCategory == 7, onClick = { onCategorySelected(7) }, text = { Text("PAN Card") })
                     Tab(selected = selectedCategory == 8, onClick = { onCategorySelected(8) }, text = { Text("Insurance") })
+                    Tab(selected = selectedCategory == 9, onClick = { onCategorySelected(9) }, text = { Text("Custom") })
                 }
             } else if (isEditing) {
                  // If editing, show the category title as a locked header or just rely on TopBar
@@ -112,6 +116,7 @@ fun AddItemScreen(
                      6 -> "Gift Card"
                      7 -> "PAN Card"
                      8 -> "Insurance Card"
+                     9 -> "Custom Card"
                      else -> "Item"
                  }
                  Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(vertical = 8.dp))
@@ -219,6 +224,18 @@ fun AddItemScreen(
                          state = insuranceState,
                          onScanFront = { onScanRequest(8, ScanRequestType.FRONT) },
                          onScanBack = { onScanRequest(8, ScanRequestType.BACK) },
+                         onSave = onSave,
+                         onNavigateBack = onNavigateBack
+                     )
+                }
+                9 -> { // Custom Card
+                     CustomCardForm(
+                         state = customCardState,
+                         onScanFront = { onScanRequest(9, ScanRequestType.FRONT) },
+                         onScanBack = { onScanRequest(9, ScanRequestType.BACK) },
+                         onScanExtraPage = { onScanRequest(9, ScanRequestType.EXTRA_PAGE) },
+                         onRemoveExtraPage = { path -> customCardState.extraImagePaths = customCardState.extraImagePaths.filter { it != path } },
+                         onScanBarcode = { onScanRequest(9, ScanRequestType.BARCODE) },
                          onSave = onSave,
                          onNavigateBack = onNavigateBack
                      )

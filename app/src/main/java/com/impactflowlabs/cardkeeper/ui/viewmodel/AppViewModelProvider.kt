@@ -19,7 +19,8 @@ object AppViewModelProvider {
                     cardKeeperApplication().container.panCardRepository,
                     cardKeeperApplication().container.rewardCardRepository,
                     cardKeeperApplication().container.insuranceCardRepository,
-                    cardKeeperApplication().container.organizationRepository
+                    cardKeeperApplication().container.organizationRepository,
+                    cardKeeperApplication().container.customCardRepository
             )
         }
         initializer {
@@ -43,6 +44,7 @@ object AppViewModelProvider {
                     app.container.panCardRepository,
                     app.container.rewardCardRepository,
                     app.container.insuranceCardRepository,
+                    app.container.customCardRepository,
                     scheduler,
                     app.container.organizationRepository
             )
@@ -59,7 +61,8 @@ object AppViewModelProvider {
                 app.container.panCardRepository,
                 app.container.rewardCardRepository,
                 app.container.insuranceCardRepository,
-                app.container.organizationRepository
+                app.container.organizationRepository,
+                app.container.customCardRepository
             ) 
         }
 

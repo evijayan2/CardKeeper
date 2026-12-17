@@ -3,6 +3,7 @@ package com.impactflowlabs.cardkeeper.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.impactflowlabs.cardkeeper.data.entity.AadharCard
+import com.impactflowlabs.cardkeeper.data.entity.CustomCard
 import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
 import com.impactflowlabs.cardkeeper.data.entity.GiftCard
 import com.impactflowlabs.cardkeeper.data.entity.GreenCard
@@ -11,6 +12,7 @@ import com.impactflowlabs.cardkeeper.data.entity.PanCard
 import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.data.entity.RewardCard
 import com.impactflowlabs.cardkeeper.data.repository.AadharCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.CustomCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
 import com.impactflowlabs.cardkeeper.data.repository.GiftCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.GreenCardRepository
@@ -35,7 +37,8 @@ class ViewItemViewModel(
     private val panCardRepository: PanCardRepository,
     private val rewardCardRepository: RewardCardRepository,
     private val insuranceCardRepository: com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository,
-    private val organizationRepository: OrganizationRepository
+    private val organizationRepository: OrganizationRepository,
+    private val customCardRepository: CustomCardRepository? = null
 ) : ViewModel() {
 
     private val _selectedAccount = MutableStateFlow<FinancialAccount?>(null)
@@ -64,6 +67,9 @@ class ViewItemViewModel(
 
     private val _selectedInsuranceCard = MutableStateFlow<com.impactflowlabs.cardkeeper.data.entity.InsuranceCard?>(null)
     val selectedInsuranceCard: StateFlow<com.impactflowlabs.cardkeeper.data.entity.InsuranceCard?> = _selectedInsuranceCard.asStateFlow()
+
+    private val _selectedCustomCard = MutableStateFlow<CustomCard?>(null)
+    val selectedCustomCard: StateFlow<CustomCard?> = _selectedCustomCard.asStateFlow()
 
     private val _fullScreenImage = MutableStateFlow<String?>(null)
     val fullScreenImage: StateFlow<String?> = _fullScreenImage.asStateFlow()
@@ -206,6 +212,19 @@ class ViewItemViewModel(
         viewModelScope.launch {
             insuranceCardRepository.delete(insuranceCard)
             organizationRepository.deleteAssignment("insurance", insuranceCard.id)
+        }
+    }
+
+    fun loadCustomCard(id: Int) {
+        viewModelScope.launch {
+            _selectedCustomCard.value = customCardRepository?.getCustomCardById(id)
+        }
+    }
+
+    fun deleteCustomCard(customCard: CustomCard) {
+        viewModelScope.launch {
+            customCardRepository?.deleteCustomCard(customCard)
+            organizationRepository.deleteAssignment("customcard", customCard.id)
         }
     }
 }

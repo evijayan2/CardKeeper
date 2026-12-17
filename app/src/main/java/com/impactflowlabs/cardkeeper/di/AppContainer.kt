@@ -3,6 +3,7 @@ package com.impactflowlabs.cardkeeper.di
 import android.content.Context
 
 import com.impactflowlabs.cardkeeper.data.repository.AadharCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.CustomCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
 import com.impactflowlabs.cardkeeper.data.repository.GreenCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.GiftCardRepository
@@ -18,6 +19,7 @@ import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepositoryImpl
 import com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.OrganizationRepository
+import com.impactflowlabs.cardkeeper.data.repository.CustomCardRepositoryImpl
 
 /** AppContainer for manual dependency injection. */
 interface AppContainer {
@@ -30,6 +32,7 @@ interface AppContainer {
     val rewardCardRepository: RewardCardRepository
     val panCardRepository: PanCardRepository
     val insuranceCardRepository: InsuranceCardRepository
+    val customCardRepository: CustomCardRepository
     val organizationRepository: OrganizationRepository
     val searchRepository: SearchRepository
     val userPreferencesRepository: com.impactflowlabs.cardkeeper.data.repository.UserPreferencesRepository
@@ -93,6 +96,11 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     override val insuranceCardRepository: InsuranceCardRepository by lazy {
         InsuranceCardRepository(sqlDelightDatabase)
     }
+
+    override val customCardRepository: CustomCardRepository by lazy {
+        CustomCardRepositoryImpl(sqlDelightDatabase)
+    }
+
     override val organizationRepository: OrganizationRepository by lazy {
         OrganizationRepository(sqlDelightDatabase)
     }
@@ -106,7 +114,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 aadharCardRepository,
                 rewardCardRepository,
                 giftCardRepository,
-                panCardRepository
+                panCardRepository,
+                customCardRepository
         )
     }
 
@@ -128,7 +137,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             insuranceCardRepository = insuranceCardRepository,
             giftCardRepository = giftCardRepository,
             panCardRepository = panCardRepository,
-            rewardCardRepository = rewardCardRepository
+            rewardCardRepository = rewardCardRepository,
+            customCardRepository = customCardRepository
         )
     }
 

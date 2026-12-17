@@ -31,6 +31,7 @@ object CardKeeperDestinations {
     const val VIEW_AADHAR_ROUTE = "view_aadhar/{aadharId}"
     const val VIEW_PAN_CARD_ROUTE = "view_pancard/{panCardId}"
     const val VIEW_GIFT_CARD_ROUTE = "view_gift_card/{giftCardId}"
+    const val VIEW_CUSTOM_CARD_ROUTE = "view_custom_card/{customCardId}"
     const val VIEW_REWARDS_ROUTE = "view_rewards/{accountId}"
     const val SEARCH_ROUTE = "search"
     const val SETTINGS_ROUTE = "settings"
@@ -117,6 +118,9 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         navigateToInsuranceView = { cardId ->
                             navController.navigate("view_insurance/$cardId")
                         },
+                        navigateToCustomCardView = { customCardId ->
+                            navController.navigate("view_custom_card/$customCardId")
+                        },
                         navigateToSearch = {
                             navController.navigate(CardKeeperDestinations.SEARCH_ROUTE)
                         },
@@ -145,6 +149,7 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                                     "PAN" -> "view_pancard/$id"
                                     "PAN Card" -> "view_pancard/$id"
                                     "Gift Card" -> "view_gift_card/$id"
+                                    "Custom" -> "view_custom_card/$id"
 
                                     "Rewards" -> "view_rewards/$id"
                                     else -> null
@@ -266,6 +271,7 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                             6 -> 3  // Gift Card → Rewards tab
                             7 -> 1  // PAN Card → Identity tab
                             8 -> 3  // Insurance Card → Rewards tab
+                            9 -> 0  // Custom Card (legacy) → Finance tab
                             else -> 0
                         }
                         navController.navigate("home?tab=$targetTab") {
@@ -376,6 +382,19 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                     cardId = cardId,
                     navigateBack = { navController.popBackStack() },
                     onEdit = { id -> navController.navigate("add_item?category=8&itemId=$id") }
+            )
+        }
+        composable(
+                route = CardKeeperDestinations.VIEW_CUSTOM_CARD_ROUTE,
+                arguments = listOf(navArgument("customCardId") { type = NavType.IntType })
+        ) { backStackEntry ->
+            val customCardId = backStackEntry.arguments?.getInt("customCardId") ?: 0
+            com.impactflowlabs.cardkeeper.ui.item.ViewCustomCardRoute(
+                    customCardId = customCardId,
+                    navigateBack = { navController.popBackStack() },
+                    onEdit = { id ->
+                        navController.navigate("add_item?category=9&itemId=$id&initialType=customcard")
+                    }
             )
         }
     }

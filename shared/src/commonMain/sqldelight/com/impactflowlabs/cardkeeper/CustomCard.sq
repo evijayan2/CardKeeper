@@ -1,0 +1,69 @@
+CREATE TABLE custom_cards (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    cardNumber TEXT NOT NULL,
+    expiryDate TEXT,
+    frontImagePath TEXT,
+    backImagePath TEXT,
+    barcode TEXT,
+    barcodeFormat INTEGER,
+    qrCode TEXT,
+    logoImagePath TEXT,
+    notes TEXT,
+    contactNumber TEXT,
+    extraImagePaths TEXT,
+    name TEXT
+);
+
+getAllCustomCards:
+SELECT * FROM custom_cards ORDER BY title ASC;
+
+getCustomCardById:
+SELECT * FROM custom_cards WHERE id = ?;
+
+insertCustomCard:
+INSERT OR REPLACE INTO custom_cards (
+    id,
+    title,
+    category,
+    cardNumber,
+    expiryDate,
+    frontImagePath,
+    backImagePath,
+    barcode,
+    barcodeFormat,
+    qrCode,
+    logoImagePath,
+    notes,
+    contactNumber,
+    extraImagePaths,
+    name
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateCustomCard:
+UPDATE custom_cards SET
+    title = ?,
+    category = ?,
+    cardNumber = ?,
+    expiryDate = ?,
+    frontImagePath = ?,
+    backImagePath = ?,
+    barcode = ?,
+    barcodeFormat = ?,
+    qrCode = ?,
+    logoImagePath = ?,
+    notes = ?,
+    contactNumber = ?,
+    extraImagePaths = ?,
+    name = ?
+WHERE id = ?;
+
+deleteCustomCard:
+DELETE FROM custom_cards WHERE id = ?;
+
+searchCustomCards:
+SELECT * FROM custom_cards
+WHERE title LIKE '%' || :query || '%'
+OR category LIKE '%' || :query || '%'
+OR cardNumber LIKE '%' || :query || '%';

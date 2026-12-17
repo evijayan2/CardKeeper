@@ -3,6 +3,7 @@ package com.impactflowlabs.cardkeeper.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.impactflowlabs.cardkeeper.data.entity.AadharCard
+import com.impactflowlabs.cardkeeper.data.entity.CustomCard
 import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
 import com.impactflowlabs.cardkeeper.data.entity.GiftCard
 import com.impactflowlabs.cardkeeper.data.entity.GreenCard
@@ -12,6 +13,7 @@ import com.impactflowlabs.cardkeeper.data.entity.PanCard
 import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.data.entity.RewardCard
 import com.impactflowlabs.cardkeeper.data.repository.AadharCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.CustomCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
 import com.impactflowlabs.cardkeeper.data.repository.GiftCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.GreenCardRepository
@@ -25,6 +27,7 @@ import com.impactflowlabs.cardkeeper.util.DateNormalizer
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.Clock
@@ -40,7 +43,8 @@ enum class ExpiringCategory {
     IDENTITY,
     PASSPORT,
     GREEN_CARD,
-    INSURANCE
+    INSURANCE,
+    CUSTOM
 }
 
 data class ExpiringItem(
@@ -86,6 +90,7 @@ fun findExpiringSoonItems(
     passports: List<Passport> = emptyList(),
     greenCards: List<GreenCard> = emptyList(),
     insuranceCards: List<InsuranceCard> = emptyList(),
+    customCards: List<CustomCard> = emptyList(),
     today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
 ): List<ExpiringItem> {
     val result = mutableListOf<ExpiringItem>()
@@ -131,6 +136,10 @@ fun findExpiringSoonItems(
         maybeAdd(card.id, title, ExpiringCategory.INSURANCE, card.expiryDate)
     }
 
+    customCards.forEach { card ->
+        maybeAdd(card.id, card.title, ExpiringCategory.CUSTOM, card.expiryDate)
+    }
+
     return result.sortedBy { it.daysRemaining }
 }
 
@@ -157,7 +166,8 @@ class HomeViewModel(
         panCardRepository: PanCardRepository,
         rewardCardRepository: RewardCardRepository,
         insuranceCardRepository: InsuranceCardRepository,
-        organizationRepository: OrganizationRepository
+        organizationRepository: OrganizationRepository,
+        customCardRepository: CustomCardRepository? = null
 ) : ViewModel() {
 
         val organizationAssignments = organizationRepository.allAssignments.stateIn(
@@ -235,20 +245,27 @@ class HomeViewModel(
                     emptyList()
             )
 
+    val customCards: StateFlow<List<CustomCard>> =
+            (customCardRepository?.getAllCustomCards() ?: flowOf(emptyList()))
+                    .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val expiringSoonItems: StateFlow<List<ExpiringItem>> =
             combine(
                     bankAccounts,
                     identityDocuments,
                     passports,
                     greenCards,
-                    insuranceCards
-            ) { accounts, docs, pass, green, ins ->
+                    insuranceCards,
+                    customCards
+            ) { results ->
+                @Suppress("UNCHECKED_CAST")
                 findExpiringSoonItems(
-                    bankAccounts = accounts,
-                    identityDocuments = docs,
-                    passports = pass,
-                    greenCards = green,
-                    insuranceCards = ins
+                    bankAccounts = results[0] as List<FinancialAccount>,
+                    identityDocuments = results[1] as List<IdentityDocument>,
+                    passports = results[2] as List<Passport>,
+                    greenCards = results[3] as List<GreenCard>,
+                    insuranceCards = results[4] as List<InsuranceCard>,
+                    customCards = results[5] as List<CustomCard>
                 )
             }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 }

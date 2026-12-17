@@ -36,20 +36,21 @@ class ScanResultProcessor(
         aadharCardState: AadharCardFormState,
         giftCardState: GiftCardFormState,
         panCardState: PanCardFormState,
-        insuranceState: InsuranceCardFormState
+        insuranceState: InsuranceCardFormState,
+        customCardState: CustomCardFormState
     ) {
         android.util.Log.d("ScanResultProcessor", "Processing Scan. Category: $category, isBack: $isBack")
         if (isBack) {
             processBackSide(
                 bitmap, path, category,
                 financialState, rewardsState, identityState, passportState, greenCardState, 
-                aadharCardState, giftCardState, panCardState, insuranceState
+                aadharCardState, giftCardState, panCardState, insuranceState, customCardState
             )
         } else {
             processFrontSide(
                 bitmap, path, category,
                 financialState, rewardsState, identityState, passportState, greenCardState, 
-                aadharCardState, giftCardState, panCardState, insuranceState
+                aadharCardState, giftCardState, panCardState, insuranceState, customCardState
             )
         }
     }
@@ -66,7 +67,8 @@ class ScanResultProcessor(
         aadharCardState: AadharCardFormState,
         giftCardState: GiftCardFormState,
         panCardState: PanCardFormState,
-        insuranceState: InsuranceCardFormState
+        insuranceState: InsuranceCardFormState,
+        customCardState: CustomCardFormState
     ) {
         when (category) {
             0 -> {
@@ -170,10 +172,10 @@ class ScanResultProcessor(
                 insuranceState.backPath = path
                 insuranceState.hasBackImage = true
                 android.util.Log.d("ScanResultProcessor", "Insurance Card Back Image saved.")
-                
-                // Optional: Try to extract member ID or Group # from back if front failed?
-                // For now, let's keep it simple and only rely on front for main details, 
-                // but we can still run scan if we want to catch things on the back.
+            }
+            9 -> {
+                customCardState.backPath = path
+                customCardState.hasBackImage = true
             }
         }
     }
@@ -190,7 +192,8 @@ class ScanResultProcessor(
         aadharCardState: AadharCardFormState,
         giftCardState: GiftCardFormState,
         panCardState: PanCardFormState,
-        insuranceState: InsuranceCardFormState
+        insuranceState: InsuranceCardFormState,
+        customCardState: CustomCardFormState
     ) {
         when (category) {
             0 -> { // Financial Account
@@ -341,6 +344,10 @@ class ScanResultProcessor(
                     // Maybe put raw text in notes if debug mode, or just leave empty?
                     // insuranceState.notes = "Scanned Text:\n${details.rawText}" 
                 }
+            }
+            9 -> {
+                customCardState.frontPath = path
+                customCardState.hasFrontImage = true
             }
         }
     }

@@ -2,6 +2,7 @@ package com.impactflowlabs.cardkeeper.util
 
 import android.content.Context
 import com.impactflowlabs.cardkeeper.data.repository.AadharCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.CustomCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
 import com.impactflowlabs.cardkeeper.data.repository.GiftCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.GreenCardRepository
@@ -23,7 +24,8 @@ class ImageMigrationManager(
     private val insuranceCardRepository: InsuranceCardRepository,
     private val giftCardRepository: GiftCardRepository,
     private val panCardRepository: PanCardRepository,
-    private val rewardCardRepository: com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
+    private val rewardCardRepository: com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository,
+    private val customCardRepository: CustomCardRepository
 ) {
 
     suspend fun performMigration() {
@@ -200,6 +202,29 @@ class ImageMigrationManager(
                         filesToDelete.forEach { try { it.delete() } catch(e: Exception) { e.printStackTrace() } }
                     }
                 }
+                // Custom Cards
+                val customCards = customCardRepository.getAllCustomCards().first()
+                customCards.forEach { cc ->
+                    val filesToDelete = mutableListOf<File>()
+                    var changed = false
+                    val newFront = migratePath(cc.frontImagePath, filesToDelete)?.also { changed = true }
+                    val newBack = migratePath(cc.backImagePath, filesToDelete)?.also { changed = true }
+                    val newLogo = migratePath(cc.logoImagePath, filesToDelete)?.also { changed = true }
+                    val newExtraPages = cc.extraImagePaths.map { path ->
+                        migratePath(path, filesToDelete)?.also { changed = true } ?: path
+                    }
+
+                    if (changed) {
+                        customCardRepository.updateCustomCard(cc.copy(
+                            frontImagePath = newFront ?: cc.frontImagePath,
+                            backImagePath = newBack ?: cc.backImagePath,
+                            logoImagePath = newLogo ?: cc.logoImagePath,
+                            extraImagePaths = newExtraPages
+                        ))
+                        filesToDelete.forEach { try { it.delete() } catch(e: Exception) { e.printStackTrace() } }
+                    }
+                }
+
                 // Mark complete
                 prefs.edit().putBoolean("image_migration_complete", true).apply()
                 android.util.Log.i("ImageMigration", "Migration/Repair completed successfully")

@@ -131,8 +131,8 @@ class Story4PolishTest {
         assertThat(matchesCategoryFilter(aadhaar, "Identity")).isTrue()
         assertThat(matchesCategoryFilter(creditCard, "Identity")).isFalse()
 
-        assertThat(matchesCategoryFilter(passport, "Passports")).isTrue()
-        assertThat(matchesCategoryFilter(giftCard, "Passports")).isFalse()
+        assertThat(matchesCategoryFilter(passport, "Travel")).isTrue()
+        assertThat(matchesCategoryFilter(giftCard, "Travel")).isFalse()
 
         val rewardsCard =
                 SearchResult(
