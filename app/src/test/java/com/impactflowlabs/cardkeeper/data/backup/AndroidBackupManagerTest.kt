@@ -7,6 +7,7 @@ import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.data.model.BackupData
 import com.impactflowlabs.cardkeeper.data.model.OrganizationAssignment
 import com.impactflowlabs.cardkeeper.data.repository.AadharCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.CustomCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
 import com.impactflowlabs.cardkeeper.data.repository.GiftCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.GreenCardRepository
@@ -35,6 +36,9 @@ class AndroidBackupManagerTest {
     private val aadharRepository = mockk<AadharCardRepository>(relaxed = true) {
         every { allAadharCards } returns flowOf(emptyList())
     }
+    private val customCardRepository = mockk<CustomCardRepository>(relaxed = true) {
+        every { getAllCustomCards() } returns flowOf(emptyList())
+    }
     private val financialRepository = mockk<FinancialRepository>(relaxed = true) {
         every { allAccounts } returns flowOf(emptyList())
     }
@@ -62,6 +66,7 @@ class AndroidBackupManagerTest {
     }
     private val container = mockk<AppContainer> {
         every { aadharCardRepository } returns this@AndroidBackupManagerTest.aadharRepository
+        every { customCardRepository } returns this@AndroidBackupManagerTest.customCardRepository
         every { financialRepository } returns this@AndroidBackupManagerTest.financialRepository
         every { giftCardRepository } returns this@AndroidBackupManagerTest.giftCardRepository
         every { greenCardRepository } returns this@AndroidBackupManagerTest.greenCardRepository
