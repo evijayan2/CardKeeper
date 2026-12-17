@@ -112,7 +112,7 @@ fun GiftCardForm(
         Spacer(modifier = Modifier.height(8.dp))
 
         // 5. Scan Data (Barcode/QR)
-        Text("Scan Data", style = MaterialTheme.typography.titleMedium)
+        Text("Scan data", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
         
         CardKeeperTextField(
             value = state.barcode ?: state.qrCode ?: "",

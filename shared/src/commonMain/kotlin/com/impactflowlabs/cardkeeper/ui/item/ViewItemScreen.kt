@@ -335,16 +335,11 @@ fun ViewItemScreen(
 
                 // Details Section
                 if (acc.type != AccountType.REWARDS_CARD) {
-                    Text("Account Details", style = MaterialTheme.typography.titleMedium)
-                }
-
-                // Number (Masked by default, Copyable)
-                if (acc.type != AccountType.REWARDS_CARD) {
-                    MaskedFieldRow(
-                        label = "Number",
-                        value = acc.number,
-                        displayFormatter = { it.filterNot { ch -> ch.isWhitespace() }.chunked(4).joinToString(" ") },
-                        onCopy = { raw -> onCopyContent(raw, "Number") }
+                    Text(
+                        "Account details",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
 
@@ -463,7 +458,7 @@ fun ViewItemScreen(
                 }
 
                 acc.notes?.takeIf { it.isNotEmpty() }?.let {
-                    Text("Notes", style = MaterialTheme.typography.titleMedium)
+                    Text("Notes", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(it, style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -481,11 +476,11 @@ fun DetailRow(
     fontFamily: FontFamily? = null
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(value, style = MaterialTheme.typography.bodyLarge, fontFamily = fontFamily, modifier = Modifier.weight(1f))
             if (isCopyable && onCopy != null) {
-                IconButton(onClick = onCopy) {
+                IconButton(onClick = onCopy, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
                     Icon(Icons.Filled.ContentCopy, "Copy", modifier = Modifier.size(20.dp))
                 }
             }

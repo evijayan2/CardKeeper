@@ -191,8 +191,8 @@ fun ViewPanCardScreen(
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
                                 text = "Cardholder Details",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(bottom = 12.dp)
                             )
 
@@ -219,8 +219,8 @@ fun ViewPanCardScreen(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = "Scanned Images",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.padding(bottom = 12.dp)
                                 )
 

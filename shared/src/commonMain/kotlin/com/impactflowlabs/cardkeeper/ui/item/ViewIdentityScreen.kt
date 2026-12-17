@@ -245,12 +245,12 @@ fun ViewIdentityScreen(
                 }
 
                 // Details List
+                SectionHeader("Personal details")
                 DetailRow("Name", doc.holderName)
                 DetailRow("DOB", doc.dob)
                 DetailRow("Expiry", doc.expiryDate)
 
-                HorizontalDivider()
-
+                SectionHeader("Document details")
                 DetailRow("Sex", doc.sex)
                 DetailRow("Height", doc.height)
                 DetailRow("Eyes", doc.eyeColor)
@@ -264,8 +264,7 @@ fun ViewIdentityScreen(
                     DetailRow("Address", doc.address)
                 }
 
-                HorizontalDivider()
-
+                SectionHeader("License details")
                 DetailRow("Class", doc.licenseClass)
                 DetailRow("Restrictions", doc.restrictions)
                 DetailRow("Endorsements", doc.endorsements)

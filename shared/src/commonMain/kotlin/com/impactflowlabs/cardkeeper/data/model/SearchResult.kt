@@ -7,5 +7,7 @@ data class SearchResult(
         val type: String, // "Finance", "Identity", "Passport", "Rewards"
         val originalType: String?, // e.g., "CREDIT_CARD", "DRIVER_LICENSE"
         val iconRes: Int? = null,
-        val logoUrl: String? = null
+        val logoUrl: String? = null,
+        val secondaryText: String? = null,
+        val expiryDate: String? = null
 )

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 fun CardKeeperScanButtons(
     hasFrontImage: Boolean,
     onScanFront: () -> Unit,
+    sectionTitle: String = "Document images",
     frontLabel: String = "Scan Front",
     frontCapturedLabel: String = "Front Captured",
     hasBackImage: Boolean = false,
@@ -29,33 +30,17 @@ fun CardKeeperScanButtons(
     showBack: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier.fillMaxWidth()
-    ) {
-        // Front Scan Button
-        Button(
-            onClick = onScanFront,
-            modifier = Modifier.weight(1f),
-            colors = if (hasFrontImage)
-                ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            else ButtonDefaults.buttonColors()
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Filled.PhotoCamera, "Front")
-                Text(if (hasFrontImage) frontCapturedLabel else frontLabel)
-            }
-        }
-
-        // Back Scan Button
-        if (showBack && onScanBack != null) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = sectionTitle,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
-                onClick = onScanBack,
+                onClick = onScanFront,
                 modifier = Modifier.weight(1f),
-                colors = if (hasBackImage)
+                colors = if (hasFrontImage)
                     ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -63,8 +48,26 @@ fun CardKeeperScanButtons(
                 else ButtonDefaults.buttonColors()
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Filled.PhotoCamera, "Back")
-                    Text(if (hasBackImage) backCapturedLabel else backLabel)
+                    Icon(Icons.Filled.PhotoCamera, "Front")
+                    Text(if (hasFrontImage) frontCapturedLabel else frontLabel)
+                }
+            }
+
+            if (showBack && onScanBack != null) {
+                Button(
+                    onClick = onScanBack,
+                    modifier = Modifier.weight(1f),
+                    colors = if (hasBackImage)
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    else ButtonDefaults.buttonColors()
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Filled.PhotoCamera, "Back")
+                        Text(if (hasBackImage) backCapturedLabel else backLabel)
+                    }
                 }
             }
         }

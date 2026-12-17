@@ -123,48 +123,36 @@ fun AadharCardForm(
                     capturedText = "QR Scanned ✓"
                 )
 
-                // Signature Verification Status
                 if (state.qrData != null) {
-                        androidx.compose.material3.Card(
-                                colors =
-                                        androidx.compose.material3.CardDefaults.cardColors(
-                                                containerColor =
-                                                        if (state.signatureValid)
-                                                                androidx.compose.ui.graphics.Color(
-                                                                                0xFF4CAF50
-                                                                        )
-                                                                        .copy(alpha = 0.15f)
-                                                        else
-                                                                androidx.compose.ui.graphics.Color(
-                                                                                0xFFF44336
-                                                                        )
-                                                                        .copy(alpha = 0.15f)
-                                        ),
-                                modifier = Modifier.fillMaxWidth()
+                    androidx.compose.material3.Card(
+                        colors = androidx.compose.material3.CardDefaults.cardColors(
+                            containerColor = if (state.signatureValid) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.errorContainer
+                            }
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                                Row(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                ) {
-                                        Text(
-                                                text =
-                                                        if (state.signatureValid)
-                                                                "✓ UIDAI Signature Verified"
-                                                        else "✗ Signature Unverified",
-                                                color =
-                                                        if (state.signatureValid)
-                                                                androidx.compose.ui.graphics.Color(
-                                                                        0xFF4CAF50
-                                                                )
-                                                        else
-                                                                androidx.compose.ui.graphics.Color(
-                                                                        0xFFF44336
-                                                                ),
-                                                style = MaterialTheme.typography.labelLarge
-                                        )
-                                }
+                            Text(
+                                text = if (state.signatureValid) {
+                                    "UIDAI signature verified"
+                                } else {
+                                    "Signature could not be verified"
+                                },
+                                color = if (state.signatureValid) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                },
+                                style = MaterialTheme.typography.labelLarge
+                            )
                         }
+                    }
                 }
 
                 HorizontalDivider()
@@ -229,7 +217,7 @@ fun AadharCardForm(
                 var isUidVisible by remember { mutableStateOf(false) }
 
                 // Aadhaar Number Section
-                Text("Aadhaar Details", style = MaterialTheme.typography.titleMedium)
+                Text("Aadhaar details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
 
                 CardKeeperTextField(
                         value = state.uid,
@@ -275,7 +263,7 @@ fun AadharCardForm(
                 HorizontalDivider()
 
                 // Personal Details Section
-                Text("Personal Details", style = MaterialTheme.typography.titleMedium)
+                Text("Personal details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
 
                 CardKeeperTextField(
                         value = state.holderName,
@@ -309,7 +297,7 @@ fun AadharCardForm(
                 HorizontalDivider()
 
                 // Contact Details Section
-                Text("Contact Details", style = MaterialTheme.typography.titleMedium)
+                Text("Contact details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
 
                 CardKeeperTextField(
                         value = state.mobile,
@@ -336,7 +324,7 @@ fun AadharCardForm(
                 HorizontalDivider()
 
                 // Address Section
-                Text("Address", style = MaterialTheme.typography.titleMedium)
+                Text("Address", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
 
                 CardKeeperTextField(
                         value = state.address,

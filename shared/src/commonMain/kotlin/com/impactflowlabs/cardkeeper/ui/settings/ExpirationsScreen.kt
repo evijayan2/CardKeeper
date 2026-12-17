@@ -33,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.ui.viewmodel.DocumentExpiryItem
@@ -120,10 +119,10 @@ fun ExpirationsScreen(
 
 @Composable
 fun ExpiryCard(item: DocumentExpiryItem, onClick: () -> Unit) {
-    val badgeColor = when (item.status) {
-        ExpiryStatus.EXPIRED -> Color(0xFFD32F2F)
-        ExpiryStatus.EXPIRING_SOON -> Color(0xFFF57C00)
-        ExpiryStatus.EXPIRING_LATER -> Color(0xFFFBC02D)
+    val (badgeContainerColor, badgeContentColor) = when (item.status) {
+        ExpiryStatus.EXPIRED -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+        ExpiryStatus.EXPIRING_SOON -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        ExpiryStatus.EXPIRING_LATER -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     val statusText = when (item.status) {
@@ -134,7 +133,7 @@ fun ExpiryCard(item: DocumentExpiryItem, onClick: () -> Unit) {
 
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Row(
             modifier = Modifier.padding(16.dp).fillMaxWidth(),
@@ -142,21 +141,21 @@ fun ExpiryCard(item: DocumentExpiryItem, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = item.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(text = item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = item.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(text = "Expiry: ${item.expiryDateStr}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Surface(
-                color = badgeColor.copy(alpha = 0.2f),
+                color = badgeContainerColor,
                 shape = MaterialTheme.shapes.small
             ) {
                 Text(
                     text = statusText,
-                    color = badgeColor,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
+                    color = badgeContentColor,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }

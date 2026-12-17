@@ -1,11 +1,8 @@
 package com.impactflowlabs.cardkeeper.ui.search
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,9 +16,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.AccountBox
+import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -46,10 +49,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.data.model.SearchResult
+import com.impactflowlabs.cardkeeper.ui.common.VaultListItem
+import com.impactflowlabs.cardkeeper.ui.home.ExpirationBadge
 import com.impactflowlabs.cardkeeper.ui.viewmodel.SearchViewModel
 
 internal val SEARCH_CATEGORY_CHIPS = listOf("Finance", "Identity", "Travel", "Rewards")
@@ -291,7 +295,7 @@ fun SearchScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(filteredResults) { result ->
+                    items(filteredResults, key = { "${it.type}_${it.id}" }) { result ->
                         SearchResultItem(
                                 result = result,
                                 onClick = { onResultClick(result.id, result.type) }
@@ -321,33 +325,36 @@ fun CategoryBadge(label: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun SearchResultItem(result: SearchResult, onClick: () -> Unit) {
-    Card(
-            modifier =
-                    Modifier.fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .clickable(onClick = onClick),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                        text = result.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                )
-                Text(
-                        text = result.subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            CategoryBadge(label = formatCategoryBadgeLabel(result.type, result.originalType))
-        }
+    val normalizedType = (result.originalType ?: result.type)
+        .trim()
+        .uppercase()
+        .replace('-', '_')
+        .replace(' ', '_')
+    val fallbackIcon = when (normalizedType) {
+        "BANK_ACCOUNT" -> Icons.Filled.AccountBalance
+        "CREDIT_CARD", "DEBIT_CARD", "ATM_CARD" -> Icons.Filled.CreditCard
+        "DRIVER_LICENSE", "DRIVERS_LICENSE" -> Icons.Filled.DirectionsCar
+        "PASSPORT" -> Icons.Filled.AccountBox
+        "GIFT_CARD", "REWARD_CARD", "REWARDS_CARD", "LIBRARY_CARD", "MEMBERSHIP" -> Icons.Filled.CardGiftcard
+        "MEDICAL_INSURANCE", "DENTAL_INSURANCE", "EYE_INSURANCE", "VISION_INSURANCE",
+        "INSURANCE_MEDICAL", "INSURANCE_DENTAL", "INSURANCE_EYE" -> Icons.Filled.MedicalServices
+        "CUSTOM_CARD", "CUSTOM" -> Icons.Filled.Description
+        else -> Icons.Filled.Badge
     }
+    val categoryLabel = formatCategoryBadgeLabel(result.type, result.originalType)
+
+    VaultListItem(
+        title = result.title,
+        subtitle = result.subtitle.takeIf { it.isNotBlank() },
+        secondaryText = result.secondaryText,
+        fallbackIcon = fallbackIcon,
+        iconContentDescription = "$categoryLabel ${result.title}",
+        imagePath = result.logoUrl,
+        onClick = onClick,
+        trailingBadge = {
+            if (!result.expiryDate.isNullOrBlank()) {
+                ExpirationBadge(expiryDateStr = result.expiryDate)
+            }
+        }
+    )
 }

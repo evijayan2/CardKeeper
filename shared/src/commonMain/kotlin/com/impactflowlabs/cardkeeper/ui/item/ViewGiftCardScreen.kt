@@ -185,7 +185,8 @@ fun ViewGiftCardScreen(
                             ) {
                                 Text(
                                     if (!card.qrCode.isNullOrEmpty()) "QR Code" else "Barcode", 
-                                    style = MaterialTheme.typography.labelSmall
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             
@@ -223,20 +224,26 @@ fun ViewGiftCardScreen(
 
                 // 3. Details Card
                 if (card.cardNumber.isNotBlank() || !card.pin.isNullOrEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (card.cardNumber.isNotBlank()) {
-                            MaskedFieldRow(
-                                label = "Gift Card Code",
-                                value = card.cardNumber,
-                                onCopy = { raw -> onCopyContent(raw, "Gift Card Code") }
-                            )
-                        }
-                        if (!card.pin.isNullOrEmpty()) {
-                            MaskedFieldRow(
-                                label = "PIN",
-                                value = card.pin!!,
-                                onCopy = { raw -> onCopyContent(raw, "PIN") }
-                            )
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("Card details", style = MaterialTheme.typography.titleSmall)
+                            if (card.cardNumber.isNotBlank()) {
+                                MaskedFieldRow(
+                                    label = "Gift Card Code",
+                                    value = card.cardNumber,
+                                    onCopy = { raw -> onCopyContent(raw, "Gift Card Code") }
+                                )
+                            }
+                            if (!card.pin.isNullOrEmpty()) {
+                                MaskedFieldRow(
+                                    label = "PIN",
+                                    value = card.pin!!,
+                                    onCopy = { raw -> onCopyContent(raw, "PIN") }
+                                )
+                            }
                         }
                     }
                 }
@@ -245,7 +252,7 @@ fun ViewGiftCardScreen(
                 if (!card.notes.isNullOrEmpty()) {
                     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Text("Notes", style = MaterialTheme.typography.labelSmall)
+                            Text("Notes", style = MaterialTheme.typography.titleSmall)
                             Text(text = card.notes, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -253,7 +260,7 @@ fun ViewGiftCardScreen(
 
                 // 5. Images Thumbnail Row
                 if (shouldShowCardImagePair(card.frontImagePath, card.backImagePath)) {
-                    Text("Card Images", style = MaterialTheme.typography.titleMedium)
+                    Text("Card images", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                     CardImagePair(
                         frontImagePath = card.frontImagePath,
                         backImagePath = card.backImagePath,

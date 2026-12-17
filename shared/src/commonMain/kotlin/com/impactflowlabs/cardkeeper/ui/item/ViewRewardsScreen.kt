@@ -225,7 +225,7 @@ fun ViewRewardsScreen(
 
                 // Card Images
                 if (shouldShowCardImagePair(rc.frontImagePath, rc.backImagePath)) {
-                    Text("Card Images", style = MaterialTheme.typography.titleMedium)
+                    Text("Card images", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                     CardImagePair(
                         frontImagePath = rc.frontImagePath,
                         backImagePath = rc.backImagePath,
@@ -325,8 +325,8 @@ private fun DetailRow(
             modifier = Modifier.size(24.dp)
         )
         Column {
-            Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-            Text(text = value, style = MaterialTheme.typography.bodyLarge)
+            Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
         }
         if (onAction != null) {
             Spacer(modifier = Modifier.weight(1f))
