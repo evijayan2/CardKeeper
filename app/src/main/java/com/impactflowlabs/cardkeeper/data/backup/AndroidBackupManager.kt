@@ -253,7 +253,7 @@ class AndroidBackupManager(
                             }
 
                             // 3. Clear Existing Data & Insert New Data
-                            restoreRepositories(rewriteRestoredImagePaths(backupData!!, destDir))
+                            restoreRepositories(rewriteRestoredImagePaths(backupData, destDir))
 
                         } finally {
                             tempDir.deleteRecursively()

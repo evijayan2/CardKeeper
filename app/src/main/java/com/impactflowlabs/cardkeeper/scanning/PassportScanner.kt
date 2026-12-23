@@ -239,7 +239,7 @@ class PassportScanner {
                     sex = sex,
                     dateOfExpiry = formatDate(expiryRaw, dateFormatType)
             )
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             return null
         }
     }
@@ -251,7 +251,7 @@ class PassportScanner {
         val dd = yymmdd.substring(4, 6)
         // Simple pivot for year: if > 50 assume 19xx, else 20xx
         val yearPrefix = if (yy.toInt() > 50) "19" else "20"
-        val dmt = "${yearPrefix}${yy}-${mm}-${dd}"
+        val dmt = "${yearPrefix}${yy}-$mm-$dd"
         return DateNormalizer.normalize(dmt, dateFormatType = dateFormatType)
     }
 
@@ -260,7 +260,7 @@ class PassportScanner {
         var motherName: String? = null
         var spouseName: String? = null
         var fileNumber: String? = null
-        var addressBuffer = StringBuilder()
+        val addressBuffer = StringBuilder()
 
         // State tracking for multi-line values
         var expectingFatherName = false

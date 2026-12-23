@@ -24,11 +24,8 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
         
-        System.out.println("CardKeeperUI: MainActivity onCreate called")
-
         if (com.impactflowlabs.cardkeeper.util.KeyManager.cachedPassphrase == null) {
             if (com.impactflowlabs.cardkeeper.util.KeyManager.isKeyCreated(this)) {
-                System.out.println("CardKeeperUI: MainActivity: Redirection to AuthActivity")
                 startActivity(android.content.Intent(this, AuthActivity::class.java))
                 finish()
                 return
@@ -90,8 +87,6 @@ private fun CardKeeperApp() {
     val userPreferencesRepository = (context.applicationContext as CardKeeperApplication).container.userPreferencesRepository
     val themeMode by userPreferencesRepository.themeMode.collectAsState(initial = "SYSTEM")
     
-    println("CardKeeperUI: CardKeeperApp Composing. Theme: $themeMode")
-
     val useDarkTheme = when (themeMode) {
         "DARK" -> true
         "LIGHT" -> false

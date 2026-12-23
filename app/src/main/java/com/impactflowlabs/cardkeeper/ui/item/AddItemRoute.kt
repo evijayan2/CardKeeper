@@ -126,7 +126,6 @@ fun AddItemRoute(
                 is GreenCard -> selectedCategory = 4
                 is AadharCard -> selectedCategory = 5
                 is GiftCard -> selectedCategory = 6
-                is GiftCard -> selectedCategory = 6
                 is PanCard -> selectedCategory = 7
                 is InsuranceCard -> selectedCategory = 8
                 is CustomCard -> selectedCategory = 9
@@ -356,10 +355,8 @@ fun AddItemRoute(
     val onSave: () -> Unit = {
         scope.launch {
             try {
-                println("CardKeeperUI: Starting save operation for category: $selectedCategory")
                 when (selectedCategory) {
                     0 -> {
-                        println("CardKeeperUI: Saving Financial Account")
                         val acc = FinancialAccount(
                             id = if (documentId != null && (typeForLookup == "financial" || typeForLookup == "rewards")) documentId else 0,
                             type = financialState.type,
@@ -387,10 +384,8 @@ fun AddItemRoute(
                             linkedPhoneNumber = null
                         )
                         viewModel.saveFinancialAccount(acc, organizationFolder, organizationTags)
-                        println("CardKeeperUI: Financial Account saved successfully")
                     }
                     3 -> {
-                        println("CardKeeperUI: Saving Reward Card")
                         val rc = RewardCard(
                             id = if (documentId != null && typeForLookup == "rewards") documentId else 0,
                             name = rewardsState.institution,
@@ -404,10 +399,8 @@ fun AddItemRoute(
                             notes = rewardsState.notes.ifBlank { null }
                         )
                         viewModel.saveRewardCard(rc, organizationFolder, organizationTags)
-                        println("CardKeeperUI: Reward Card saved successfully")
                     }
                     1 -> {
-                        println("CardKeeperUI: Saving Identity Document")
                         val doc = IdentityDocument(
                             id = if (documentId != null && typeForLookup == "identity") documentId else 0,
                             type = identityState.type,
@@ -428,12 +421,9 @@ fun AddItemRoute(
                             endorsements = identityState.endorsements,
                             issuingAuthority = identityState.issuingAuthority
                         )
-                        println("CardKeeperUI: Identity doc created: id=${doc.id}, type=${doc.type}, number=${doc.docNumber}")
                         viewModel.saveIdentityDocument(doc, organizationFolder, organizationTags)
-                        println("CardKeeperUI: Identity Document saved successfully")
                     }
                     2 -> {
-                        println("CardKeeperUI: Saving Passport")
                         val p = Passport(
                             id = if (documentId != null && typeForLookup == "passport") documentId else 0,
                             passportNumber = passportState.passportNumber,
@@ -457,10 +447,8 @@ fun AddItemRoute(
                             authority = passportState.authority
                         )
                         viewModel.savePassport(p, organizationFolder, organizationTags)
-                        println("CardKeeperUI: Passport saved successfully")
                     }
                     4 -> {
-                        println("CardKeeperUI: Saving Green Card")
                         val gc = GreenCard(
                             id = if (documentId != null && typeForLookup == "greencard") documentId else 0,
                             surname = greenCardState.surname,
@@ -475,12 +463,9 @@ fun AddItemRoute(
                             frontImagePath = greenCardState.frontPath,
                             backImagePath = greenCardState.backPath
                         )
-                        println("CardKeeperUI: Green Card created: id=${gc.id}, number=${gc.uscisNumber}")
                         viewModel.saveGreenCard(gc, organizationFolder, organizationTags)
-                        println("CardKeeperUI: Green Card saved successfully")
                     }
                     5 -> {
-                        println("CardKeeperUI: Saving Aadhar Card")
                         val ac = AadharCard(
                             id = if (documentId != null && typeForLookup == "aadhar") documentId else 0,
                             uid = aadharCardState.uid.ifBlank { null },
@@ -504,10 +489,8 @@ fun AddItemRoute(
                             digitalSignature = aadharCardState.digitalSignature
                         )
                         viewModel.saveAadharCard(ac, organizationFolder, organizationTags)
-                        println("CardKeeperUI: Aadhar Card saved successfully")
                     }
                     6 -> {
-                        println("CardKeeperUI: Saving Gift Card")
                         val gc = GiftCard(
                             id = if (documentId != null && typeForLookup == "giftcard") documentId else 0,
                             providerName = giftCardState.providerName,
@@ -522,10 +505,8 @@ fun AddItemRoute(
                             qrCode = giftCardState.qrCode
                         )
                         viewModel.saveGiftCard(gc, organizationFolder, organizationTags)
-                        println("CardKeeperUI: Gift Card saved successfully")
                     }
                     7 -> {
-                        println("CardKeeperUI: Saving PAN Card")
                         val pc = PanCard(
                             id = if (documentId != null && typeForLookup == "pancard") documentId else 0,
                             panNumber = panCardState.panNumber,
@@ -536,10 +517,8 @@ fun AddItemRoute(
                             backImagePath = panCardState.backPath
                         )
                         viewModel.savePanCard(pc, organizationFolder, organizationTags)
-                        println("CardKeeperUI: PAN Card saved successfully")
                     }
                     8 -> {
-                        println("CardKeeperUI: Saving Insurance Card")
                         val ic = InsuranceCard(
                             id = if (documentId != null && typeForLookup == "insurance") documentId else 0,
                             providerName = insuranceState.providerName,
@@ -557,10 +536,8 @@ fun AddItemRoute(
                             notes = insuranceState.notes.ifBlank { null }
                         )
                         viewModel.saveInsuranceCard(ic, organizationFolder, organizationTags)
-                        println("CardKeeperUI: Insurance Card saved successfully")
                     }
                     9 -> {
-                        println("CardKeeperUI: Saving Custom Card")
                         if (!customCardState.validate()) {
                             com.impactflowlabs.cardkeeper.ui.common.SnackbarManager.showMessage("Title is required")
                             return@launch
@@ -582,13 +559,10 @@ fun AddItemRoute(
                             name = customCardState.name.ifBlank { null }
                         )
                         viewModel.saveCustomCard(cc, organizationFolder, organizationTags)
-                        println("CardKeeperUI: Custom Card saved successfully")
                     }
                 }
-                println("CardKeeperUI: Save complete, navigating back")
                 navigateBack(categoryToReturn) // Land on the tab that owns the saved item
             } catch (e: Exception) {
-                println("CardKeeperUI: SAVE FAILED - Exception: ${e.message}")
                 e.printStackTrace()
                 com.impactflowlabs.cardkeeper.ui.common.SnackbarManager.showMessage("Save failed: ${e.message}")
                 // Still navigate back even on failure to prevent stuck screen

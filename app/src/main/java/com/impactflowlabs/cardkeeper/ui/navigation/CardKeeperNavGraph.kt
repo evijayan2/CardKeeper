@@ -4,7 +4,6 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -40,10 +39,6 @@ object CardKeeperDestinations {
 
 @Composable
 fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
-    println("CardKeeperUI: CardKeeperNavHost RECOMPOSING")
-    SideEffect {
-        println("CardKeeperUI: CardKeeperNavHost SideEffect - current destination: ${navController.currentDestination?.route}")
-    }
     NavHost(
             navController = navController,
             startDestination = "home",
@@ -134,9 +129,7 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val searchViewModel: com.impactflowlabs.cardkeeper.ui.viewmodel.SearchViewModel = androidx.lifecycle.viewmodel.compose.viewModel(factory = com.impactflowlabs.cardkeeper.ui.viewmodel.AppViewModelProvider.Factory)
             com.impactflowlabs.cardkeeper.ui.search.SearchRoute(
                     onNavigateBack = { 
-                    println("CardKeeperUI: AddItemRoute calling popBackStack")
                     navController.popBackStack()
-                    println("CardKeeperUI: popBackStack completed")
                 },
                     onResultClick = { id, type ->
                         val route =
