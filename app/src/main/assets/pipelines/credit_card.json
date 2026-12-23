@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "extractions": {
+    "card_number": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b(?:\\d[ -]*?){13,19}\\b", "strip": "[ -]" },
+        { "op": "validate", "rule": "luhn" }
+      ]
+    },
+    "cvv": {
+      "steps": [
+        {
+          "op": "crop",
+          "anchor": "CVV",
+          "aliases": ["CVC", "CID", "CVV2", "CVC2"],
+          "paddingPx": 8,
+          "expandRightFactor": 3.0
+        },
+        { "op": "threshold", "value": 180 },
+        { "op": "ocr", "engine": "mlkit_text", "scope": "working" },
+        { "op": "regex", "pattern": "\\b[0-9]{3,4}\\b" },
+        { "op": "validate", "rule": "regex", "pattern": "^[0-9]{3,4}$" },
+        { "op": "reject_if", "rule": "equals_suffix", "refField": "card_number", "length": 4 }
+      ],
+      "fallback": {
+        "onStepFail": "validate",
+        "override": { "stepIndex": 0, "paddingPx": 12 }
+      },
+      "maxRetries": 1
+    }
+  }
+}
