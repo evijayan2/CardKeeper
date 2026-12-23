@@ -33,7 +33,6 @@ class PanCardScanner {
             recognizer.process(image)
                 .addOnSuccessListener { visionText ->
                     val text = visionText.text
-                    Log.d("PanCardScanner", "Raw OCR Text: $text")
 
                     var panNumber = ""
                     var holderName = ""
@@ -43,42 +42,37 @@ class PanCardScanner {
                     // Extract PAN number
                     panPattern.find(text)?.let { match ->
                         panNumber = match.value
-                        Log.d("PanCardScanner", "Found PAN: $panNumber")
                     }
 
                     // Extract DOB
                     datePattern.find(text)?.let { match ->
                         dob = match.value
-                        Log.d("PanCardScanner", "Found DOB: $dob")
                     }
 
                     // Extract names (more complex heuristic)
                     val lines = visionText.textBlocks.flatMap { it.lines }.map { it.text }
-                    
+
                     for (i in lines.indices) {
                         val line = lines[i].uppercase()
-                        
+
                         // Look for "Name" field
                         if (line.contains("NAME") && i + 1 < lines.size) {
                             if (holderName.isEmpty() && !line.contains("FATHER")) {
-                                // Next line is likely the holder name
                                 holderName = lines[i + 1].trim()
-                                Log.d("PanCardScanner", "Found Holder Name: $holderName")
                             }
                         }
-                        
+
                         // Look for "Father's Name" field
-                        if ((line.contains("FATHER") || line.contains("FATHER'S NAME")) && 
+                        if ((line.contains("FATHER") || line.contains("FATHER'S NAME")) &&
                             i + 1 < lines.size) {
                             fatherName = lines[i + 1].trim()
-                            Log.d("PanCardScanner", "Found Father Name: $fatherName")
                         }
                     }
 
                     // Alternative: Look for capitalized names not containing keywords
                     if (holderName.isEmpty()) {
                         for (line in lines) {
-                            if (line.matches(Regex("^[A-Z ]{5,}$")) && 
+                            if (line.matches(Regex("^[A-Z ]{5,}$")) &&
                                 line.length > 5 &&
                                 !line.contains("INCOME") &&
                                 !line.contains("TAX") &&
@@ -87,10 +81,9 @@ class PanCardScanner {
                                 !line.contains("GOVERNMENT") &&
                                 !line.contains("PERMANENT") &&
                                 !line.contains("ACCOUNT") &&
-                                panNumber.isNotEmpty() && 
+                                panNumber.isNotEmpty() &&
                                 !line.contains(panNumber)) {
                                 holderName = line.trim()
-                                Log.d("PanCardScanner", "Found Name (heuristic): $holderName")
                                 break
                             }
                         }
@@ -104,13 +97,12 @@ class PanCardScanner {
                         rawText = text
                     )
 
-                    Log.d("PanCardScanner", "Scan Result: $result")
                     if (cont.isActive) {
                         cont.resume(result)
                     }
                 }
                 .addOnFailureListener { e ->
-                    Log.e("PanCardScanner", "OCR failed", e)
+                    Log.e("PanCardScanner", "OCR failed: ${e.javaClass.simpleName}")
                     if (cont.isActive) {
                         cont.resume(PanCardScanResult())
                     }

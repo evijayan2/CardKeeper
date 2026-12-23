@@ -78,7 +78,7 @@ object BinaryThresholdOp {
             val r = Color.red(pixel)
             val g = Color.green(pixel)
             val b = Color.blue(pixel)
-            val luminance = (0.299 * r + 0.587 * g + 0.114 * b).toInt()
+            val luminance = (77 * r + 150 * g + 29 * b) shr 8
             pixels[i] = if (luminance >= clampedThreshold) Color.WHITE else Color.BLACK
         }
 

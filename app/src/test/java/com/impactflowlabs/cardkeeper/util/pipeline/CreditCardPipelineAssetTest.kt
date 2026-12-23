@@ -77,4 +77,16 @@ class CreditCardPipelineAssetTest {
         assertThat(RegexExtractor.extractAll("JPMorgan", issuerRegex))
             .contains("JPMorgan")
     }
+
+    @Test
+    fun `expiry fallback explicitly triggers on regex failure and card_number avoids duplicate pattern`() {
+        val expiryFallback = spec.extractions.getValue("expiry_date").fallback!!
+        assertThat(expiryFallback.onStepFail).isEqualTo("regex")
+
+        val panRegex = spec.extractions.getValue("card_number")
+            .steps.filterIsInstance<PipelineStep.RegexMatch>().single()
+        assertThat(panRegex.resolvedPatterns()).hasSize(1)
+        assertThat(RegexExtractor.extractAll("4532 0151 1283 0366", panRegex))
+            .containsExactly("4532015112830366")
+    }
 }

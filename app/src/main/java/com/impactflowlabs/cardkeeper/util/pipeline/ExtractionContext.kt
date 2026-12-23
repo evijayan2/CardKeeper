@@ -27,12 +27,16 @@ class ExtractionContext {
     var cachedFullFrameText: Text? = null
         private set
 
+    var cachedOrderedLines: List<String> = emptyList()
+        private set
+
     private val _extractedFields = mutableMapOf<String, String>()
     val extractedFields: Map<String, String> get() = _extractedFields
 
     fun updateFrame(bitmap: Bitmap?, fullFrameText: Text?) {
         sourceBitmap = bitmap
         cachedFullFrameText = fullFrameText
+        cachedOrderedLines = fullFrameText?.let { OcrTextLayoutOp.orderedLines(it) } ?: emptyList()
     }
 
     fun putField(fieldId: String, value: String) {
@@ -42,6 +46,7 @@ class ExtractionContext {
     fun clearFrame() {
         sourceBitmap = null
         cachedFullFrameText = null
+        cachedOrderedLines = emptyList()
     }
 
     fun resetSession() {

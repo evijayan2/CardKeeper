@@ -61,13 +61,17 @@ class AndroidPipelineInterpreter(
         if (primaryOutcome.value != null) return primaryOutcome.value
 
         val fallback = pipeline.fallback ?: return null
-        val maxRetries = pipeline.maxRetries.coerceIn(0, 3)
+        // Hard guard: at most 1 declarative fallback pass to prevent infinite retry loops.
+        val maxRetries = pipeline.maxRetries.coerceIn(0, 1)
         if (maxRetries == 0) return null
 
         val failedOp = primaryOutcome.failedOp
-        val shouldRetry = failedOp == fallback.onStepFail ||
-            (fallback.onStepFail == "validate" && (failedOp == "validate" || failedOp == "reject_if" || failedOp == "regex")) ||
-            (fallback.onStepFail == "crop" && (failedOp == "crop" || failedOp == "ocr" || failedOp == "validate" || failedOp == "reject_if"))
+        val shouldRetry = when (fallback.onStepFail) {
+            failedOp -> true
+            "validate" -> failedOp in VALIDATE_FALLBACK_TRIGGERS
+            "crop" -> failedOp in CROP_FALLBACK_TRIGGERS
+            else -> false
+        }
 
         if (!shouldRetry) return null
 
@@ -140,21 +144,29 @@ class AndroidPipelineInterpreter(
                     }
 
                     is PipelineStep.Ocr -> {
-                        val fullText = if (step.scope.equals("full", ignoreCase = true)) {
-                            context.cachedFullFrameText
+                        val useCachedFullFrame = step.scope.equals("full", ignoreCase = true) ||
+                            (workingBitmap == null && context.cachedFullFrameText != null)
+                        if (useCachedFullFrame) {
+                            val lines = context.cachedOrderedLines
+                            if (lines.isEmpty()) {
+                                passed = false
+                            } else {
+                                workingLines = lines
+                                candidates = listOf(lines.joinToString("\n"))
+                            }
                         } else {
                             val targetBitmap = workingBitmap ?: context.sourceBitmap
-                            if (targetBitmap != null) {
+                            val fullText = if (targetBitmap != null) {
                                 textRecognizer.process(InputImage.fromBitmap(targetBitmap, 0)).await()
                             } else {
                                 null
                             }
-                        }
-                        if (fullText == null || fullText.text.isNullOrBlank()) {
-                            passed = false
-                        } else {
-                            workingLines = OcrTextLayoutOp.orderedLines(fullText)
-                            candidates = listOf(workingLines.joinToString("\n"))
+                            if (fullText == null || fullText.text.isNullOrBlank()) {
+                                passed = false
+                            } else {
+                                workingLines = OcrTextLayoutOp.orderedLines(fullText)
+                                candidates = listOf(workingLines.joinToString("\n"))
+                            }
                         }
                     }
 
@@ -166,7 +178,8 @@ class AndroidPipelineInterpreter(
                             workingLines = PositionFilterOp.filterLines(
                                 fullText = fullText,
                                 bitmapHeight = context.sourceBitmap?.height,
-                                region = step.region
+                                region = step.region,
+                                cachedLines = context.cachedOrderedLines
                             )
                             candidates = workingLines
                             passed = workingLines.isNotEmpty()
@@ -261,5 +274,10 @@ class AndroidPipelineInterpreter(
                 }
             }
         }
+    }
+
+    private companion object {
+        val VALIDATE_FALLBACK_TRIGGERS = setOf("validate", "reject_if", "regex")
+        val CROP_FALLBACK_TRIGGERS = setOf("crop", "ocr", "regex", "validate", "reject_if")
     }
 }

@@ -1,5 +1,33 @@
 package com.impactflowlabs.cardkeeper.pipeline
 
+import kotlin.concurrent.Volatile
+
+private const val MAX_REGEX_CACHE_SIZE = 64
+
+private data class RegexKey(val pattern: String, val ignoreCase: Boolean)
+
+/**
+ * Lock-free bounded cache for compiled regexes using copy-on-write immutable map swaps.
+ */
+private object CompiledRegexCache {
+    @Volatile
+    private var cache: Map<RegexKey, Regex> = emptyMap()
+
+    fun get(pattern: String, ignoreCase: Boolean = false): Regex {
+        val key = RegexKey(pattern, ignoreCase)
+        cache[key]?.let { return it }
+
+        val compiled = if (ignoreCase) Regex(pattern, RegexOption.IGNORE_CASE) else Regex(pattern)
+        val current = cache
+        cache = if (current.size >= MAX_REGEX_CACHE_SIZE) {
+            mapOf(key to compiled)
+        } else {
+            current + (key to compiled)
+        }
+        return compiled
+    }
+}
+
 object LuhnValidator {
     fun isValid(rawDigits: String): Boolean {
         if (rawDigits.length !in 13..19 || !rawDigits.all { it.isDigit() }) {
@@ -35,9 +63,34 @@ object BinLookupEvaluator {
         val declarationOrder: Int
     )
 
+    private data class CompiledRanges(
+        val source: Map<String, List<String>>,
+        val rules: List<BinRule>
+    )
+
+    @Volatile
+    private var lastCompiled: CompiledRanges? = null
+
     fun resolve(cardNumber: String, ranges: Map<String, List<String>>): String? {
         val digits = cardNumber.filter { it.isDigit() }
         if (digits.isEmpty()) return null
+
+        val sortedRules = getCompiledRules(ranges)
+        for (rule in sortedRules) {
+            if (digits.length < rule.prefixLength) continue
+            val prefixNum = digits.substring(0, rule.prefixLength).toLongOrNull() ?: continue
+            if (prefixNum in rule.start..rule.end) {
+                return rule.scheme
+            }
+        }
+        return null
+    }
+
+    private fun getCompiledRules(ranges: Map<String, List<String>>): List<BinRule> {
+        val cached = lastCompiled
+        if (cached != null && cached.source == ranges) {
+            return cached.rules
+        }
 
         val compiled = mutableListOf<BinRule>()
         var order = 0
@@ -65,15 +118,8 @@ object BinLookupEvaluator {
         val sortedRules = compiled.sortedWith(
             compareByDescending<BinRule> { it.prefixLength }.thenBy { it.declarationOrder }
         )
-
-        for (rule in sortedRules) {
-            if (digits.length < rule.prefixLength) continue
-            val prefixNum = digits.substring(0, rule.prefixLength).toLongOrNull() ?: continue
-            if (prefixNum in rule.start..rule.end) {
-                return rule.scheme
-            }
-        }
-        return null
+        lastCompiled = CompiledRanges(ranges, sortedRules)
+        return sortedRules
     }
 }
 
@@ -82,13 +128,12 @@ object RegexExtractor {
         val patterns = step.resolvedPatterns()
         if (patterns.isEmpty()) return emptyList()
 
-        val options = if (step.caseInsensitive) setOf(RegexOption.IGNORE_CASE) else emptySet()
-        val stripRegex = step.strip?.let { Regex(it) }
+        val stripRegex = step.strip?.let { CompiledRegexCache.get(it) }
         val normalizedLookup = step.normalizeMap.entries.associate { (k, v) -> k.uppercase() to v }
 
         val results = linkedSetOf<String>()
         for (pat in patterns) {
-            val regex = Regex(pat, options)
+            val regex = CompiledRegexCache.get(pat, step.caseInsensitive)
             for (match in regex.findAll(text)) {
                 val raw = if (step.captureGroup in 1 until match.groupValues.size) {
                     match.groupValues[step.captureGroup]
@@ -114,6 +159,8 @@ object RegexExtractor {
 }
 
 object ValidateEvaluator {
+    private val WHITESPACE_REGEX = Regex("\\s+")
+
     fun isValid(
         candidate: String,
         step: PipelineStep.Validate,
@@ -125,7 +172,7 @@ object ValidateEvaluator {
             "regex" -> {
                 val pattern = step.pattern
                     ?: throw UnsupportedPipelineException("Validate rule 'regex' requires a pattern.")
-                Regex(pattern).matches(candidate)
+                CompiledRegexCache.get(pattern).matches(candidate)
             }
 
             "length_by_type" -> {
@@ -148,7 +195,7 @@ object ValidateEvaluator {
                 if (step.minLength != null && trimmed.length < step.minLength) return false
                 if (step.maxLength != null && trimmed.length > step.maxLength) return false
                 if (step.noDigits && trimmed.any { it.isDigit() }) return false
-                val words = trimmed.split(Regex("\\s+")).filter { it.isNotEmpty() }
+                val words = trimmed.split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
                 if (step.minWords != null && words.size < step.minWords) return false
                 if (step.maxWords != null && words.size > step.maxWords) return false
                 true
@@ -179,15 +226,14 @@ object RejectIfEvaluator {
                 val candDigits = candidate.filter { it.isDigit() }
                 val refDigits = refValue.filter { it.isDigit() }
                 if (candDigits.isNotEmpty() && refDigits.isNotEmpty()) {
-                    candDigits == refDigits || refDigits.contains(candDigits) && candDigits.length >= 12
+                    candDigits == refDigits || (refDigits.contains(candDigits) && candDigits.length >= 12)
                 } else {
                     candidate.equals(refValue, ignoreCase = true)
                 }
             }
 
             "matches_any" -> {
-                val options = if (step.caseInsensitive) setOf(RegexOption.IGNORE_CASE) else emptySet()
-                step.patterns.any { pat -> Regex(pat, options).containsMatchIn(candidate) }
+                step.patterns.any { pat -> CompiledRegexCache.get(pat, step.caseInsensitive).containsMatchIn(candidate) }
             }
 
             "substring_of", "contained_in" -> {

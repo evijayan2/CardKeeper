@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -184,6 +185,9 @@ fun AddItemRoute(
     }
     val scanner = remember { GmsDocumentScanning.getClient(scannerOptions) }
     val paymentScanner = remember { PaymentCardScanner(context.applicationContext) }
+    DisposableEffect(paymentScanner) {
+        onDispose { paymentScanner.close() }
+    }
     val rewardsScanner = remember { RewardsScanner() }
     val identityScanner = remember { IdentityScanner() }
     val driverLicenseScanner = remember { DriverLicenseScanner() }

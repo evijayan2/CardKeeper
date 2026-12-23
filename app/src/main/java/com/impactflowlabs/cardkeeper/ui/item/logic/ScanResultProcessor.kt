@@ -93,14 +93,7 @@ class ScanResultProcessor(
                 financialState.backPath = path
                 financialState.hasBackImage = true
                 val details = paymentScanner.scan(bitmap)
-                if (financialState.number.isEmpty()) financialState.number = details.number
-                if (financialState.expiry.isEmpty()) financialState.expiry = details.expiryDate
-                if (financialState.cvv.isEmpty()) financialState.cvv = details.securityCode
-                if (financialState.network.isEmpty()) financialState.network = details.scheme
-                if (financialState.holder.isEmpty()) financialState.holder = details.ownerName
-                if (financialState.institution.isEmpty()) financialState.institution = details.bankName
-                if (financialState.accName.isEmpty()) financialState.accName = details.corporateName
-                if (financialState.contact.isEmpty()) financialState.contact = details.phoneNumber
+                applyCardDetails(financialState, details)
             }
             3 -> {
                 rewardsState.backPath = path
@@ -229,37 +222,11 @@ class ScanResultProcessor(
                     if (details.ifscCode.isNotEmpty()) financialState.ifsc = details.ifscCode
                     if (details.holderName.isNotEmpty()) financialState.holder = details.holderName
                 } else {
+                    // Start a fresh session on front scans so stale fields from a prior card never bleed through.
+                    paymentScanner.resetSession()
                     val details = paymentScanner.scan(bitmap)
-                android.util.Log.d("ScanResultProcessor", "Received Details: $details")
-                
-                if (financialState.number.isEmpty()) financialState.number = details.number
-                if (financialState.expiry.isEmpty()) financialState.expiry = details.expiryDate
-                if (financialState.holder.isEmpty()) {
-                    financialState.holder = details.ownerName
-                    android.util.Log.d("ScanResultProcessor", "Mapped Holder: ${details.ownerName}")
+                    applyCardDetails(financialState, details)
                 }
-                if (financialState.institution.isEmpty()) financialState.institution = details.bankName
-                if (financialState.accName.isEmpty()) financialState.accName = details.corporateName
-                
-                // Map Scheme (Network)
-                if (details.scheme.isNotEmpty() && details.scheme != "Unknown") {
-                     android.util.Log.d("ScanResultProcessor", "Mapping Network: ${details.scheme} (Old: ${financialState.network})")
-                     financialState.network = details.scheme
-                }
-                
-                // Map Card Type
-                if (details.cardType.equals("Debit", ignoreCase = true)) {
-                    financialState.type = AccountType.DEBIT_CARD
-                } else if (details.cardType.equals("Credit", ignoreCase = true)) {
-                    financialState.type = AccountType.CREDIT_CARD
-                }
-                if (financialState.cvv.isEmpty()) {
-                    financialState.cvv = details.securityCode
-                }
-                if (financialState.contact.isEmpty()) {
-                    financialState.contact = details.phoneNumber
-                }
-            }
             }
             3 -> {
                 rewardsState.frontPath = path
@@ -353,8 +320,7 @@ class ScanResultProcessor(
                 insuranceState.hasFrontImage = true
                 
                 val details = insuranceCardScanner.scan(bitmap)
-                android.util.Log.d("ScanResultProcessor", "Insurance Card Scanned: $details")
-                
+
                 if (details.providerName.isNotEmpty()) insuranceState.providerName = details.providerName
                 if (details.memberId.isNotEmpty()) insuranceState.memberId = details.memberId
                 if (details.groupNumber.isNotEmpty()) insuranceState.groupNumber = details.groupNumber
@@ -363,13 +329,36 @@ class ScanResultProcessor(
                 if (details.policyHolderName.isNotEmpty()) insuranceState.policyHolderName = details.policyHolderName
                 if (details.rawText.isNotEmpty() && insuranceState.notes.isEmpty()) {
                     // Maybe put raw text in notes if debug mode, or just leave empty?
-                    // insuranceState.notes = "Scanned Text:\n${details.rawText}" 
+                    // insuranceState.notes = "Scanned Text:\n${details.rawText}"
                 }
             }
             9 -> {
                 customCardState.frontPath = path
                 customCardState.hasFrontImage = true
             }
+        }
+    }
+
+    private fun applyCardDetails(
+        financialState: FinancialFormState,
+        details: com.impactflowlabs.cardkeeper.util.CardDetails
+    ) {
+        if (financialState.number.isEmpty()) financialState.number = details.number
+        if (financialState.expiry.isEmpty()) financialState.expiry = details.expiryDate
+        if (financialState.cvv.isEmpty()) financialState.cvv = details.securityCode
+        if (financialState.holder.isEmpty()) financialState.holder = details.ownerName
+        if (financialState.institution.isEmpty()) financialState.institution = details.bankName
+        if (financialState.accName.isEmpty()) financialState.accName = details.corporateName
+        if (financialState.contact.isEmpty()) financialState.contact = details.phoneNumber
+
+        if (financialState.network.isEmpty() && details.scheme.isNotEmpty() && details.scheme != "Unknown") {
+            financialState.network = details.scheme
+        }
+
+        if (details.cardType.equals("Debit", ignoreCase = true)) {
+            financialState.type = AccountType.DEBIT_CARD
+        } else if (details.cardType.equals("Credit", ignoreCase = true)) {
+            financialState.type = AccountType.CREDIT_CARD
         }
     }
 }

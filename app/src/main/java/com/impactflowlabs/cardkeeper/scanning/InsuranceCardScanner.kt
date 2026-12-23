@@ -36,7 +36,6 @@ class InsuranceCardScanner {
         return try {
             val result = textRecognizer.process(image).await()
             val fullText = result.text
-            Log.d(TAG, "=== Full OCR Text ===\n$fullText\n=====================")
 
             val lines = fullText.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
 
@@ -62,8 +61,6 @@ class InsuranceCardScanner {
             // 6. Extract Policy Holder Name
             // Look for "Name", "Subscriber Name"
             val policyHolderName = extractField(lines, listOf("Name", "Member Name", "Subscriber"), false)
-
-            Log.d(TAG, "Extracted: Provider=$providerName, ID=$memberId, Group=$groupNumber, Policy=$policyNumber, Plan=$planName")
 
             InsuranceCardDetails(
                 providerName = providerName,

@@ -30,69 +30,73 @@ class AadharTextAnalyzer(
             val rotationDegrees = imageProxy.imageInfo.rotationDegrees
             val inputImage = InputImage.fromMediaImage(mediaImage, rotationDegrees)
 
-            analyze(inputImage) { details ->
-                val finalDetails = details.copy(capturedImage = imageProxy.toBitmap())
-                onResult(finalDetails)
-                imageProxy.close()
-            }
+            analyze(
+                image = inputImage,
+                onResult = { details ->
+                    val bitmap = try {
+                        imageProxy.toBitmap()
+                    } catch (_: Exception) {
+                        null
+                    }
+                    onResult(details.copy(capturedImage = bitmap))
+                },
+                onComplete = { imageProxy.close() }
+            )
         } else {
             imageProxy.close()
         }
     }
 
-    fun analyze(image: InputImage, onResult: (IdentityDetails) -> Unit) {
+    fun analyze(
+        image: InputImage,
+        onComplete: (() -> Unit)? = null,
+        onResult: (IdentityDetails) -> Unit
+    ) {
         recognizer
                 .process(image)
                 .addOnSuccessListener { visionText ->
                     val text = visionText.text
-                    Log.d("AadharTextAnalyzer", "Raw OCR Text: $text")
-                    
                     var foundUid = ""
                     var foundName = ""
                     var foundDob = ""
                     var foundGender = ""
-                    
+
                     for (block in visionText.textBlocks) {
                         for (line in block.lines) {
                             val lineText = line.text.trim()
-                            
+
                             // 1. UID Detection (Priority)
                             val uidMatch = uidPattern.find(lineText)
                             if (uidMatch != null && foundUid.isEmpty()) {
                                 foundUid = uidMatch.value.replace(" ", "")
-                                Log.d("AadharTextAnalyzer", "Found UID: $foundUid")
                             }
-                            
+
                             // 2. DOB Detection
                             val dateMatch = datePattern.find(lineText)
                             if (dateMatch != null && foundDob.isEmpty()) {
                                 foundDob = dateMatch.value
-                                Log.d("AadharTextAnalyzer", "Found DOB: $foundDob")
                             }
-                            
+
                             // 3. Gender Detection
                             val genderMatch = genderPattern.find(lineText)
                             if (genderMatch != null && foundGender.isEmpty()) {
                                 foundGender = genderMatch.value.uppercase()
-                                Log.d("AadharTextAnalyzer", "Found Gender: $foundGender")
                             }
                         }
                     }
-                    
-                    // 4. Name Heuristic (usually above the the phrase "Government of India" or near photo)
-                    // For now, let's just pick a line that doesn't match other patterns and is uppercase words
+
+                    // 4. Name Heuristic (usually above "Government of India" or near photo)
                     if (foundName.isEmpty()) {
                         for (block in visionText.textBlocks) {
                             for (line in block.lines) {
                                 val t = line.text.trim()
-                                if (t.matches(Regex("^[A-Z\\s]+$")) && 
-                                    t.length > 3 && 
-                                    !t.contains("GOVERNMENT") && 
+                                if (t.matches(Regex("^[A-Z\\s]+$")) &&
+                                    t.length > 3 &&
+                                    !t.contains("GOVERNMENT") &&
                                     !t.contains("INDIA") &&
                                     !t.contains("AADHAAR") &&
                                     !uidPattern.containsMatchIn(t)) {
                                     foundName = t
-                                    Log.d("AadharTextAnalyzer", "Found Name Heuristic: $foundName")
                                     break
                                 }
                             }
@@ -108,12 +112,13 @@ class AadharTextAnalyzer(
                             sex = foundGender,
                             rawText = text
                         )
-                        Log.d("AadharTextAnalyzer", "Final Details: $details")
                         onResult(details)
                     }
+                    onComplete?.invoke()
                 }
-                .addOnFailureListener {
-                    // Fail silently or log
+                .addOnFailureListener { e ->
+                    Log.e("AadharTextAnalyzer", "OCR processing failed: ${e.javaClass.simpleName}")
+                    onComplete?.invoke()
                 }
     }
 }

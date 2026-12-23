@@ -1,6 +1,7 @@
 package com.impactflowlabs.cardkeeper.util.pipeline
 
 import com.google.mlkit.vision.text.Text
+import com.impactflowlabs.cardkeeper.pipeline.UnsupportedPipelineException
 
 /**
  * Filters ML Kit lines by normalized vertical position relative to the source bitmap height.
@@ -8,18 +9,25 @@ import com.google.mlkit.vision.text.Text
  */
 object PositionFilterOp {
 
+    private val SUPPORTED_REGIONS = setOf("anywhere", "upper_portion", "lower_portion")
+
     fun filterLines(
         fullText: Text,
         bitmapHeight: Int?,
-        region: String
+        region: String,
+        cachedLines: List<String>? = null
     ): List<String> {
+        val normalizedRegion = region.lowercase()
+        if (normalizedRegion !in SUPPORTED_REGIONS) {
+            throw UnsupportedPipelineException("Unsupported position_filter region: '$region'.")
+        }
+
+        if (normalizedRegion == "anywhere" || bitmapHeight == null || bitmapHeight <= 0) {
+            return cachedLines ?: OcrTextLayoutOp.orderedLines(fullText)
+        }
+
         val allLines = fullText.textBlocks.flatMap { it.lines }
         if (allLines.isEmpty()) return emptyList()
-
-        val normalizedRegion = region.lowercase()
-        if (normalizedRegion == "anywhere" || bitmapHeight == null || bitmapHeight <= 0) {
-            return OcrTextLayoutOp.orderedLines(allLines)
-        }
 
         val filtered = allLines.filter { line ->
             val box = line.boundingBox ?: return@filter true
@@ -32,7 +40,10 @@ object PositionFilterOp {
         }
 
         // If strict spatial slice yields nothing (e.g., tightly cropped back/front scan), fall back to all lines
-        val selected = filtered.ifEmpty { allLines }
-        return OcrTextLayoutOp.orderedLines(selected)
+        return if (filtered.isEmpty()) {
+            cachedLines ?: OcrTextLayoutOp.orderedLines(allLines)
+        } else {
+            OcrTextLayoutOp.orderedLines(filtered)
+        }
     }
 }

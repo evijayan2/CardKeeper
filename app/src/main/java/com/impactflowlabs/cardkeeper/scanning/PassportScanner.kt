@@ -1,7 +1,6 @@
 package com.impactflowlabs.cardkeeper.scanning
 
 import android.graphics.Bitmap
-import android.util.Log
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.impactflowlabs.cardkeeper.data.entity.Passport
@@ -19,7 +18,6 @@ class PassportScanner {
                 .process(image)
                 .addOnSuccessListener { visionText ->
                     val text = visionText.text
-                    Log.d("PassportScanner", "Raw OCR Text: $text")
 
                     // 1. Try MRZ Parsing
                     var passport =
@@ -33,7 +31,6 @@ class PassportScanner {
                     // 2. Try Visual Parsing for additional fields
                     val lines = text.split("\n")
                     val visualData = parseFrontVisualFields(lines)
-                    Log.d("PassportScanner", "Visual Data Extracted: $visualData")
 
                     val countryCode = passport.countryCode
                     val dateFormatType = if (countryCode.uppercase() == "IND") DateFormatType.INDIA else DateFormatType.USA
@@ -42,8 +39,8 @@ class PassportScanner {
                     passport =
                             passport.copy(
                                     nationality = visualData["nationality"] ?: passport.nationality,
-                                    dateOfIssue = visualData["dateOfIssue"]?.let { 
-                                        DateNormalizer.normalize(it, dateFormatType) 
+                                    dateOfIssue = visualData["dateOfIssue"]?.let {
+                                        DateNormalizer.normalize(it, dateFormatType)
                                     } ?: passport.dateOfIssue,
                                     placeOfBirth = visualData["placeOfBirth"]
                                                     ?: passport.placeOfBirth,
@@ -52,7 +49,6 @@ class PassportScanner {
                                     authority = visualData["authority"] ?: passport.authority
                             )
 
-                    Log.d("PassportScanner", "Final Passport: $passport")
                     if (cont.isActive) cont.resume(passport)
                 }
                 .addOnFailureListener {

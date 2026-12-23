@@ -17,10 +17,9 @@ class GreenCardScanner {
         val image = createInputImage(bitmap, 0)
         return try {
             val result = recognizer.process(image).await()
-            Log.d(TAG, "Raw OCR text:\n${result.text}")
             parseText(result.text)
         } catch (e: Exception) {
-            Log.e(TAG, "OCR failed: ${e.message}")
+            Log.e(TAG, "OCR failed: ${e.javaClass.simpleName}")
             IdentityDetails()
         }
     }
@@ -65,11 +64,6 @@ class GreenCardScanner {
             sex = mrz.sex
             expiryDate = mrz.expiryDate
         }
-
-        Log.d(
-                TAG,
-                "Final parsed: surname=$surname, given=$givenName, uscis=$uscisNumber, dob=$dob, expiry=$expiryDate"
-        )
 
         return IdentityDetails(
                 name = if (givenName.isNotEmpty()) "$givenName $surname".trim() else surname,

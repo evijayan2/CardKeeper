@@ -3,6 +3,7 @@ package com.impactflowlabs.cardkeeper.ui.item.logic
 import android.graphics.Bitmap
 import android.util.Log
 import com.google.common.truth.Truth.assertThat
+import com.impactflowlabs.cardkeeper.data.entity.AccountType
 import com.impactflowlabs.cardkeeper.scanning.PaymentCardScanner
 import com.impactflowlabs.cardkeeper.ui.item.forms.AadharCardFormState
 import com.impactflowlabs.cardkeeper.ui.item.forms.CustomCardFormState
@@ -17,8 +18,11 @@ import com.impactflowlabs.cardkeeper.ui.item.forms.RewardsFormState
 import com.impactflowlabs.cardkeeper.util.CardDetails
 import io.mockk.coEvery
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import io.mockk.runs
+import io.mockk.verify
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -33,6 +37,7 @@ class ScanResultProcessorTest {
         mockkStatic(Log::class)
         every { Log.d(any(), any()) } returns 0
         paymentScanner = mockk()
+        every { paymentScanner.resetSession() } just runs
         processor = ScanResultProcessor(
             paymentScanner = paymentScanner,
             rewardsScanner = mockk(),
@@ -47,8 +52,9 @@ class ScanResultProcessorTest {
         )
     }
 
-    private fun runFrontScan(
+    private fun runScan(
         details: CardDetails,
+        isBack: Boolean = false,
         state: FinancialFormState = FinancialFormState()
     ): FinancialFormState {
         val bitmap = mockk<Bitmap>()
@@ -56,9 +62,9 @@ class ScanResultProcessorTest {
         runBlocking {
             processor.process(
                 bitmap = bitmap,
-                path = "front.jpg",
+                path = if (isBack) "back.jpg" else "front.jpg",
                 category = 0,
-                isBack = false,
+                isBack = isBack,
                 financialState = state,
                 rewardsState = RewardsFormState(),
                 identityState = IdentityFormState(null),
@@ -76,16 +82,17 @@ class ScanResultProcessorTest {
 
     @Test
     fun `corporate name fills account name while issuer fills institution`() {
-        val state = runFrontScan(
+        val state = runScan(
             CardDetails(bankName = "CHASE", corporateName = "IMPACTFLOW LABS LLC")
         )
         assertThat(state.accName).isEqualTo("IMPACTFLOW LABS LLC")
         assertThat(state.institution).isEqualTo("CHASE")
+        verify(exactly = 1) { paymentScanner.resetSession() }
     }
 
     @Test
     fun `personal card leaves account name blank and uses issuer for institution`() {
-        val state = runFrontScan(
+        val state = runScan(
             CardDetails(bankName = "CHASE", corporateName = "")
         )
         assertThat(state.accName).isEmpty()
@@ -95,7 +102,23 @@ class ScanResultProcessorTest {
     @Test
     fun `existing holder is never overwritten by scan`() {
         val state = FinancialFormState().apply { holder = "USER ENTERED NAME" }
-        runFrontScan(CardDetails(ownerName = "JANE DOE", bankName = "CHASE"), state)
+        runScan(CardDetails(ownerName = "JANE DOE", bankName = "CHASE"), state = state)
         assertThat(state.holder).isEqualTo("USER ENTERED NAME")
+    }
+
+    @Test
+    fun `back scan preserves session and ignores Unknown scheme`() {
+        val state = FinancialFormState()
+        runScan(CardDetails(securityCode = "712", scheme = "Unknown"), isBack = true, state = state)
+        assertThat(state.cvv).isEqualTo("712")
+        assertThat(state.network).isEmpty()
+        verify(exactly = 0) { paymentScanner.resetSession() }
+    }
+
+    @Test
+    fun `empty cardType does not overwrite existing account type`() {
+        val state = FinancialFormState().apply { type = AccountType.DEBIT_CARD }
+        runScan(CardDetails(cardType = ""), state = state)
+        assertThat(state.type).isEqualTo(AccountType.DEBIT_CARD)
     }
 }

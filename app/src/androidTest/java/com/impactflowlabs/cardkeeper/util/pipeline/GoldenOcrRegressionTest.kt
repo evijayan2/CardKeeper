@@ -72,7 +72,12 @@ class GoldenOcrRegressionTest {
                     val failedOps = allTraces.filter { !it.passed }.map { "${it.fieldId}:${it.stepOp}" }.distinct()
 
                     if (finalFields["card_number"] != testCase.expectedPan || finalFields["cvv"] != testCase.expectedCvv) {
-                        Log.w("KARDS-DEBUG", "FAIL Case ${testCase.caseId}: PAN(exp=${testCase.expectedPan}, act=${finalFields["card_number"]}) CVV(exp=${testCase.expectedCvv}, act=${finalFields["cvv"]})")
+                        Log.w(
+                            "KARDS-DEBUG",
+                            "FAIL Case ${testCase.caseId} (${testCase.style}): " +
+                                "panMatched=${finalFields["card_number"] == testCase.expectedPan}, " +
+                                "cvvMatched=${finalFields["cvv"] == testCase.expectedCvv}"
+                        )
                     }
 
                     evaluations.add(

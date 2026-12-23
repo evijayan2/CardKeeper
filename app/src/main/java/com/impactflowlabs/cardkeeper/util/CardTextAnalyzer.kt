@@ -3,7 +3,6 @@ package com.impactflowlabs.cardkeeper.util
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
-import android.graphics.Matrix
 import android.util.Log
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
@@ -18,6 +17,7 @@ import com.impactflowlabs.cardkeeper.util.pipeline.ExtractionContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -30,7 +30,7 @@ class CardTextAnalyzer(
     private val context: Context,
     private val extractionSpec: ExtractionSpec? = null,
     private val sessionContext: ExtractionContext = ExtractionContext(),
-    private val onCardFound: (CardDetails) -> Unit
+    private val onCardFound: (CardDetails) -> Unit = {}
 ) : ImageAnalysis.Analyzer {
 
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -49,28 +49,40 @@ class CardTextAnalyzer(
         sessionContext.resetSession()
     }
 
+    /**
+     * Cancels in-flight analysis work and releases the native ML Kit recognizer.
+     */
+    fun close() {
+        scope.cancel()
+        recognizer.close()
+    }
+
     @ExperimentalGetImage
     override fun analyze(imageProxy: ImageProxy) {
-        val rotationDegrees = imageProxy.imageInfo.rotationDegrees
         val uprightBitmap = try {
-            rotateBitmapIfNeeded(imageProxy.toBitmap(), rotationDegrees)
+            rotateBitmapIfNeeded(imageProxy.toBitmap(), imageProxy.imageInfo.rotationDegrees)
         } catch (_: Exception) {
             null
+        } finally {
+            // imageProxy.toBitmap() returns a standalone copy, so release the camera frame immediately.
+            imageProxy.close()
         }
 
         if (uprightBitmap != null) {
             val image = InputImage.fromBitmap(uprightBitmap, 0)
-            analyzeInternal(image, uprightBitmap, recycleBitmapOnComplete = true) { details ->
-                onCardFound(details)
-                imageProxy.close()
-            }
-        } else {
-            imageProxy.close()
+            analyzeInternal(image, uprightBitmap, recycleBitmapOnComplete = true, onResult = onCardFound)
         }
     }
 
     fun analyze(image: InputImage, onResult: (CardDetails) -> Unit) {
         analyzeInternal(image, image.bitmapInternal, recycleBitmapOnComplete = false, onResult = onResult)
+    }
+
+    /**
+     * Directly executes the declarative pipeline against [image] without callback/scope bouncing.
+     */
+    suspend fun analyzeImage(image: InputImage): CardDetails = withContext(Dispatchers.Default) {
+        executeFrame(image, image.bitmapInternal, recycleBitmapOnComplete = false)
     }
 
     private fun analyzeInternal(
@@ -80,56 +92,50 @@ class CardTextAnalyzer(
         onResult: (CardDetails) -> Unit
     ) {
         scope.launch {
-            try {
-                val visionText = recognizer.process(image).await()
-                sessionContext.updateFrame(frameBitmap, visionText)
-
-                val result = interpreter.execute(
-                    spec = resolvedSpec,
-                    context = sessionContext,
-                    recordTraces = isDebuggable
-                )
-
-                val fields = result.fields
-                val foundNumber = fields["card_number"].orEmpty()
-                val foundOwner = fields["cardholder_name"].orEmpty()
-
-                val details = CardDetails(
-                    number = foundNumber,
-                    expiryDate = fields["expiry_date"].orEmpty(),
-                    ownerName = foundOwner,
-                    bankName = fields["issuer"].orEmpty(),
-                    cardType = fields["card_funding_type"] ?: "Credit",
-                    scheme = fields["card_scheme"] ?: "Unknown",
-                    securityCode = fields["cvv"].orEmpty(),
-                    phoneNumber = fields["customer_service_number"].orEmpty(),
-                    corporateName = fields["corporate_name"].orEmpty()
-                )
-
-                withContext(Dispatchers.Main) {
-                    onResult(details)
-                }
-            } catch (e: Exception) {
-                // Metadata-only diagnostic (zero PII)
-                Log.e("CardTextAnalyzer", "Card analysis failed: ${e.javaClass.simpleName}")
-                withContext(Dispatchers.Main) {
-                    onResult(CardDetails("", "", "", "", "", "Unknown", "", ""))
-                }
-            } finally {
-                sessionContext.clearFrame()
-                if (recycleBitmapOnComplete) {
-                    frameBitmap?.recycle()
-                }
+            val details = executeFrame(image, frameBitmap, recycleBitmapOnComplete)
+            withContext(Dispatchers.Main) {
+                onResult(details)
             }
         }
     }
 
-    private fun rotateBitmapIfNeeded(source: Bitmap, rotationDegrees: Int): Bitmap {
-        if (rotationDegrees == 0) return source
-        val matrix = Matrix().apply { postRotate(rotationDegrees.toFloat()) }
-        val rotated = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
-        source.recycle()
-        return rotated
+    private suspend fun executeFrame(
+        image: InputImage,
+        frameBitmap: Bitmap?,
+        recycleBitmapOnComplete: Boolean
+    ): CardDetails {
+        return try {
+            val visionText = recognizer.process(image).await()
+            sessionContext.updateFrame(frameBitmap, visionText)
+
+            val result = interpreter.execute(
+                spec = resolvedSpec,
+                context = sessionContext,
+                recordTraces = isDebuggable
+            )
+
+            val fields = result.fields
+            CardDetails(
+                number = fields["card_number"].orEmpty(),
+                expiryDate = fields["expiry_date"].orEmpty(),
+                ownerName = fields["cardholder_name"].orEmpty(),
+                bankName = fields["issuer"].orEmpty(),
+                cardType = fields["card_funding_type"].orEmpty(),
+                scheme = fields["card_scheme"] ?: "Unknown",
+                securityCode = fields["cvv"].orEmpty(),
+                phoneNumber = fields["customer_service_number"].orEmpty(),
+                corporateName = fields["corporate_name"].orEmpty()
+            )
+        } catch (e: Exception) {
+            // Metadata-only diagnostic (zero PII)
+            Log.e("CardTextAnalyzer", "Card analysis failed: ${e.javaClass.simpleName}")
+            CardDetails("", "", "", "", "", "Unknown", "", "")
+        } finally {
+            sessionContext.clearFrame()
+            if (recycleBitmapOnComplete) {
+                frameBitmap?.recycle()
+            }
+        }
     }
 
     private fun loadBundledCreditCardSpec(): ExtractionSpec {

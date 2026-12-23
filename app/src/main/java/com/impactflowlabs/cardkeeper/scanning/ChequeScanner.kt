@@ -42,11 +42,9 @@ class ChequeScanner {
         return try {
             val result = textRecognizer.process(image).await()
             val fullText = result.text
-            Log.d(TAG, "=== Full OCR Text ===\n$fullText\n=====================")
 
             // Collect all number sequences from the text
             val allNumbers = extractAllNumbers(fullText)
-            Log.d(TAG, "All numbers found: $allNumbers")
 
             // Try US format first (9-digit routing)
             var micrData = extractUSFormat(fullText, allNumbers)
@@ -54,7 +52,7 @@ class ChequeScanner {
 
             // If US format failed, try Indian format
             if (micrData.routingNumber.isEmpty() && micrData.accountNumber.isEmpty()) {
-                micrData = extractIndianFormat(fullText, allNumbers)
+                micrData = extractIndianFormat(allNumbers)
                 format = "Indian"
             }
 
@@ -69,7 +67,6 @@ class ChequeScanner {
 
             // Build extraction summary for user feedback
             val summary = buildSummary(micrData, ifscCode, bankName, format)
-            Log.d(TAG, summary)
 
             ChequeDetails(
                     bankName = bankName,
@@ -133,17 +130,13 @@ class ChequeScanner {
      * Account is typically 10-17 digits Cheque number is shorter (4-6 digits typically)
      */
     private fun extractUSFormat(text: String, numbers: List<String>): MICRData {
-        Log.d(TAG, "Attempting US format extraction from numbers: $numbers")
-
         val micrLine = text.lines().find { it.contains("⑆") || it.contains("⑈") }
         val numbersToUse =
                 if (micrLine != null) {
-                    Log.d(TAG, "MICR line detected for US format: $micrLine")
                     Regex("\\d+").findAll(micrLine).map { it.value }.toList()
                 } else {
                     numbers
                 }
-        Log.d(TAG, "Numbers being used for US format extraction: $numbersToUse")
 
         // Step 1: Find the 9-digit routing number.
         // We prioritize those that pass the checksum.
@@ -180,11 +173,7 @@ class ChequeScanner {
      * Indian Format: MICR is 9 digits (City 3 + Bank 3 + Branch 3) Account numbers are typically
      * 10-18 digits
      */
-    private fun extractIndianFormat(text: String, numbers: List<String>): MICRData {
-        // Look for IFSC pattern first (4 letters + 0 + 6 alphanumeric)
-        val ifscPattern = Regex("[A-Z]{4}0[A-Z0-9]{6}")
-        val ifscMatch = ifscPattern.find(text.uppercase())
-
+    private fun extractIndianFormat(numbers: List<String>): MICRData {
         // Indian MICR is exactly 9 digits but NOT a valid US routing (different checksum)
         val potentialMicr = numbers.filter { it.length == 9 }
         val potentialAccounts = numbers.filter { it.length in 10..18 }
@@ -194,10 +183,6 @@ class ChequeScanner {
                         ?: potentialMicr.firstOrNull() ?: ""
         val accountNumber = potentialAccounts.maxByOrNull { it.length } ?: ""
 
-        Log.d(
-                TAG,
-                "Indian Format - MICR: $micrCode, Account: $accountNumber, IFSC: ${ifscMatch?.value}"
-        )
         return MICRData(micrCode, accountNumber, "")
     }
 
@@ -220,9 +205,7 @@ class ChequeScanner {
             val d = routing.map { it.digitToInt() }
             val checksum =
                     3 * (d[0] + d[3] + d[6]) + 7 * (d[1] + d[4] + d[7]) + (d[2] + d[5] + d[8])
-            val valid = checksum % 10 == 0
-            Log.d(TAG, "Routing $routing checksum: $checksum, valid: $valid")
-            valid
+            checksum % 10 == 0
         } catch (e: Exception) {
             false
         }
