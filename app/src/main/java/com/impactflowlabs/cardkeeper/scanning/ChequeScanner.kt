@@ -1,279 +1,100 @@
 package com.impactflowlabs.cardkeeper.scanning
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import kotlinx.coroutines.tasks.await
+import com.impactflowlabs.cardkeeper.pipeline.ExtractionSpec
+import com.impactflowlabs.cardkeeper.util.pipeline.DocumentPipelineRunner
 
-/** Data class to hold extracted cheque information */
+/** Data class to hold extracted cheque information. */
 data class ChequeDetails(
-        val bankName: String = "",
-        val accountNumber: String = "",
-        val routingNumber: String = "",
-        val chequeNumber: String = "",
-        val ifscCode: String = "",
-        val holderName: String = "",
-        val holderAddress: String = "",
-        val rawText: String = "",
-        val extractionSummary: String = "" // For user feedback
+    val bankName: String = "",
+    val accountNumber: String = "",
+    val routingNumber: String = "",
+    val chequeNumber: String = "",
+    val ifscCode: String = "",
+    val holderName: String = "",
+    val holderAddress: String = "",
+    val rawText: String = "",
+    val extractionSummary: String = ""
 )
 
 /**
- * Scanner for bank cheques using ML Kit Text Recognition. Supports US (E-13B), European (CMC-7),
- * and Indian cheque formats. Extracts MICR line data (routing number, account number) from cheque
- * images.
+ * Thin ML Kit coordinator for bank cheques backed exclusively by declarative Schema v2 JSON
+ * pipelines (`assets/pipelines/cheque.json`). Zero hardcoded parsing branches or PII logs.
  */
-class ChequeScanner {
+class ChequeScanner(
+    context: Context,
+    extractionSpec: ExtractionSpec? = null
+) {
 
-    private val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    private val runner = DocumentPipelineRunner(
+        context = context,
+        assetPath = "pipelines/cheque.json",
+        extractionSpec = extractionSpec
+    )
 
-    companion object {
-        private const val TAG = "ChequeScanner"
-    }
-
-    /**
-     * Scans a cheque image and extracts banking information. US MICR format: ⑆ROUTING⑆ ⑈ACCOUNT⑈
-     * CHEQUE# Indian MICR format: City(3) + Bank(3) + Branch(3) digits
-     */
     suspend fun scan(bitmap: Bitmap): ChequeDetails {
         val image = createInputImage(bitmap, 0)
-
         return try {
-            val result = textRecognizer.process(image).await()
-            val fullText = result.text
-
-            // Collect all number sequences from the text
-            val allNumbers = extractAllNumbers(fullText)
-
-            // Try US format first (9-digit routing)
-            var micrData = extractUSFormat(fullText, allNumbers)
-            var format = "US"
-
-            // If US format failed, try Indian format
-            if (micrData.routingNumber.isEmpty() && micrData.accountNumber.isEmpty()) {
-                micrData = extractIndianFormat(allNumbers)
-                format = "Indian"
-            }
-
-            // Extract IFSC code if present (Indian banks)
-            val ifscCode = extractIFSCCode(fullText)
-
-            // Extract bank name
-            val bankName = extractBankName(result.textBlocks)
-
-            // Extract holder info (usually top-left)
-            val holderInfo = extractHolderInfo(fullText)
-
-            // Build extraction summary for user feedback
-            val summary = buildSummary(micrData, ifscCode, bankName, format)
+            val output = runner.execute(image, fallbackBitmap = image.bitmapInternal ?: bitmap)
+            val fields = output.fields
+            val routingNumber = fields["routing_number"].orEmpty()
+            val accountNumber = fields["account_number"].orEmpty()
+            val chequeNumber = fields["cheque_number"].orEmpty()
+            val ifscCode = fields["ifsc_code"].orEmpty()
+            val bankName = fields["bank_name"].orEmpty()
+            val holderName = fields["holder_name"].orEmpty()
+            val holderAddress = fields["holder_address"].orEmpty()
 
             ChequeDetails(
-                    bankName = bankName,
-                    accountNumber = micrData.accountNumber,
-                    routingNumber = micrData.routingNumber,
-                    chequeNumber = micrData.chequeNumber,
+                bankName = bankName,
+                accountNumber = accountNumber,
+                routingNumber = routingNumber,
+                chequeNumber = chequeNumber,
+                ifscCode = ifscCode,
+                holderName = holderName,
+                holderAddress = holderAddress,
+                rawText = output.rawText,
+                extractionSummary = buildSummary(
+                    routingNumber = routingNumber,
+                    accountNumber = accountNumber,
                     ifscCode = ifscCode,
-                    holderName = holderInfo.first,
-                    holderAddress = holderInfo.second,
-                    rawText = fullText,
-                    extractionSummary = summary
+                    bankName = bankName
+                )
             )
         } catch (e: Exception) {
-            Log.e(TAG, "Error scanning cheque", e)
-            ChequeDetails(extractionSummary = "Scan failed: ${e.message}")
+            Log.e(TAG, "Cheque scan failed: ${e.javaClass.simpleName}")
+            ChequeDetails(extractionSummary = "Scan failed: ${e.javaClass.simpleName}")
         }
     }
 
-    /**
-     * Extracts holder name and address from cheque text. Heuristic: Usually top-left, first few
-     * lines that aren't the bank name.
-     */
-    private fun extractHolderInfo(text: String): Pair<String, String> {
-        val lines = text.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
-        if (lines.isEmpty()) return Pair("", "")
-
-        // Simple heuristic: First line is name, next 1-2 lines are address
-        // Skip lines that look like bank names or are very long
-        val potentialName =
-                lines.firstOrNull { line ->
-                    line.length > 3 &&
-                            !line.lowercase().contains("bank") &&
-                            !line.any { it.isDigit() }
-                }
-                        ?: ""
-
-        val nameIndex = lines.indexOf(potentialName)
-        val addressBuilder = StringBuilder()
-        if (nameIndex != -1) {
-            for (i in nameIndex + 1 until (nameIndex + 4).coerceAtMost(lines.size)) {
-                val line = lines[i]
-                if (line.any { it.isDigit() } || line.contains(",")) {
-                    addressBuilder.append(line).append(" ")
-                }
-            }
-        }
-
-        return Pair(potentialName, addressBuilder.toString().trim())
-    }
-    /** Extracts all number sequences from text, useful for finding MICR data. */
-    private fun extractAllNumbers(text: String): List<String> {
-        return Regex("\\d{3,}")
-                .findAll(text)
-                .map { it.value }
-                .toList()
+    /** Releases the underlying ML Kit text recognizer. */
+    fun close() {
+        runner.close()
     }
 
-    /**
-     * US Format: 9-digit routing number (with ABA checksum), account number, cheque number MICR
-     * Line order (left to right): ⑆ROUTING⑆ ⑈ACCOUNT⑈ CHEQUE# Routing is ALWAYS exactly 9 digits
-     * Account is typically 10-17 digits Cheque number is shorter (4-6 digits typically)
-     */
-    private fun extractUSFormat(text: String, numbers: List<String>): MICRData {
-        val micrLine = text.lines().find { it.contains("⑆") || it.contains("⑈") }
-        val numbersToUse =
-                if (micrLine != null) {
-                    Regex("\\d+").findAll(micrLine).map { it.value }.toList()
-                } else {
-                    numbers
-                }
-
-        // Step 1: Find the 9-digit routing number.
-        // We prioritize those that pass the checksum.
-        var routingNumber = ""
-        val nineDigitNumbers = numbersToUse.filter { it.length == 9 }
-
-        for (candidate in nineDigitNumbers) {
-            if (isValidUSRoutingNumber(candidate)) {
-                routingNumber = candidate
-                break
-            }
-        }
-
-        // If no checksum match, take the first 9-digit number.
-        if (routingNumber.isEmpty()) {
-            routingNumber = nineDigitNumbers.firstOrNull() ?: ""
-        }
-
-        // Step 2: Account number is the longest number remaining (8-17 digits)
-        val accountCandidates = numbersToUse.filter { it != routingNumber && it.length in 8..17 }
-        val accountNumber = accountCandidates.maxByOrNull { it.length } ?: ""
-
-        // Step 3: Cheque number is typically the shortest remaining number
-        val chequeNumber =
-                numbersToUse
-                        .filter { it != routingNumber && it != accountNumber && it.length in 3..10 }
-                        .minByOrNull { it.length }
-                        ?: ""
-
-        return MICRData(routingNumber, accountNumber, chequeNumber)
-    }
-
-    /**
-     * Indian Format: MICR is 9 digits (City 3 + Bank 3 + Branch 3) Account numbers are typically
-     * 10-18 digits
-     */
-    private fun extractIndianFormat(numbers: List<String>): MICRData {
-        // Indian MICR is exactly 9 digits but NOT a valid US routing (different checksum)
-        val potentialMicr = numbers.filter { it.length == 9 }
-        val potentialAccounts = numbers.filter { it.length in 10..18 }
-
-        val micrCode =
-                potentialMicr.firstOrNull { !isValidUSRoutingNumber(it) }
-                        ?: potentialMicr.firstOrNull() ?: ""
-        val accountNumber = potentialAccounts.maxByOrNull { it.length } ?: ""
-
-        return MICRData(micrCode, accountNumber, "")
-    }
-
-    /**
-     * Extract IFSC code from text (Indian bank identifier) Format: 4 letters + 0 + 6 alphanumeric
-     * (e.g., SBIN0001234)
-     */
-    private fun extractIFSCCode(text: String): String {
-        val ifscPattern = Regex("[A-Z]{4}0[A-Z0-9]{6}")
-        return ifscPattern.find(text.uppercase())?.value ?: ""
-    }
-
-    /**
-     * Validates US routing number using ABA checksum algorithm. Formula: 3*(d1+d4+d7) +
-     * 7*(d2+d5+d8) + (d3+d6+d9) mod 10 == 0
-     */
-    private fun isValidUSRoutingNumber(routing: String): Boolean {
-        if (routing.length != 9) return false
-        return try {
-            val d = routing.map { it.digitToInt() }
-            val checksum =
-                    3 * (d[0] + d[3] + d[6]) + 7 * (d[1] + d[4] + d[7]) + (d[2] + d[5] + d[8])
-            checksum % 10 == 0
-        } catch (e: Exception) {
-            false
-        }
-    }
-
-    /** Extracts bank name from text blocks (usually largest text at top). */
-    private fun extractBankName(
-            textBlocks: List<com.google.mlkit.vision.text.Text.TextBlock>
+    private fun buildSummary(
+        routingNumber: String,
+        accountNumber: String,
+        ifscCode: String,
+        bankName: String
     ): String {
-        val bankKeywords =
-                listOf(
-                        "bank",
-                        "credit union",
-                        "savings",
-                        "federal",
-                        "national",
-                        "chase",
-                        "wells",
-                        "citi",
-                        "boa",
-                        "usaa",
-                        "pnc",
-                        "td",
-                        // Indian banks
-                        "sbi",
-                        "hdfc",
-                        "icici",
-                        "axis",
-                        "kotak",
-                        "pnb",
-                        "canara",
-                        "union"
-                )
-
-        for (block in textBlocks.take(5)) {
-            val text = block.text.lowercase()
-            if (bankKeywords.any { text.contains(it) }) {
-                return block.text.trim()
-            }
+        val parts = buildList {
+            if (routingNumber.isNotEmpty()) add("Routing: $routingNumber")
+            if (accountNumber.isNotEmpty()) add("Account: $accountNumber")
+            if (ifscCode.isNotEmpty()) add("IFSC: $ifscCode")
+            if (bankName.isNotEmpty()) add("Bank: $bankName")
         }
-
-        return textBlocks.firstOrNull { it.text.length > 5 }?.text?.trim() ?: ""
-    }
-
-    /** Builds a human-readable summary of what was extracted */
-    private fun buildSummary(micr: MICRData, ifsc: String, bank: String, format: String): String {
-        val parts = mutableListOf<String>()
-
-        if (micr.routingNumber.isNotEmpty()) parts.add("Routing: ${micr.routingNumber}")
-        if (micr.accountNumber.isNotEmpty()) parts.add("Account: ${micr.accountNumber}")
-        if (ifsc.isNotEmpty()) parts.add("IFSC: $ifsc")
-        if (bank.isNotEmpty()) parts.add("Bank: $bank")
-
         return if (parts.isEmpty()) {
             "No banking info detected"
         } else {
+            val format = if (ifscCode.isNotEmpty()) "Indian" else "US"
             "[$format] ${parts.joinToString(", ")}"
         }
     }
 
-    /** Masks middle portion of account number for display */
-    private fun maskMiddle(number: String): String {
-        return number // Removed masking as per user request
+    private companion object {
+        const val TAG = "ChequeScanner"
     }
-
-    private data class MICRData(
-            val routingNumber: String,
-            val accountNumber: String,
-            val chequeNumber: String
-    )
 }

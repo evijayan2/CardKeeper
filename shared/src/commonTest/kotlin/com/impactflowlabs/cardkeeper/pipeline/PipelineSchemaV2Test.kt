@@ -126,4 +126,18 @@ class PipelineSchemaV2Test {
             RegexExtractor.extractAll("IMPACTFLOW LABS LLC", corpStep)
         )
     }
+
+    @Test
+    fun `aba_routing validator verifies standard 9-digit US routing checksum`() {
+        assertTrue(AbaRoutingValidator.isValid("021000021"))   // JPMorgan Chase NY
+        assertTrue(AbaRoutingValidator.isValid("121000358"))   // Bank of America CA
+        assertFalse(AbaRoutingValidator.isValid("021000022"))  // Invalid check digit
+        assertFalse(AbaRoutingValidator.isValid("400002015"))  // Indian MICR (not ABA)
+        assertFalse(AbaRoutingValidator.isValid("12345678"))   // Too short
+        assertFalse(AbaRoutingValidator.isValid("02100002A"))  // Non-digit
+
+        val step = PipelineStep.Validate(rule = "aba_routing")
+        assertTrue(ValidateEvaluator.isValid("021000021", step))
+        assertFalse(ValidateEvaluator.isValid("021000022", step))
+    }
 }

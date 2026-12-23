@@ -11,9 +11,9 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.impactflowlabs.cardkeeper.pipeline.ExtractionSpec
-import com.impactflowlabs.cardkeeper.pipeline.PipelineJsonParser
 import com.impactflowlabs.cardkeeper.util.pipeline.AndroidPipelineInterpreter
 import com.impactflowlabs.cardkeeper.util.pipeline.ExtractionContext
+import com.impactflowlabs.cardkeeper.util.pipeline.loadAssetPipelineSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -138,12 +138,6 @@ class CardTextAnalyzer(
         }
     }
 
-    private fun loadBundledCreditCardSpec(): ExtractionSpec {
-        val rawJson = try {
-            context.assets.open("pipelines/credit_card.json").bufferedReader().use { it.readText() }
-        } catch (e: java.io.FileNotFoundException) {
-            throw IllegalStateException("Missing required asset: assets/pipelines/credit_card.json", e)
-        }
-        return PipelineJsonParser.parse(rawJson)
-    }
+    private fun loadBundledCreditCardSpec(): ExtractionSpec =
+        loadAssetPipelineSpec(context, "pipelines/credit_card.json")
 }

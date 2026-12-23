@@ -185,19 +185,26 @@ fun AddItemRoute(
     }
     val scanner = remember { GmsDocumentScanning.getClient(scannerOptions) }
     val paymentScanner = remember { PaymentCardScanner(context.applicationContext) }
-    DisposableEffect(paymentScanner) {
-        onDispose { paymentScanner.close() }
-    }
     val rewardsScanner = remember { RewardsScanner() }
     val identityScanner = remember { IdentityScanner() }
     val driverLicenseScanner = remember { DriverLicenseScanner() }
-    val chequeScanner = remember { ChequeScanner() }
+    val chequeScanner = remember { ChequeScanner(context.applicationContext) }
     val passportScanner = remember { PassportScanner() }
     val greenCardScanner = remember { GreenCardScanner() }
-    val aadharScanner = remember { AadharScanner() }
+    val aadharScanner = remember { AadharScanner(context.applicationContext) }
     val aadharQrScanner = remember { AadharQrScanner(context) }
-    val panCardScanner = remember { PanCardScanner() }
-    val insuranceCardScanner = remember { InsuranceCardScanner() }
+    val panCardScanner = remember { PanCardScanner(context.applicationContext) }
+    val insuranceCardScanner = remember { InsuranceCardScanner(context.applicationContext) }
+
+    DisposableEffect(paymentScanner, chequeScanner, aadharScanner, panCardScanner, insuranceCardScanner) {
+        onDispose {
+            paymentScanner.close()
+            chequeScanner.close()
+            aadharScanner.close()
+            panCardScanner.close()
+            insuranceCardScanner.close()
+        }
+    }
 
     // State for Camera/Barcode logic
     var scanningBack by remember { mutableStateOf(false) }

@@ -309,7 +309,6 @@ class ScanResultProcessor(
                 panCardState.frontPath = path
                 panCardState.hasFrontImage = true
                 val result = panCardScanner.scan(bitmap)
-                android.util.Log.d("ScanResultProcessor", "PAN Card Scanned: $result")
                 if (result.panNumber.isNotEmpty()) panCardState.panNumber = result.panNumber
                 if (result.holderName.isNotEmpty()) panCardState.holderName = result.holderName
                 if (result.fatherName.isNotEmpty()) panCardState.fatherName = result.fatherName

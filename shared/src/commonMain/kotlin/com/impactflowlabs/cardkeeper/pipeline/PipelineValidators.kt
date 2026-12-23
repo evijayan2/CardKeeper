@@ -49,6 +49,23 @@ object LuhnValidator {
 }
 
 /**
+ * Validates 9-digit US ABA routing transit numbers using the standard
+ * 3*(d0+d3+d6) + 7*(d1+d4+d7) + (d2+d5+d8) mod 10 == 0 checksum.
+ */
+object AbaRoutingValidator {
+    fun isValid(rawDigits: String): Boolean {
+        if (rawDigits.length != 9 || !rawDigits.all { it.isDigit() }) {
+            return false
+        }
+        val d = IntArray(9) { rawDigits[it] - '0' }
+        val checksum = 3 * (d[0] + d[3] + d[6]) +
+            7 * (d[1] + d[4] + d[7]) +
+            (d[2] + d[5] + d[8])
+        return checksum % 10 == 0
+    }
+}
+
+/**
  * Resolves card scheme from PAN using longest-prefix-first matching so specific BIN ranges
  * (e.g., Discover 6011 / 622126-622925) win deterministically over shorter overlapping prefixes
  * (e.g., RuPay 60 / UnionPay 62).
@@ -168,6 +185,8 @@ object ValidateEvaluator {
     ): Boolean {
         return when (step.rule.lowercase()) {
             "luhn" -> LuhnValidator.isValid(candidate)
+
+            "aba_routing" -> AbaRoutingValidator.isValid(candidate)
 
             "regex" -> {
                 val pattern = step.pattern
