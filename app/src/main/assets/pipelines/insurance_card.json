@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 2,
+  "extractions": {
+    "provider_name": {
+      "steps": [
+        {
+          "op": "position_filter",
+          "region": "upper_portion"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\b(?:Blue\\s*Cross(?:\\s*Blue\\s*Shield)?|Blue\\s*Shield|Aetna|United\\s*Healthcare|Cigna|Humana|Kaiser(?:\\s*Permanente)?|Anthem|Medicare|Medicaid|MetLife|Delta\\s*Dental|Guardian)\\b"
+          ],
+          "normalizeMap": {
+            "BLUECROSS": "Blue Cross",
+            "BLUECROSSBLUESHIELD": "Blue Cross Blue Shield",
+            "BLUESHIELD": "Blue Shield",
+            "UNITEDHEALTHCARE": "UnitedHealthcare"
+          }
+        }
+      ],
+      "fallback": {
+        "onStepFail": "regex",
+        "fallbackSteps": [
+          {
+            "op": "position_filter",
+            "region": "upper_portion"
+          },
+          {
+            "op": "regex",
+            "patterns": [
+              "^[A-Za-z][A-Za-z0-9 &.,'-]{3,50}$"
+            ]
+          },
+          {
+            "op": "reject_if",
+            "rule": "matches_any",
+            "caseInsensitive": true,
+            "patterns": [
+              "\\bmember\\b",
+              "\\bgroup\\b",
+              "\\bpolicy\\b",
+              "\\bsubscriber\\b",
+              "\\bplan\\b",
+              "\\bnetwork\\b",
+              "\\bid\\b"
+            ]
+          }
+        ]
+      },
+      "maxRetries": 1
+    },
+    "member_id": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\b(?:Member\\s*(?:ID|No\\.?|#)|Identification)[: \\t#]+([A-Z0-9][A-Z0-9-]{3,29})\\b",
+            "\\b(?:Member\\s*(?:ID|No\\.?|#)|Identification)[: \\t#]*\\n[ \\t]*([A-Z0-9][A-Z0-9-]{3,29})\\b",
+            "\\bID[: \\t#]+([A-Z0-9][A-Z0-9-]{3,29})\\b"
+          ]
+        }
+      ]
+    },
+    "group_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\b(?:Group(?:\\s*(?:No\\.?|Number|#))?|Grp(?:\\s*(?:No\\.?|#))?)[: \\t#]+([A-Z0-9][A-Z0-9-]{2,24})\\b",
+            "\\b(?:Group(?:\\s*(?:No\\.?|Number|#))?|Grp(?:\\s*(?:No\\.?|#))?)[: \\t#]*\\n[ \\t]*([A-Z0-9][A-Z0-9-]{2,24})\\b"
+          ]
+        }
+      ]
+    },
+    "policy_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\b(?:Policy(?:\\s*(?:No\\.?|Number|#))?|Pol(?:\\s*(?:No\\.?|#))?|Subscriber\\s*ID)[: \\t#]+([A-Z0-9][A-Z0-9-]{2,24})\\b",
+            "\\b(?:Policy(?:\\s*(?:No\\.?|Number|#))?|Pol(?:\\s*(?:No\\.?|#))?|Subscriber\\s*ID)[: \\t#]*\\n[ \\t]*([A-Z0-9][A-Z0-9-]{2,24})\\b"
+          ]
+        }
+      ]
+    },
+    "plan_name": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "patterns": [
+            "^.*\\b(?:PPO|HMO|EPO|POS|Choice\\s+Plus|Open\\s+Access)\\b.*$"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 3,
+          "maxLength": 60
+        }
+      ],
+      "fallback": {
+        "onStepFail": "regex",
+        "fallbackSteps": [
+          {
+            "op": "ocr",
+            "engine": "mlkit_text",
+            "scope": "full"
+          },
+          {
+            "op": "regex",
+            "caseInsensitive": true,
+            "captureGroup": 1,
+            "patterns": [
+              "\\bPlan(?:\\s+Name)?[: \\t#]+([^\\n]{2,50})"
+            ]
+          }
+        ]
+      },
+      "maxRetries": 1
+    },
+    "policy_holder_name": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\b(?:Member\\s+Name|Subscriber(?:\\s+Name)?|Name)[: \\t#]+([A-Za-z][A-Za-z .'-]{2,45})",
+            "\\b(?:Member\\s+Name|Subscriber(?:\\s+Name)?|Name)[: \\t#]*\\n[ \\t]*([A-Za-z][A-Za-z .'-]{2,45})"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 3,
+          "maxLength": 45,
+          "noDigits": true
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\bplan\\b",
+            "\\bgroup\\b",
+            "\\bpolicy\\b",
+            "\\bmember\\s+id\\b"
+          ]
+        }
+      ]
+    }
+  }
+}

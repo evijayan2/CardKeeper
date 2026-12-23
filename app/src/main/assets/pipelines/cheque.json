@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 2,
+  "extractions": {
+    "routing_number": {
+      "steps": [
+        {
+          "op": "position_filter",
+          "region": "lower_portion"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "⑆\\s*(\\d{9})\\s*⑆",
+            "\\b(\\d{9})\\b"
+          ],
+          "captureGroup": 1,
+          "minDigits": 9,
+          "maxDigits": 9
+        },
+        {
+          "op": "validate",
+          "rule": "aba_routing"
+        }
+      ],
+      "fallback": {
+        "onStepFail": "validate",
+        "fallbackSteps": [
+          {
+            "op": "position_filter",
+            "region": "lower_portion"
+          },
+          {
+            "op": "regex",
+            "patterns": [
+              "\\b(\\d{9})\\b"
+            ],
+            "captureGroup": 1,
+            "minDigits": 9,
+            "maxDigits": 9
+          }
+        ]
+      },
+      "maxRetries": 1
+    },
+    "account_number": {
+      "steps": [
+        {
+          "op": "position_filter",
+          "region": "lower_portion"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "⑈\\s*(\\d{8,18})\\s*⑈",
+            "\\b(\\d{8,18})\\b"
+          ],
+          "captureGroup": 1,
+          "minDigits": 8,
+          "maxDigits": 18
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_field",
+          "refField": "routing_number"
+        }
+      ]
+    },
+    "cheque_number": {
+      "steps": [
+        {
+          "op": "position_filter",
+          "region": "lower_portion"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "\\b(\\d{3,10})\\b"
+          ],
+          "captureGroup": 1,
+          "minDigits": 3,
+          "maxDigits": 10
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_field",
+          "refField": "routing_number"
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_field",
+          "refField": "account_number"
+        }
+      ]
+    },
+    "ifsc_code": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "(?:IFSC(?:\\s*CODE)?[:\\s#]*)?\\b([A-Z]{4}0[A-Z0-9]{6})\\b"
+          ],
+          "caseInsensitive": true,
+          "captureGroup": 1
+        }
+      ]
+    },
+    "bank_name": {
+      "steps": [
+        {
+          "op": "position_filter",
+          "region": "upper_portion"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\b(?:Chase|J\\.?P\\.?\\s*Morgan(?:\\s+Chase)?|Bank\\s+of\\s+America|BOFA|Wells\\s+Fargo|Citi(?:bank)?|Capital\\s+One|USAA|PNC|TD\\s+Bank|U\\.?S\\.?\\s*Bank|HSBC|Barclays|Discover|State\\s+Bank\\s+of\\s+India|SBI|HDFC(?:\\s+Bank)?|ICICI(?:\\s+Bank)?|Axis(?:\\s+Bank)?|Kotak(?:\\s+Mahindra)?(?:\\s+Bank)?|Punjab\\s+National\\s+Bank|PNB|Bank\\s+of\\s+Baroda|BOB|Canara\\s+Bank|Union\\s+Bank(?:\\s+of\\s+India)?|IndusInd(?:\\s+Bank)?|IDFC|Federal\\s+Bank|DBS)\\b"
+          ],
+          "normalizeMap": {
+            "JPMORGAN": "JPMorgan",
+            "J.P. MORGAN": "JPMorgan",
+            "JPMORGAN CHASE": "JPMorgan Chase",
+            "BOFA": "Bank of America",
+            "US BANK": "U.S. Bank",
+            "U.S. BANK": "U.S. Bank",
+            "SBI": "State Bank of India",
+            "PNB": "Punjab National Bank",
+            "BOB": "Bank of Baroda"
+          }
+        }
+      ],
+      "fallback": {
+        "onStepFail": "regex",
+        "fallbackSteps": [
+          {
+            "op": "position_filter",
+            "region": "upper_portion"
+          },
+          {
+            "op": "regex",
+            "patterns": [
+              "^.*\\b(?:Bank|Credit\\s+Union|Savings\\s+Bank|Federal\\s+Credit\\s+Union)\\b.*$"
+            ],
+            "caseInsensitive": true
+          },
+          {
+            "op": "validate",
+            "rule": "text_constraints",
+            "minLength": 4,
+            "maxLength": 60
+          }
+        ]
+      },
+      "maxRetries": 1
+    },
+    "holder_name": {
+      "steps": [
+        {
+          "op": "position_filter",
+          "region": "upper_portion"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "^[A-Za-z]+(?:[ '\\.-][A-Za-z]+){1,4}$"
+          ],
+          "caseInsensitive": true
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minWords": 2,
+          "maxWords": 5,
+          "minLength": 4,
+          "maxLength": 45,
+          "noDigits": true
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\bbank\\b",
+            "credit\\s+union",
+            "\\bsavings\\b",
+            "pay\\s+to",
+            "order\\s+of",
+            "\\bmemo\\b",
+            "\\bdollars?\\b",
+            "\\bdate\\b",
+            "\\bsignature\\b",
+            "\\bvoid\\b",
+            "\\bauthorized\\b",
+            "account\\s+payee",
+            "\\bifsc\\b",
+            "\\bmicr\\b",
+            "\\brouting\\b",
+            "\\bbranch\\b"
+          ]
+        }
+      ]
+    },
+    "holder_address": {
+      "steps": [
+        {
+          "op": "position_filter",
+          "region": "upper_portion"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "^\\d+\\s+[A-Za-z0-9.,'\\- ]{5,60}$",
+            "^[A-Za-z .'-]+,\\s*[A-Za-z]{2}\\s+\\d{5}(?:-\\d{4})?$"
+          ],
+          "caseInsensitive": true
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 6,
+          "maxLength": 80
+        }
+      ]
+    }
+  }
+}

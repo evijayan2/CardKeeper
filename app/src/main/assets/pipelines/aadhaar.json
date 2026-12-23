@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 2,
+  "extractions": {
+    "uid": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "\\b(\\d{4}\\s\\d{4}\\s\\d{4})\\b",
+            "\\b(\\d{12})\\b"
+          ],
+          "captureGroup": 1,
+          "strip": "\\s+",
+          "minDigits": 12,
+          "maxDigits": 12
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "patterns": [
+            "^0{12}$"
+          ]
+        }
+      ]
+    },
+    "dob": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "(?:DOB|Date\\s+of\\s+Birth|Year\\s+of\\s+Birth|YOB)[: \\t]*\\b((?:0[1-9]|[12][0-9]|3[01])/(?:0[1-9]|1[0-2])/\\d{4}|(?:19|20)\\d{2})\\b",
+            "\\b((?:0[1-9]|[12][0-9]|3[01])/(?:0[1-9]|1[0-2])/\\d{4})\\b"
+          ]
+        }
+      ]
+    },
+    "sex": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\b(MALE|FEMALE)\\b"
+          ],
+          "normalizeMap": {
+            "MALE": "MALE",
+            "FEMALE": "FEMALE"
+          }
+        }
+      ]
+    },
+    "holder_name": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "patterns": [
+            "^[A-Za-z]+(?:[ '.-][A-Za-z]+){1,4}$"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minWords": 2,
+          "maxWords": 5,
+          "minLength": 4,
+          "maxLength": 45,
+          "noDigits": true
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\bgovernment\\b",
+            "\\bindia\\b",
+            "\\baadhaar\\b",
+            "\\baadhar\\b",
+            "\\buidai\\b",
+            "\\bunique\\b",
+            "\\bidentification\\b",
+            "\\bauthority\\b",
+            "\\bmale\\b",
+            "\\bfemale\\b",
+            "\\bdob\\b",
+            "\\bdate\\s+of\\s+birth\\b",
+            "\\byear\\s+of\\s+birth\\b",
+            "\\baddress\\b",
+            "\\bhelp\\b",
+            "\\bmera\\b",
+            "\\bpehchan\\b"
+          ]
+        }
+      ]
+    }
+  }
+}
