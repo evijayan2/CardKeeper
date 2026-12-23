@@ -93,15 +93,15 @@
           {
             "op": "regex",
             "patterns": [
-              "^[A-Z][A-Z ]{4,44}$"
+              "^[A-Z][A-Z .'-]{2,44}$"
             ]
           },
           {
             "op": "validate",
             "rule": "text_constraints",
-            "minWords": 2,
-            "maxWords": 5,
-            "minLength": 5,
+            "minWords": 1,
+            "maxWords": 6,
+            "minLength": 3,
             "maxLength": 45,
             "noDigits": true
           },
@@ -182,15 +182,15 @@
           {
             "op": "regex",
             "patterns": [
-              "^[A-Z][A-Z ]{4,44}$"
+              "^[A-Z][A-Z .'-]{2,44}$"
             ]
           },
           {
             "op": "validate",
             "rule": "text_constraints",
-            "minWords": 2,
-            "maxWords": 5,
-            "minLength": 5,
+            "minWords": 1,
+            "maxWords": 6,
+            "minLength": 3,
             "maxLength": 45,
             "noDigits": true
           },

@@ -105,6 +105,67 @@ class PanCardPipelineAssetTest {
     }
 
     @Test
+    fun `extracts single word father name and initial holder name format correctly`() {
+        val lines = listOf(
+            "INCOME TAX DEPARTMENT",
+            "GOVT. OF INDIA",
+            "D MANIKANDAN",
+            "DURAISAMY",
+            "16/07/1986",
+            "Permanent Account Number",
+            "BNZPM2501F",
+            "D. manikandan",
+            "Signature",
+        )
+
+        // 1. Holder name
+        val holderFallback = spec.extractions.getValue("holder_name").fallback!!
+        val holderSteps = holderFallback.fallbackSteps!!
+        val holderRegex = holderSteps.filterIsInstance<PipelineStep.RegexMatch>().single()
+        val holderValidate = holderSteps.filterIsInstance<PipelineStep.Validate>().single()
+        val holderRejects = holderSteps.filterIsInstance<PipelineStep.RejectIf>()
+
+        val holderName = lines.flatMap { RegexExtractor.extractAll(it, holderRegex) }
+            .filter { ValidateEvaluator.isValid(it, holderValidate) }
+            .filterNot { candidate -> holderRejects.any { RejectIfEvaluator.shouldReject(candidate, it, emptyMap()) } }
+            .first()
+
+        assertThat(holderName).isEqualTo("D MANIKANDAN")
+
+        // 2. Father name (single word DURAISAMY)
+        val fatherFallback = spec.extractions.getValue("father_name").fallback!!
+        val fatherSteps = fatherFallback.fallbackSteps!!
+        val fatherRegex = fatherSteps.filterIsInstance<PipelineStep.RegexMatch>().single()
+        val fatherValidate = fatherSteps.filterIsInstance<PipelineStep.Validate>().single()
+        val fatherRejects = fatherSteps.filterIsInstance<PipelineStep.RejectIf>()
+        val extracted = mapOf("holder_name" to holderName)
+
+        val fatherName = lines.flatMap { RegexExtractor.extractAll(it, fatherRegex) }
+            .filter { ValidateEvaluator.isValid(it, fatherValidate) }
+            .filterNot { candidate -> fatherRejects.any { RejectIfEvaluator.shouldReject(candidate, it, extracted) } }
+            .first()
+
+        assertThat(fatherName).isEqualTo("DURAISAMY")
+
+        // 3. PAN number
+        val panPipeline = spec.extractions.getValue("pan_number")
+        val panRegex = panPipeline.steps.filterIsInstance<PipelineStep.RegexMatch>().single()
+        val panValidate = panPipeline.steps.filterIsInstance<PipelineStep.Validate>().single()
+        val pan = lines.flatMap { RegexExtractor.extractAll(it, panRegex) }
+            .filter { ValidateEvaluator.isValid(it, panValidate) }
+            .first()
+
+        assertThat(pan).isEqualTo("BNZPM2501F")
+
+        // 4. DOB
+        val dobRegex = spec.extractions.getValue("dob")
+            .steps.filterIsInstance<PipelineStep.RegexMatch>().single()
+        val dob = lines.flatMap { RegexExtractor.extractAll(it, dobRegex) }.first()
+
+        assertThat(dob).isEqualTo("16/07/1986")
+    }
+
+    @Test
     fun `extracts DOB and Date of Incorporation across various formats`() {
         val dobRegex = spec.extractions.getValue("dob")
             .steps.filterIsInstance<PipelineStep.RegexMatch>().single()
