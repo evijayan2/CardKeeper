@@ -47,8 +47,10 @@ class ScanResultProcessorTest {
         )
     }
 
-    private fun runFrontScan(details: CardDetails): FinancialFormState {
-        val state = FinancialFormState()
+    private fun runFrontScan(
+        details: CardDetails,
+        state: FinancialFormState = FinancialFormState()
+    ): FinancialFormState {
         val bitmap = mockk<Bitmap>()
         coEvery { paymentScanner.scan(bitmap) } returns details
         runBlocking {
@@ -88,5 +90,12 @@ class ScanResultProcessorTest {
         )
         assertThat(state.accName).isEmpty()
         assertThat(state.institution).isEqualTo("CHASE")
+    }
+
+    @Test
+    fun `existing holder is never overwritten by scan`() {
+        val state = FinancialFormState().apply { holder = "USER ENTERED NAME" }
+        runFrontScan(CardDetails(ownerName = "JANE DOE", bankName = "CHASE"), state)
+        assertThat(state.holder).isEqualTo("USER ENTERED NAME")
     }
 }
