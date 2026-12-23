@@ -407,7 +407,7 @@ class AadharQrScanner(private val context: Context) {
     fun isCertificateAvailable(): Boolean = publicKeys.isNotEmpty()
 
     private fun parseXml(xmlData: String): AadharQrResult {
-        android.util.Log.i("AadharQrScanner", "parseXml: $xmlData")
+        android.util.Log.d("AadharQrScanner", "Parsing legacy XML QR payload (${xmlData.length} chars)")
         try {
             // Regex to extract attributes: key="value"
             val uid = getAttribute(xmlData, "uid")

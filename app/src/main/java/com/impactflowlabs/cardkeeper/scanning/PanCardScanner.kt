@@ -1,121 +1,53 @@
 package com.impactflowlabs.cardkeeper.scanning
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
+import com.impactflowlabs.cardkeeper.pipeline.ExtractionSpec
+import com.impactflowlabs.cardkeeper.util.pipeline.DocumentPipelineRunner
 
 /**
- * Scanner for PAN (Permanent Account Number) cards using OCR.
- * Extracts PAN number, name, father's name, and DOB from card images.
- * 
- * PAN Format: ABCDE1234F (5 letters + 4 digits + 1 letter)
+ * Thin ML Kit coordinator for Indian PAN cards backed exclusively by declarative Schema v2 JSON
+ * pipelines (`assets/pipelines/pan_card.json`). Zero hardcoded parsing branches or PII logs.
  */
-class PanCardScanner {
+class PanCardScanner(
+    context: Context,
+    extractionSpec: ExtractionSpec? = null
+) {
 
-    private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-
-    // PAN number regex: 5 uppercase letters + 4 digits + 1 uppercase letter
-    private val panPattern = Regex("\\b[A-Z]{5}[0-9]{4}[A-Z]\\b")
-    
-    // Date pattern for DOB
-    private val datePattern = Regex(
-        "\\b(0[1-9]|[12][0-9]|3[01])[/-](0[1-9]|1[0-2])[/-](\\d{4})\\b|" +
-        "\\b(0[1-9]|1[0-2])[/-](0[1-9]|[12][0-9]|3[01])[/-](\\d{4})\\b"
+    private val runner = DocumentPipelineRunner(
+        context = context,
+        assetPath = "pipelines/pan_card.json",
+        extractionSpec = extractionSpec
     )
 
-    suspend fun scan(bitmap: Bitmap, isBackSide: Boolean = false): PanCardScanResult =
-        suspendCancellableCoroutine { cont ->
-            val image = createInputImage(bitmap, 0)
-            
-            recognizer.process(image)
-                .addOnSuccessListener { visionText ->
-                    val text = visionText.text
-                    Log.d("PanCardScanner", "Raw OCR Text: $text")
-
-                    var panNumber = ""
-                    var holderName = ""
-                    var fatherName = ""
-                    var dob = ""
-
-                    // Extract PAN number
-                    panPattern.find(text)?.let { match ->
-                        panNumber = match.value
-                        Log.d("PanCardScanner", "Found PAN: $panNumber")
-                    }
-
-                    // Extract DOB
-                    datePattern.find(text)?.let { match ->
-                        dob = match.value
-                        Log.d("PanCardScanner", "Found DOB: $dob")
-                    }
-
-                    // Extract names (more complex heuristic)
-                    val lines = visionText.textBlocks.flatMap { it.lines }.map { it.text }
-                    
-                    for (i in lines.indices) {
-                        val line = lines[i].uppercase()
-                        
-                        // Look for "Name" field
-                        if (line.contains("NAME") && i + 1 < lines.size) {
-                            if (holderName.isEmpty() && !line.contains("FATHER")) {
-                                // Next line is likely the holder name
-                                holderName = lines[i + 1].trim()
-                                Log.d("PanCardScanner", "Found Holder Name: $holderName")
-                            }
-                        }
-                        
-                        // Look for "Father's Name" field
-                        if ((line.contains("FATHER") || line.contains("FATHER'S NAME")) && 
-                            i + 1 < lines.size) {
-                            fatherName = lines[i + 1].trim()
-                            Log.d("PanCardScanner", "Found Father Name: $fatherName")
-                        }
-                    }
-
-                    // Alternative: Look for capitalized names not containing keywords
-                    if (holderName.isEmpty()) {
-                        for (line in lines) {
-                            if (line.matches(Regex("^[A-Z ]{5,}$")) && 
-                                line.length > 5 &&
-                                !line.contains("INCOME") &&
-                                !line.contains("TAX") &&
-                                !line.contains("DEPARTMENT") &&
-                                !line.contains("INDIA") &&
-                                !line.contains("GOVERNMENT") &&
-                                !line.contains("PERMANENT") &&
-                                !line.contains("ACCOUNT") &&
-                                panNumber.isNotEmpty() && 
-                                !line.contains(panNumber)) {
-                                holderName = line.trim()
-                                Log.d("PanCardScanner", "Found Name (heuristic): $holderName")
-                                break
-                            }
-                        }
-                    }
-
-                    val result = PanCardScanResult(
-                        panNumber = panNumber,
-                        holderName = holderName,
-                        fatherName = fatherName,
-                        dob = dob,
-                        rawText = text
-                    )
-
-                    Log.d("PanCardScanner", "Scan Result: $result")
-                    if (cont.isActive) {
-                        cont.resume(result)
-                    }
-                }
-                .addOnFailureListener { e ->
-                    Log.e("PanCardScanner", "OCR failed", e)
-                    if (cont.isActive) {
-                        cont.resume(PanCardScanResult())
-                    }
-                }
+    suspend fun scan(bitmap: Bitmap, isBackSide: Boolean = false): PanCardScanResult {
+        if (isBackSide) return PanCardScanResult()
+        val image = createInputImage(bitmap, 0)
+        return try {
+            val output = runner.execute(image, fallbackBitmap = image.bitmapInternal ?: bitmap)
+            val fields = output.fields
+            PanCardScanResult(
+                panNumber = fields["pan_number"].orEmpty(),
+                holderName = fields["holder_name"].orEmpty(),
+                fatherName = fields["father_name"].orEmpty(),
+                dob = fields["dob"].orEmpty(),
+                rawText = output.rawText
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "PAN scan failed: ${e.javaClass.simpleName}")
+            PanCardScanResult()
         }
+    }
+
+    /** Releases the underlying ML Kit text recognizer. */
+    fun close() {
+        runner.close()
+    }
+
+    private companion object {
+        const val TAG = "PanCardScanner"
+    }
 }
 
 data class PanCardScanResult(

@@ -1,0 +1,420 @@
+{
+  "schemaVersion": 2,
+  "extractions": {
+    "card_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "\\b(?:\\d[ -]?){13,19}\\b"
+          ],
+          "strip": "[ -]",
+          "minDigits": 13,
+          "maxDigits": 19
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "patterns": [
+            "^0{13,19}$",
+            "^(?:1234){3,4}$"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "luhn"
+        }
+      ],
+      "fallback": {
+        "onStepFail": "validate",
+        "fallbackSteps": [
+          {
+            "op": "crop",
+            "anchor": "VALID THRU",
+            "aliases": [
+              "EXPIRES",
+              "EXP DATE"
+            ],
+            "paddingPx": 140,
+            "expandRightFactor": 4.0
+          },
+          {
+            "op": "ocr",
+            "engine": "mlkit_text",
+            "scope": "working"
+          },
+          {
+            "op": "regex",
+            "patterns": [
+              "\\b(?:\\d[ -]?){13,19}\\b"
+            ],
+            "strip": "[ -]",
+            "minDigits": 13,
+            "maxDigits": 19
+          },
+          {
+            "op": "reject_if",
+            "rule": "matches_any",
+            "patterns": [
+              "^0{13,19}$",
+              "^(?:1234){3,4}$"
+            ]
+          },
+          {
+            "op": "validate",
+            "rule": "luhn"
+          }
+        ]
+      },
+      "maxRetries": 1
+    },
+    "card_scheme": {
+      "steps": [
+        {
+          "op": "bin_lookup",
+          "refField": "card_number",
+          "ranges": {
+            "Visa": [
+              "4"
+            ],
+            "Mastercard": [
+              "51-55",
+              "2221-2720"
+            ],
+            "Amex": [
+              "34",
+              "37"
+            ],
+            "Discover": [
+              "6011",
+              "622126-622925",
+              "644-649",
+              "65"
+            ],
+            "RuPay": [
+              "60",
+              "65",
+              "81",
+              "82",
+              "508"
+            ],
+            "JCB": [
+              "3528-3589"
+            ],
+            "Diners": [
+              "300-305",
+              "36",
+              "38-39"
+            ],
+            "UnionPay": [
+              "62",
+              "81"
+            ]
+          }
+        }
+      ]
+    },
+    "card_funding_type": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "\\b(DEBIT|CREDIT)\\b"
+          ],
+          "caseInsensitive": true,
+          "normalizeMap": {
+            "DEBIT": "Debit",
+            "CREDIT": "Credit"
+          }
+        }
+      ]
+    },
+    "expiry_date": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "(?:VALID\\s+THRU|VALID\\s+TILL|GOOD\\s+THRU|EXPIRES?|EXP\\.?)[:\\s#]*\\b((?:0[1-9]|1[0-2])[/-](?:\\d{2}|\\d{4}))\\b"
+          ],
+          "caseInsensitive": true,
+          "captureGroup": 1
+        }
+      ],
+      "fallback": {
+        "onStepFail": "regex",
+        "fallbackSteps": [
+          {
+            "op": "ocr",
+            "engine": "mlkit_text",
+            "scope": "full"
+          },
+          {
+            "op": "regex",
+            "patterns": [
+              "\\b(0[1-9]|1[0-2])[/-](\\d{2}|\\d{4})\\b"
+            ]
+          }
+        ]
+      },
+      "maxRetries": 1
+    },
+    "cvv": {
+      "steps": [
+        {
+          "op": "crop",
+          "anchor": "CVV",
+          "aliases": [
+            "CVC",
+            "CID",
+            "CVV2",
+            "CVC2",
+            "SECURITY CODE",
+            "SEC CODE",
+            "SECURITY NO"
+          ],
+          "paddingPx": 8,
+          "expandRightFactor": 3.0
+        },
+        {
+          "op": "threshold",
+          "value": 180
+        },
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "working"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "\\b\\d{3,4}\\b"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "length_by_type",
+          "refField": "card_scheme",
+          "lengths": {
+            "Amex": 4
+          },
+          "defaultLength": 3
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_suffix",
+          "refField": "card_number",
+          "length": 4
+        },
+        {
+          "op": "reject_if",
+          "rule": "substring_of",
+          "refField": "card_number"
+        }
+      ],
+      "fallback": {
+        "onStepFail": "crop",
+        "fallbackSteps": [
+          {
+            "op": "ocr",
+            "engine": "mlkit_text",
+            "scope": "full"
+          },
+          {
+            "op": "regex",
+            "patterns": [
+              "(?:CVV2?|CVC2?|CID|SECURITY\\s+CODE|SEC\\s+CODE|SECURITY\\s+NO)[:\\s#]*(\\d{3,4})\\b",
+              "\\b(\\d{3,4})\\b"
+            ],
+            "caseInsensitive": true,
+            "captureGroup": 1
+          },
+          {
+            "op": "validate",
+            "rule": "length_by_type",
+            "refField": "card_scheme",
+            "lengths": {
+              "Amex": 4
+            },
+            "defaultLength": 3
+          },
+          {
+            "op": "reject_if",
+            "rule": "equals_suffix",
+            "refField": "card_number",
+            "length": 4
+          },
+          {
+            "op": "reject_if",
+            "rule": "substring_of",
+            "refField": "card_number"
+          }
+        ]
+      },
+      "maxRetries": 1
+    },
+    "cardholder_name": {
+      "steps": [
+        {
+          "op": "position_filter",
+          "region": "anywhere"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "^([A-Za-z]+(?:[ '\\.-][A-Za-z]+){1,2}?)\\s+(?:[A-Za-z][A-Za-z0-9&'-]*\\s+){0,3}(?:Inc\\.?|LLC|Corp\\.?|Ltd\\.?|Company|Group|Enterprises|Holdings)\\b",
+            "^[A-Za-z]+(?:[ '\\.-][A-Za-z]+){1,4}$"
+          ],
+          "caseInsensitive": true,
+          "captureGroup": 1
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minWords": 2,
+          "maxWords": 5,
+          "maxLength": 40,
+          "noDigits": true
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "valid\\s+thru",
+            "expires?",
+            "issue\\s+date",
+            "security\\s+code",
+            "\\bcredit\\b",
+            "\\bdebit\\b",
+            "\\bcard\\b",
+            "\\bbank\\b",
+            "usbank",
+            "member\\s+since",
+            "\\bsignature\\b",
+            "\\bauthorized\\b",
+            "\\bvisa\\b",
+            "master\\s?card",
+            "\\bamex\\b",
+            "american\\s+express",
+            "\\bdiscover\\b",
+            "\\brupay\\b",
+            "\\bintl\\b",
+            "\\b(?:inc|llc|corp|ltd|company|group|enterprises|holdings)\\b"
+          ]
+        }
+      ]
+    },
+    "issuer": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\b(?:U\\.?S\\.?\\s*Bank|usbank(?:\\.com)?|Chase|J\\.?P\\.?\\s*Morgan(?:\\s+Chase)?|Bank\\s+of\\s+America|BOFA|Wells\\s+Fargo|Citi(?:bank)?|Capital\\s+One|Discover|HSBC|Barclays|PNC|Standard\\s+Chartered|HDFC|ICICI|State\\s+Bank\\s+of\\s+India|SBI|Axis|Kotak|Bank\\s+of\\s+Baroda|BOB|Punjab\\s+National\\s+Bank|PNB|Canara|IndusInd|Yes\\s+Bank|IDFC|RBL|DBS|Federal\\s+Bank|Amex|American\\s+Express)\\b"
+          ],
+          "normalizeMap": {
+            "JPMORGAN": "JPMorgan",
+            "J.P. MORGAN": "JPMorgan",
+            "JPMORGAN CHASE": "JPMorgan Chase",
+            "USBANK": "U.S. Bank",
+            "USBANK.COM": "U.S. Bank",
+            "US BANK": "U.S. Bank",
+            "U.S. BANK": "U.S. Bank",
+            "BOFA": "Bank of America",
+            "SBI": "State Bank of India",
+            "BOB": "Bank of Baroda",
+            "PNB": "Punjab National Bank",
+            "AMEX": "American Express"
+          }
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\bsample\\b",
+            "\\btest\\b",
+            "\\bexample\\b"
+          ]
+        }
+      ]
+    },
+    "corporate_name": {
+      "steps": [
+        {
+          "op": "position_filter",
+          "region": "anywhere"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\b[A-Za-z][A-Za-z0-9&'-]*(?:\\s+[A-Za-z][A-Za-z0-9&'-]*){0,4}\\s+(?:Inc\\.?|LLC|Corp\\.?|Ltd\\.?|Company|Group|Enterprises|Holdings)\\b",
+            "\\bJ\\.?P\\.?\\s*Morgan(?:\\s+Chase)?\\b"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 5,
+          "maxLength": 60
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "valid\\s+thru",
+            "expires?",
+            "issue\\s+date",
+            "security\\s+code",
+            "\\bcredit\\b",
+            "\\bdebit\\b"
+          ]
+        }
+      ]
+    },
+    "customer_service_number": {
+      "steps": [
+        {
+          "op": "position_filter",
+          "region": "anywhere"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "\\b(?:1[-\\s]?)?(?:800|888|877|866|855|844|833)[-\\s]?\\d{3}[-\\s]?\\d{4}\\b",
+            "\\b\\d{3}[-\\s]?\\d{3}[-\\s]?\\d{4}\\b"
+          ],
+          "minDigits": 10,
+          "maxDigits": 11
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_field",
+          "refField": "card_number"
+        }
+      ]
+    }
+  }
+}

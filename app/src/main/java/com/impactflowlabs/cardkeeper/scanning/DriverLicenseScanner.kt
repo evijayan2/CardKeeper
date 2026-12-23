@@ -53,10 +53,6 @@ class DriverLicenseScanner {
                         "Barcode format: ${dlBarcode.format}, rawValue length: ${dlBarcode.rawValue?.length ?: 0}"
                 )
                 if (dlBarcode.rawValue != null) {
-                    Log.d(
-                            "DriverLicenseScanner",
-                            "Raw data preview: ${dlBarcode.rawValue!!.take(100)}"
-                    )
                     parseAAMVAData(dlBarcode.rawValue!!)
                 } else {
                     Log.d("DriverLicenseScanner", "Barcode rawValue is null")
@@ -115,9 +111,6 @@ class DriverLicenseScanner {
             }
         }
 
-        // Log all parsed fields for debugging
-        Log.d("DriverLicenseScanner", "Parsed AAMVA Fields: $fields")
-
         // Extract standard AAMVA fields
         val firstName = fields["DAC"] ?: fields["DCT"] ?: "" // First name
         val lastName = fields["DCS"] ?: fields["DAB"] ?: "" // Last name
@@ -150,8 +143,6 @@ class DriverLicenseScanner {
                     .split(Regex("(?=[A-Z]{3})"))
                     .first()
                     .trim()
-
-                Log.d("DriverLicenseScanner", "Extracted DAQ from ANS: $docNumber")
             }
         }
         
@@ -186,8 +177,6 @@ class DriverLicenseScanner {
         val country = fields["DCG"] ?: "USA" // Country (DCG = USA for US licenses)
         val issuingAuthority = state // For DL, the state IS the issuing authority
         val issueDate = fields["DBD"] ?: "" // Issue date
-
-        Log.d("DriverLicenseScanner", "Extracted - State: $state, Eye Color: $eyeColor, Endorsements: $endorsements, Restrictions: $restrictions")
 
         // Format dates if they're in MMDDYYYY or YYYYMMDD format
         val formattedDob = formatDate(dob)

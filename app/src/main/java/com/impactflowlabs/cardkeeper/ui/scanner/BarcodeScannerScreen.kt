@@ -106,13 +106,48 @@ private tailrec fun Context.findActivity(): Activity? =
         }
 
 /**
- * Full-screen barcode scanner using CameraX with real-time ML Kit barcode detection. Optimized for
- * PDF417 barcodes on driver licenses. Returns both the barcode data and a captured image.
+ * Scan mode controlling the ML Kit format filter, reticle shape, and user instructions.
  */
+enum class BarcodeScanMode(
+    val formats: Int,
+    val frameWidthDp: Int,
+    val frameHeightDp: Int,
+    val title: String,
+    val subtitle: String
+) {
+    QR_CODE(
+        formats = Barcode.FORMAT_QR_CODE,
+        frameWidthDp = 260,
+        frameHeightDp = 260,
+        title = "Position the QR code within the frame",
+        subtitle = "Scanning for QR code..."
+    ),
+    PDF417(
+        formats = Barcode.FORMAT_PDF417 or Barcode.FORMAT_DATA_MATRIX,
+        frameWidthDp = 300,
+        frameHeightDp = 150,
+        title = "Position the barcode within the frame",
+        subtitle = "Scanning for PDF417 barcode..."
+    ),
+    ALL_FORMATS(
+        formats = Barcode.FORMAT_ALL_FORMATS,
+        frameWidthDp = 300,
+        frameHeightDp = 180,
+        title = "Position the barcode within the frame",
+        subtitle = "Scanning for barcode or QR code..."
+    )
+}
+
+/**
+ * Full-screen barcode/QR scanner using CameraX with real-time ML Kit detection.
+ * Adapts format filter, framing reticle, and copy to [mode].
+ */
+@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
 @Composable
 fun BarcodeScannerScreen(
         onBarcodeScanned: (barcodeData: String, format: Int, capturedImage: Bitmap?) -> Unit,
-        onDismiss: () -> Unit
+        onDismiss: () -> Unit,
+        mode: BarcodeScanMode = BarcodeScanMode.ALL_FORMATS
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -237,21 +272,21 @@ fun BarcodeScannerScreen(
     }
 
     // Barcode scanner setup
-    val barcodeScanner = remember {
+    val barcodeScanner = remember(mode) {
         val options =
                 BarcodeScannerOptions.Builder()
-                        .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
+                        .setBarcodeFormats(mode.formats)
                         .build()
         BarcodeScanning.getClient(options)
     }
     val executor = remember { Executors.newSingleThreadExecutor() }
-    var isScanning by remember { mutableStateOf(true) }
+    var isScanning by remember(mode) { mutableStateOf(true) }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            executor.shutdown()
-            barcodeScanner.close()
-        }
+    DisposableEffect(barcodeScanner) {
+        onDispose { barcodeScanner.close() }
+    }
+    DisposableEffect(executor) {
+        onDispose { executor.shutdown() }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -307,7 +342,6 @@ fun BarcodeScannerScreen(
                                         return@setAnalyzer
                                     }
 
-                                    @androidx.camera.core.ExperimentalGetImage
                                     val mediaImage = imageProxy.image
                                     if (mediaImage != null) {
                                         val inputImage =
@@ -326,7 +360,7 @@ fun BarcodeScannerScreen(
                                                                 isScanning = false
                                                                 Log.d(
                                                                         "BarcodeScannerScreen",
-                                                                        "Barcode found: ${rawValue.take(50)}..."
+                                                                        "Barcode detected: format=${barcode.format}, length=${rawValue.length}"
                                                                 )
 
                                                                 // Capture the current frame as
@@ -380,8 +414,8 @@ fun BarcodeScannerScreen(
 
         // Framing scrim outside the scan area
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val frameWidth = 300.dp.toPx()
-            val frameHeight = 150.dp.toPx()
+            val frameWidth = mode.frameWidthDp.dp.toPx()
+            val frameHeight = mode.frameHeightDp.dp.toPx()
             val left = (size.width - frameWidth) / 2f
             val top = (size.height - frameHeight) / 2f
             val cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
@@ -406,7 +440,7 @@ fun BarcodeScannerScreen(
         Box(
                 modifier =
                         Modifier.align(Alignment.Center)
-                                .size(300.dp, 150.dp)
+                                .size(mode.frameWidthDp.dp, mode.frameHeightDp.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .border(2.dp, Color.White, RoundedCornerShape(8.dp))
         )
@@ -417,13 +451,13 @@ fun BarcodeScannerScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                    "Position the barcode within the frame",
+                    mode.title,
                     color = Color.White,
                     style = MaterialTheme.typography.bodyLarge
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                    "Scanning for PDF417 barcode...",
+                    mode.subtitle,
                     color = Color.White.copy(alpha = 0.7f),
                     style = MaterialTheme.typography.bodyMedium
             )
@@ -442,7 +476,7 @@ fun BarcodeScannerScreen(
 }
 
 /** Converts an ImageProxy to a Bitmap for saving, cropped to center card area. */
-@androidx.camera.core.ExperimentalGetImage
+@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
 private fun imageProxyToBitmap(imageProxy: ImageProxy): Bitmap? {
     return try {
         val image = imageProxy.image ?: return null

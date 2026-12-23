@@ -2,9 +2,21 @@ package com.impactflowlabs.cardkeeper.util
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import java.io.File
 import java.io.FileOutputStream
 
+/**
+ * Returns an upright copy of [source] rotated by [rotationDegrees], recycling [source] when a
+ * new bitmap is allocated.
+ */
+fun rotateBitmapIfNeeded(source: Bitmap, rotationDegrees: Int): Bitmap {
+    if (rotationDegrees == 0) return source
+    val matrix = Matrix().apply { postRotate(rotationDegrees.toFloat()) }
+    val rotated = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+    source.recycle()
+    return rotated
+}
 
 fun resizeBitmap(bitmap: Bitmap, maxDimension: Int): Bitmap {
     val originalWidth = bitmap.width

@@ -1,0 +1,143 @@
+package com.impactflowlabs.cardkeeper.pipeline
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class PipelineSchemaV2Test {
+
+    private val binRanges = mapOf(
+        "Visa" to listOf("4"),
+        "Mastercard" to listOf("51-55", "2221-2720"),
+        "Amex" to listOf("34", "37"),
+        "Discover" to listOf("6011", "622126-622925", "644-649", "65"),
+        "RuPay" to listOf("60", "65", "81", "82", "508"),
+        "JCB" to listOf("3528-3589"),
+        "Diners" to listOf("300-305", "36", "38-39"),
+        "UnionPay" to listOf("62", "81")
+    )
+
+    @Test
+    fun `longest prefix BIN lookup resolves Discover vs RuPay vs UnionPay overlaps deterministically`() {
+        assertEquals("Visa", BinLookupEvaluator.resolve("4532015112830366", binRanges))
+        assertEquals("Mastercard", BinLookupEvaluator.resolve("2221001234567890", binRanges))
+        assertEquals("Amex", BinLookupEvaluator.resolve("378282246310005", binRanges))
+        // 6011 (len 4) beats RuPay 60 (len 2)
+        assertEquals("Discover", BinLookupEvaluator.resolve("6011111111111117", binRanges))
+        // 622126 (len 6) beats UnionPay 62 (len 2)
+        assertEquals("Discover", BinLookupEvaluator.resolve("6221260000000001", binRanges))
+        // 6070 matches RuPay 60
+        assertEquals("RuPay", BinLookupEvaluator.resolve("6070931234567890", binRanges))
+        // 6210 matches UnionPay 62
+        assertEquals("UnionPay", BinLookupEvaluator.resolve("6210000000000001", binRanges))
+        // 3528 matches JCB
+        assertEquals("JCB", BinLookupEvaluator.resolve("3528000000000007", binRanges))
+    }
+
+    @Test
+    fun `topological sort executes card_number before card_scheme before cvv`() {
+        val extractions = mapOf(
+            "cvv" to FieldPipeline(
+                steps = listOf(
+                    PipelineStep.Validate(rule = "length_by_type", refField = "card_scheme", lengths = mapOf("Amex" to 4), defaultLength = 3),
+                    PipelineStep.RejectIf(rule = "equals_suffix", refField = "card_number", length = 4)
+                )
+            ),
+            "card_scheme" to FieldPipeline(
+                steps = listOf(PipelineStep.BinLookup(refField = "card_number", ranges = binRanges))
+            ),
+            "card_number" to FieldPipeline(
+                steps = listOf(PipelineStep.Ocr(scope = "full"))
+            )
+        )
+
+        val order = PipelineDependencySorter.sort(extractions)
+        assertEquals(listOf("card_number", "card_scheme", "cvv"), order)
+    }
+
+    @Test
+    fun `length_by_type enforces 4 digits for Amex and 3 digits for Visa`() {
+        val validateStep = PipelineStep.Validate(
+            rule = "length_by_type",
+            refField = "card_scheme",
+            lengths = mapOf("Amex" to 4),
+            defaultLength = 3
+        )
+
+        assertTrue(ValidateEvaluator.isValid("7391", validateStep, mapOf("card_scheme" to "Amex")))
+        assertFalse(ValidateEvaluator.isValid("712", validateStep, mapOf("card_scheme" to "Amex")))
+        assertTrue(ValidateEvaluator.isValid("712", validateStep, mapOf("card_scheme" to "Visa")))
+        assertFalse(ValidateEvaluator.isValid("7391", validateStep, mapOf("card_scheme" to "Visa")))
+    }
+
+    @Test
+    fun `mixed line with Valid Thru and Security Code extracts 712 without false rejection`() {
+        val mixedLine = "Valid Thru 09/30 Security Code 712"
+        val regexStep = PipelineStep.RegexMatch(
+            patterns = listOf("(?:CVV2?|CVC2?|CID|SECURITY\\s+CODE)[:\\s#]*(\\d{3,4})\\b"),
+            caseInsensitive = true,
+            captureGroup = 1
+        )
+        val candidates = RegexExtractor.extractAll(mixedLine, regexStep)
+        assertEquals(listOf("712"), candidates)
+
+        val rejectStep = PipelineStep.RejectIf(
+            rule = "matches_any",
+            patterns = listOf("valid\\s+thru", "security\\s+code")
+        )
+        // Candidate-level rejection must NOT reject "712"
+        assertFalse(RejectIfEvaluator.shouldReject("712", rejectStep, emptyMap()))
+    }
+
+    @Test
+    fun `handles ALL-CAPS cardholder name, US Bank issuer normalization, and ALL-CAPS corporate name`() {
+        val nameStep = PipelineStep.RegexMatch(
+            patterns = listOf("^[A-Za-z]+(?:[ '\\.-][A-Za-z]+){1,4}$"),
+            caseInsensitive = true
+        )
+        val nameValidate = PipelineStep.Validate(
+            rule = "text_constraints",
+            minWords = 2,
+            maxWords = 5,
+            maxLength = 40,
+            noDigits = true
+        )
+        val extractedNames = RegexExtractor.extractAll("JANE MARIE DOE", nameStep)
+        assertEquals(listOf("JANE MARIE DOE"), extractedNames)
+        assertTrue(ValidateEvaluator.isValid("JANE MARIE DOE", nameValidate))
+
+        val issuerStep = PipelineStep.RegexMatch(
+            patterns = listOf("\\b(?:U\\.?S\\.?\\s*Bank|usbank(?:\\.com)?)\\b"),
+            caseInsensitive = true,
+            normalizeMap = mapOf("USBANK.COM" to "U.S. Bank", "USBANK" to "U.S. Bank")
+        )
+        assertEquals(
+            listOf("U.S. Bank"),
+            RegexExtractor.extractAll("usbank.com | US 800-285-8585", issuerStep)
+        )
+
+        val corpStep = PipelineStep.RegexMatch(
+            patterns = listOf("\\b[A-Za-z][A-Za-z0-9&'-]*(?:\\s+[A-Za-z][A-Za-z0-9&'-]*){0,4}\\s+(?:Inc\\.?|LLC|Corp\\.?|Ltd\\.?)\\b"),
+            caseInsensitive = true
+        )
+        assertEquals(
+            listOf("IMPACTFLOW LABS LLC"),
+            RegexExtractor.extractAll("IMPACTFLOW LABS LLC", corpStep)
+        )
+    }
+
+    @Test
+    fun `aba_routing validator verifies standard 9-digit US routing checksum`() {
+        assertTrue(AbaRoutingValidator.isValid("021000021"))   // JPMorgan Chase NY
+        assertTrue(AbaRoutingValidator.isValid("121000358"))   // Bank of America CA
+        assertFalse(AbaRoutingValidator.isValid("021000022"))  // Invalid check digit
+        assertFalse(AbaRoutingValidator.isValid("400002015"))  // Indian MICR (not ABA)
+        assertFalse(AbaRoutingValidator.isValid("12345678"))   // Too short
+        assertFalse(AbaRoutingValidator.isValid("02100002A"))  // Non-digit
+
+        val step = PipelineStep.Validate(rule = "aba_routing")
+        assertTrue(ValidateEvaluator.isValid("021000021", step))
+        assertFalse(ValidateEvaluator.isValid("021000022", step))
+    }
+}

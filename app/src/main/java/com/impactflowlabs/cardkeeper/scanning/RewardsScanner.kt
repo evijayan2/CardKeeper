@@ -49,7 +49,6 @@ class RewardsScanner {
         try {
             val text = textRecognizer.process(image).await()
             val fullText = text.text
-            android.util.Log.d("RewardsScanner", "Raw OCR Text: $fullText")
 
             // Heuristic for Shop Name: First line of first block
             shopName = text.textBlocks.firstOrNull()?.text?.lines()?.firstOrNull()

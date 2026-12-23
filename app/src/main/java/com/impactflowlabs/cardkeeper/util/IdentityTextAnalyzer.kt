@@ -54,27 +54,38 @@ class IdentityTextAnalyzer(
             val rotationDegrees = imageProxy.imageInfo.rotationDegrees
             val inputImage = InputImage.fromMediaImage(mediaImage, rotationDegrees)
 
-            analyze(inputImage) { details ->
-                val finalDetails = details.copy(capturedImage = imageProxy.toBitmap())
-                onResult(finalDetails)
-                imageProxy.close()
-            }
+            analyze(
+                image = inputImage,
+                onResult = { details ->
+                    val bitmap = try {
+                        imageProxy.toBitmap()
+                    } catch (_: Exception) {
+                        null
+                    }
+                    onResult(details.copy(capturedImage = bitmap))
+                },
+                onComplete = { imageProxy.close() }
+            )
         } else {
             imageProxy.close()
         }
     }
 
-    fun analyze(image: InputImage, onResult: (IdentityDetails) -> Unit) {
+    fun analyze(
+        image: InputImage,
+        onComplete: (() -> Unit)? = null,
+        onResult: (IdentityDetails) -> Unit
+    ) {
         recognizer
                 .process(image)
                 .addOnSuccessListener { visionText ->
                     val text = visionText.text
-                    Log.d("IdentityTextAnalyzer", "Raw OCR Text: $text")
 
                     if (isBackSide) {
                         if (text.length > 20) {
                             onResult(IdentityDetails(rawText = text))
                         }
+                        onComplete?.invoke()
                         return@addOnSuccessListener
                     }
 
@@ -102,7 +113,6 @@ class IdentityTextAnalyzer(
                                 for (code in stateCodes) {
                                     if (lineText == code || lineText == "$code USA") {
                                         foundState = code
-                                        Log.d("IdentityTextAnalyzer", "Found State: $foundState")
                                     }
                                 }
                             }
@@ -112,7 +122,6 @@ class IdentityTextAnalyzer(
                                 val keywordMatch = dlKeywordPattern.find(line.text)
                                 if (keywordMatch != null) {
                                     foundDocId = keywordMatch.groupValues[1].trim()
-                                    Log.d("IdentityTextAnalyzer", "Found DocID (Keyword): $foundDocId")
                                 } else {
                                     val match = idNumberPattern.find(line.text)
                                     if (match != null &&
@@ -121,7 +130,6 @@ class IdentityTextAnalyzer(
                                                     !lineText.contains("LIC")
                                     ) {
                                         foundDocId = match.value.trim()
-                                        Log.d("IdentityTextAnalyzer", "Found DocID (Pattern): $foundDocId")
                                     }
                                 }
                             }
@@ -132,15 +140,12 @@ class IdentityTextAnalyzer(
                                 val valDate = match.value
                                 if (lineText.contains("DOB") || lineText.contains("BIRTH")) {
                                     foundDob = valDate
-                                    Log.d("IdentityTextAnalyzer", "Found DOB: $foundDob")
                                 } else if (lineText.contains("EXP") || valDate.startsWith("202")) {
                                     foundExp = valDate
-                                    Log.d("IdentityTextAnalyzer", "Found Expiry: $foundExp")
                                 } else if (lineText.contains("ISS")) {
                                     foundIss = valDate
-                                    Log.d("IdentityTextAnalyzer", "Found IssueDate: $foundIss")
                                 } else if (foundDob.isEmpty()) {
-                                    foundDob = valDate 
+                                    foundDob = valDate
                                 }
                             }
 
@@ -166,7 +171,6 @@ class IdentityTextAnalyzer(
                             ) {
                                 if (foundState.isNotEmpty() && t.contains(foundState)) continue
                                 foundName = t
-                                Log.d("IdentityTextAnalyzer", "Found Name: $foundName")
                             }
                         }
                     }
@@ -189,12 +193,13 @@ class IdentityTextAnalyzer(
                                         endorsements = foundEnd,
                                         issueDate = foundIss
                                         )
-                        Log.d("IdentityTextAnalyzer", "Final Details: $details")
                         onResult(details)
                     }
+                    onComplete?.invoke()
                 }
-                .addOnFailureListener {
-                    Log.e("IdentityTextAnalyzer", "OCR Processing failed", it)
+                .addOnFailureListener { e ->
+                    Log.e("IdentityTextAnalyzer", "OCR processing failed: ${e.javaClass.simpleName}")
+                    onComplete?.invoke()
                 }
     }
 }
