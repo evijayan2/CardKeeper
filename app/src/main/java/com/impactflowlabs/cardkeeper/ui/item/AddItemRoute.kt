@@ -58,6 +58,7 @@ import com.impactflowlabs.cardkeeper.ui.item.forms.rememberInsuranceCardFormStat
 import com.impactflowlabs.cardkeeper.ui.item.forms.rememberPanCardFormState
 import com.impactflowlabs.cardkeeper.ui.item.forms.rememberPassportFormState
 import com.impactflowlabs.cardkeeper.ui.item.forms.rememberRewardsFormState
+import com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScanMode
 import com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScannerScreen
 import com.impactflowlabs.cardkeeper.ui.viewmodel.AddItemViewModel
 import com.impactflowlabs.cardkeeper.ui.viewmodel.AppViewModelProvider
@@ -210,6 +211,7 @@ fun AddItemRoute(
     var scanningBack by remember { mutableStateOf(false) }
     var scanningExtraPage by remember { mutableStateOf(false) }
     var showBarcodeScanner by remember { mutableStateOf(false) }
+    var barcodeScanMode by remember { mutableStateOf(BarcodeScanMode.ALL_FORMATS) }
 
     // Scan Processor
     val scanProcessor = remember(
@@ -329,7 +331,14 @@ fun AddItemRoute(
                     scannerLauncher.launch(IntentSenderRequest.Builder(it).build())
                 }
             }
-            ScanRequestType.QR, ScanRequestType.BARCODE -> {
+            ScanRequestType.QR -> {
+                barcodeScanMode = BarcodeScanMode.QR_CODE
+                showBarcodeScanner = true
+            }
+            ScanRequestType.BARCODE -> {
+                barcodeScanMode =
+                    if (selectedCategory == 1) BarcodeScanMode.PDF417
+                    else BarcodeScanMode.ALL_FORMATS
                 showBarcodeScanner = true
             }
             ScanRequestType.PICK_LOGO -> {
@@ -648,6 +657,7 @@ fun AddItemRoute(
 
         if (showBarcodeScanner) {
             BarcodeScannerScreen(
+                mode = barcodeScanMode,
                 onBarcodeScanned = { barcode, format, _ ->
                     showBarcodeScanner = false
                     when (selectedCategory) {

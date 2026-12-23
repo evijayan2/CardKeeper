@@ -23,10 +23,17 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.runs
 import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ScanResultProcessorTest {
 
     private lateinit var paymentScanner: PaymentCardScanner
@@ -34,6 +41,7 @@ class ScanResultProcessorTest {
 
     @BeforeEach
     fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
         mockkStatic(Log::class)
         every { Log.d(any(), any()) } returns 0
         paymentScanner = mockk()
@@ -48,8 +56,13 @@ class ScanResultProcessorTest {
             greenCardScanner = mockk(),
             aadharScanner = mockk(),
             panCardScanner = mockk(),
-            insuranceCardScanner = mockk()
+            insuranceCardScanner = mockk(),
         )
+    }
+
+    @AfterEach
+    fun tearDown() {
+        Dispatchers.resetMain()
     }
 
     private fun runScan(
@@ -120,5 +133,59 @@ class ScanResultProcessorTest {
         val state = FinancialFormState().apply { type = AccountType.DEBIT_CARD }
         runScan(CardDetails(cardType = ""), state = state)
         assertThat(state.type).isEqualTo(AccountType.DEBIT_CARD)
+    }
+
+    @Test
+    fun `pan card scan populates panNumber, holderName, fatherName, and rawDob`() {
+        val bitmap = mockk<Bitmap>()
+        val panResult = com.impactflowlabs.cardkeeper.scanning.PanCardScanResult(
+            panNumber = "ABCDE1234F",
+            holderName = "JANE MARIE DOE",
+            fatherName = "JOHN DOE",
+            dob = "15/08/1992"
+        )
+        val panScanner = mockk<com.impactflowlabs.cardkeeper.scanning.PanCardScanner>()
+        coEvery { panScanner.scan(bitmap) } returns panResult
+
+        val proc = ScanResultProcessor(
+            paymentScanner = mockk(),
+            rewardsScanner = mockk(),
+            identityScanner = mockk(),
+            driverLicenseScanner = mockk(),
+            chequeScanner = mockk(),
+            passportScanner = mockk(),
+            greenCardScanner = mockk(),
+            aadharScanner = mockk(),
+            panCardScanner = panScanner,
+            insuranceCardScanner = mockk()
+        )
+
+        val panState = PanCardFormState(null)
+        runBlocking {
+            proc.process(
+                bitmap = bitmap,
+                path = "pan_front.jpg",
+                category = 7,
+                isBack = false,
+                financialState = FinancialFormState(),
+                rewardsState = RewardsFormState(),
+                identityState = IdentityFormState(null),
+                passportState = PassportFormState(null),
+                greenCardState = GreenCardFormState(null),
+                aadharCardState = AadharCardFormState(null),
+                giftCardState = GiftCardFormState(null),
+                panCardState = panState,
+                insuranceState = InsuranceCardFormState(),
+                customCardState = CustomCardFormState(null)
+            )
+        }
+
+        assertThat(panState.frontPath).isEqualTo("pan_front.jpg")
+        assertThat(panState.hasFrontImage).isTrue()
+        assertThat(panState.panNumber).isEqualTo("ABCDE1234F")
+        assertThat(panState.holderName).isEqualTo("JANE MARIE DOE")
+        assertThat(panState.fatherName).isEqualTo("JOHN DOE")
+        assertThat(panState.rawDob).isEqualTo("15081992")
+        assertThat(panState.dob).isEqualTo("15/08/1992")
     }
 }

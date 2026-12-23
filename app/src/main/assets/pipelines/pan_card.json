@@ -31,50 +31,12 @@
         },
         {
           "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
           "patterns": [
+            "(?:DOB|Date\\s+of\\s+Birth|Date\\s+of\\s+Incorporation|Date\\s+of\\s+Formation|Date\\s+of\\s+Creation)[: \\t]*\\b((?:0[1-9]|[12][0-9]|3[01])[/-](?:0[1-9]|1[0-2])[/-]\\d{4})\\b",
             "\\b((?:0[1-9]|[12][0-9]|3[01])[/-](?:0[1-9]|1[0-2])[/-]\\d{4})\\b",
             "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12][0-9]|3[01])[/-]\\d{4})\\b"
-          ],
-          "captureGroup": 1
-        }
-      ]
-    },
-    "father_name": {
-      "steps": [
-        {
-          "op": "ocr",
-          "engine": "mlkit_text",
-          "scope": "full"
-        },
-        {
-          "op": "regex",
-          "patterns": [
-            "\\bFather(?:'?s)?(?:\\s+Name)?[: \\t]+(?!Name\\b)([A-Za-z][A-Za-z .'-]{2,45})",
-            "\\bFather(?:'?s)?(?:\\s+Name)?[: \\t]*\\n[ \\t]*([A-Za-z][A-Za-z .'-]{2,45})"
-          ],
-          "caseInsensitive": true,
-          "captureGroup": 1
-        },
-        {
-          "op": "validate",
-          "rule": "text_constraints",
-          "minLength": 3,
-          "maxLength": 45,
-          "noDigits": true
-        },
-        {
-          "op": "reject_if",
-          "rule": "matches_any",
-          "caseInsensitive": true,
-          "patterns": [
-            "\\bincome\\b",
-            "\\btax\\b",
-            "\\bdepartment\\b",
-            "\\bgovernment\\b",
-            "\\bindia\\b",
-            "\\bpermanent\\b",
-            "\\baccount\\b",
-            "\\bsignature\\b"
           ]
         }
       ]
@@ -112,16 +74,12 @@
             "\\btax\\b",
             "\\bdepartment\\b",
             "\\bgovernment\\b",
+            "\\bgovt\\b",
             "\\bindia\\b",
             "\\bpermanent\\b",
             "\\baccount\\b",
             "\\bsignature\\b"
           ]
-        },
-        {
-          "op": "reject_if",
-          "rule": "equals_field",
-          "refField": "father_name"
         }
       ],
       "fallback": {
@@ -157,18 +115,110 @@
               "\\bdepartment\\b",
               "\\bindia\\b",
               "\\bgovernment\\b",
+              "\\bgovt\\b",
               "\\bpermanent\\b",
               "\\baccount\\b",
               "\\bfather",
               "\\bsignature\\b",
               "\\bnumber\\b",
-              "\\bcard\\b"
+              "\\bcard\\b",
+              "\\bbharat\\b",
+              "\\bsarkar\\b",
+              "\\baaykar\\b"
+            ]
+          }
+        ]
+      },
+      "maxRetries": 1
+    },
+    "father_name": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "\\bFather(?:'?s)?(?:\\s+Name)?[: \\t]+(?!Name\\b)([A-Za-z][A-Za-z .'-]{2,45})",
+            "\\bFather(?:'?s)?(?:\\s+Name)?[: \\t]*\\n[ \\t]*([A-Za-z][A-Za-z .'-]{2,45})"
+          ],
+          "caseInsensitive": true,
+          "captureGroup": 1
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 3,
+          "maxLength": 45,
+          "noDigits": true
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\bincome\\b",
+            "\\btax\\b",
+            "\\bdepartment\\b",
+            "\\bgovernment\\b",
+            "\\bgovt\\b",
+            "\\bindia\\b",
+            "\\bpermanent\\b",
+            "\\baccount\\b",
+            "\\bsignature\\b"
+          ]
+        }
+      ],
+      "fallback": {
+        "onStepFail": "regex",
+        "fallbackSteps": [
+          {
+            "op": "ocr",
+            "engine": "mlkit_text",
+            "scope": "full"
+          },
+          {
+            "op": "regex",
+            "patterns": [
+              "^[A-Z][A-Z ]{4,44}$"
+            ]
+          },
+          {
+            "op": "validate",
+            "rule": "text_constraints",
+            "minWords": 2,
+            "maxWords": 5,
+            "minLength": 5,
+            "maxLength": 45,
+            "noDigits": true
+          },
+          {
+            "op": "reject_if",
+            "rule": "matches_any",
+            "caseInsensitive": true,
+            "patterns": [
+              "\\bincome\\b",
+              "\\btax\\b",
+              "\\bdepartment\\b",
+              "\\bindia\\b",
+              "\\bgovernment\\b",
+              "\\bgovt\\b",
+              "\\bpermanent\\b",
+              "\\baccount\\b",
+              "\\bsignature\\b",
+              "\\bnumber\\b",
+              "\\bcard\\b",
+              "\\bbharat\\b",
+              "\\bsarkar\\b",
+              "\\baaykar\\b"
             ]
           },
           {
             "op": "reject_if",
             "rule": "equals_field",
-            "refField": "father_name"
+            "refField": "holder_name"
           }
         ]
       },

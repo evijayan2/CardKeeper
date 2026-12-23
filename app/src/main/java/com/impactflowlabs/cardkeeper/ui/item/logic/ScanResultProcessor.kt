@@ -23,6 +23,8 @@ import com.impactflowlabs.cardkeeper.ui.item.forms.InsuranceCardFormState
 import com.impactflowlabs.cardkeeper.ui.item.forms.PanCardFormState
 import com.impactflowlabs.cardkeeper.ui.item.forms.PassportFormState
 import com.impactflowlabs.cardkeeper.ui.item.forms.RewardsFormState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Handles the business logic of processing a scanned bitmap and updating the relevant form state.
@@ -306,13 +308,17 @@ class ScanResultProcessor(
                 res.shopName?.let { if (giftCardState.providerName.isEmpty()) giftCardState.providerName = it }
             }
             7 -> {
-                panCardState.frontPath = path
-                panCardState.hasFrontImage = true
+                withContext(Dispatchers.Main.immediate) {
+                    panCardState.frontPath = path
+                    panCardState.hasFrontImage = true
+                }
                 val result = panCardScanner.scan(bitmap)
-                if (result.panNumber.isNotEmpty()) panCardState.panNumber = result.panNumber
-                if (result.holderName.isNotEmpty()) panCardState.holderName = result.holderName
-                if (result.fatherName.isNotEmpty()) panCardState.fatherName = result.fatherName
-                if (result.dob.isNotEmpty()) panCardState.rawDob = result.dob.filter { it.isDigit() }
+                withContext(Dispatchers.Main.immediate) {
+                    if (result.panNumber.isNotEmpty()) panCardState.panNumber = result.panNumber
+                    if (result.holderName.isNotEmpty()) panCardState.holderName = result.holderName
+                    if (result.fatherName.isNotEmpty()) panCardState.fatherName = result.fatherName
+                    if (result.dob.isNotEmpty()) panCardState.rawDob = result.dob.filter { it.isDigit() }
+                }
             }
             8 -> {
                 insuranceState.frontPath = path
