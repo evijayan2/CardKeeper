@@ -183,7 +183,7 @@ fun AddItemRoute(
             .build()
     }
     val scanner = remember { GmsDocumentScanning.getClient(scannerOptions) }
-    val paymentScanner = remember { PaymentCardScanner() }
+    val paymentScanner = remember { PaymentCardScanner(context.applicationContext) }
     val rewardsScanner = remember { RewardsScanner() }
     val identityScanner = remember { IdentityScanner() }
     val driverLicenseScanner = remember { DriverLicenseScanner() }
@@ -261,8 +261,13 @@ fun AddItemRoute(
     ) { uri ->
         uri?.let {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                val source = android.graphics.ImageDecoder.createSource(context.contentResolver, it)
-                val bitmap = android.graphics.ImageDecoder.decodeBitmap(source)
+                val bitmap = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                    val source = android.graphics.ImageDecoder.createSource(context.contentResolver, it)
+                    android.graphics.ImageDecoder.decodeBitmap(source)
+                } else {
+                    @Suppress("DEPRECATION")
+                    android.provider.MediaStore.Images.Media.getBitmap(context.contentResolver, it)
+                }
                 val path = saveImageToInternalStorage(context, bitmap, "logo_${System.currentTimeMillis()}")
                 
                 // Switch back to Main for state updates if needed, though state is thread-safe mostly

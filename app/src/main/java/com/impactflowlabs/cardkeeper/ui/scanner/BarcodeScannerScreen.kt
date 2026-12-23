@@ -109,6 +109,7 @@ private tailrec fun Context.findActivity(): Activity? =
  * Full-screen barcode scanner using CameraX with real-time ML Kit barcode detection. Optimized for
  * PDF417 barcodes on driver licenses. Returns both the barcode data and a captured image.
  */
+@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
 @Composable
 fun BarcodeScannerScreen(
         onBarcodeScanned: (barcodeData: String, format: Int, capturedImage: Bitmap?) -> Unit,
@@ -307,7 +308,6 @@ fun BarcodeScannerScreen(
                                         return@setAnalyzer
                                     }
 
-                                    @androidx.camera.core.ExperimentalGetImage
                                     val mediaImage = imageProxy.image
                                     if (mediaImage != null) {
                                         val inputImage =
@@ -442,7 +442,7 @@ fun BarcodeScannerScreen(
 }
 
 /** Converts an ImageProxy to a Bitmap for saving, cropped to center card area. */
-@androidx.camera.core.ExperimentalGetImage
+@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
 private fun imageProxyToBitmap(imageProxy: ImageProxy): Bitmap? {
     return try {
         val image = imageProxy.image ?: return null

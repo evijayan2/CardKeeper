@@ -3,8 +3,9 @@ package com.impactflowlabs.cardkeeper.pipeline
 class CircularPipelineDependencyException(message: String) : Exception(message)
 
 /**
- * Topologically orders field pipelines so any field referenced via [PipelineStep.RejectIf.refField]
- * executes before dependent fields, regardless of JSON key ordering.
+ * Topologically orders field pipelines so any field referenced via [PipelineStep.RejectIf.refField],
+ * [PipelineStep.BinLookup.refField], or [PipelineStep.Validate.refField] executes before dependent
+ * fields, regardless of JSON key ordering.
  */
 object PipelineDependencySorter {
 
@@ -18,10 +19,15 @@ object PipelineDependencySorter {
         }
 
         for ((fieldId, pipeline) in extractions) {
-            val refs = pipeline.steps
-                .filterIsInstance<PipelineStep.RejectIf>()
-                .map { it.refField }
-                .distinct()
+            val allSteps = pipeline.steps + (pipeline.fallback?.fallbackSteps.orEmpty())
+            val refs = allSteps.mapNotNull { step ->
+                when (step) {
+                    is PipelineStep.RejectIf -> step.refField
+                    is PipelineStep.BinLookup -> step.refField
+                    is PipelineStep.Validate -> step.refField
+                    else -> null
+                }
+            }.distinct()
 
             for (ref in refs) {
                 if (ref == fieldId) {

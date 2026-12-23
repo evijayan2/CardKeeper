@@ -3,8 +3,26 @@ package com.impactflowlabs.cardkeeper.ui.item.logic
 import android.graphics.Bitmap
 import com.impactflowlabs.cardkeeper.data.entity.AccountType
 import com.impactflowlabs.cardkeeper.data.entity.DocumentType
-import com.impactflowlabs.cardkeeper.scanning.*
-import com.impactflowlabs.cardkeeper.ui.item.forms.*
+import com.impactflowlabs.cardkeeper.scanning.AadharScanner
+import com.impactflowlabs.cardkeeper.scanning.ChequeScanner
+import com.impactflowlabs.cardkeeper.scanning.DriverLicenseScanner
+import com.impactflowlabs.cardkeeper.scanning.GreenCardScanner
+import com.impactflowlabs.cardkeeper.scanning.IdentityScanner
+import com.impactflowlabs.cardkeeper.scanning.InsuranceCardScanner
+import com.impactflowlabs.cardkeeper.scanning.PanCardScanner
+import com.impactflowlabs.cardkeeper.scanning.PassportScanner
+import com.impactflowlabs.cardkeeper.scanning.PaymentCardScanner
+import com.impactflowlabs.cardkeeper.scanning.RewardsScanner
+import com.impactflowlabs.cardkeeper.ui.item.forms.AadharCardFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.CustomCardFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.FinancialFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.GiftCardFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.GreenCardFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.IdentityFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.InsuranceCardFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.PanCardFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.PassportFormState
+import com.impactflowlabs.cardkeeper.ui.item.forms.RewardsFormState
 
 /**
  * Handles the business logic of processing a scanned bitmap and updating the relevant form state.
@@ -80,6 +98,8 @@ class ScanResultProcessor(
                 if (financialState.cvv.isEmpty()) financialState.cvv = details.securityCode
                 if (financialState.network.isEmpty()) financialState.network = details.scheme
                 if (financialState.holder.isEmpty()) financialState.holder = details.ownerName
+                if (financialState.institution.isEmpty()) financialState.institution = details.bankName
+                if (financialState.accName.isEmpty()) financialState.accName = details.corporateName
                 if (financialState.contact.isEmpty()) financialState.contact = details.phoneNumber
             }
             3 -> {
@@ -219,6 +239,7 @@ class ScanResultProcessor(
                     android.util.Log.d("ScanResultProcessor", "Mapped Holder: ${details.ownerName}")
                 }
                 if (financialState.institution.isEmpty()) financialState.institution = details.bankName
+                if (financialState.accName.isEmpty()) financialState.accName = details.corporateName
                 
                 // Map Scheme (Network)
                 if (details.scheme.isNotEmpty() && details.scheme != "Unknown") {

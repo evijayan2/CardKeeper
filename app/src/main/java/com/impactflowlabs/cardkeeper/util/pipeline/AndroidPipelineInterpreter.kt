@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognizer
+import com.impactflowlabs.cardkeeper.pipeline.BinLookupEvaluator
 import com.impactflowlabs.cardkeeper.pipeline.ExtractionSpec
 import com.impactflowlabs.cardkeeper.pipeline.FieldPipeline
 import com.impactflowlabs.cardkeeper.pipeline.PipelineDependencySorter
@@ -20,8 +21,8 @@ data class PipelineExecutionResult(
 )
 
 /**
- * Generic interpreter executing declarative JSON extraction pipelines in topological order.
- * Contains zero card-type-specific branches and recycles all intermediate bitmaps cleanly.
+ * Generic interpreter executing declarative Schema v1 & v2 JSON extraction pipelines
+ * in topological dependency order. Zero card-type-specific branches; strict bitmap recycling.
  */
 class AndroidPipelineInterpreter(
     private val textRecognizer: TextRecognizer
@@ -65,12 +66,20 @@ class AndroidPipelineInterpreter(
 
         val failedOp = primaryOutcome.failedOp
         val shouldRetry = failedOp == fallback.onStepFail ||
-            (fallback.onStepFail == "validate" && (failedOp == "validate" || failedOp == "reject_if" || failedOp == "regex"))
+            (fallback.onStepFail == "validate" && (failedOp == "validate" || failedOp == "reject_if" || failedOp == "regex")) ||
+            (fallback.onStepFail == "crop" && (failedOp == "crop" || failedOp == "ocr" || failedOp == "validate" || failedOp == "reject_if"))
 
         if (!shouldRetry) return null
 
-        val overriddenSteps = applyOverride(pipeline.steps, fallback.override)
-        return runSteps(fieldId, overriddenSteps, context, traces, recordTraces, isFallback = true).value
+        val fallbackSteps = fallback.fallbackSteps
+        val override = fallback.override
+        val retrySteps = when {
+            !fallbackSteps.isNullOrEmpty() -> fallbackSteps
+            override != null -> applyOverride(pipeline.steps, override)
+            else -> return null
+        }
+
+        return runSteps(fieldId, retrySteps, context, traces, recordTraces, isFallback = true).value
     }
 
     private data class RunOutcome(
@@ -87,7 +96,7 @@ class AndroidPipelineInterpreter(
         isFallback: Boolean
     ): RunOutcome {
         var workingBitmap: Bitmap? = null
-        var workingText: String? = null
+        var workingLines: List<String> = emptyList()
         var candidates: List<String> = emptyList()
 
         try {
@@ -131,35 +140,75 @@ class AndroidPipelineInterpreter(
                     }
 
                     is PipelineStep.Ocr -> {
-                        workingText = if (step.scope.equals("full", ignoreCase = true)) {
-                            context.cachedFullFrameText?.text
+                        val fullText = if (step.scope.equals("full", ignoreCase = true)) {
+                            context.cachedFullFrameText
                         } else {
                             val targetBitmap = workingBitmap ?: context.sourceBitmap
                             if (targetBitmap != null) {
-                                textRecognizer.process(InputImage.fromBitmap(targetBitmap, 0)).await().text
+                                textRecognizer.process(InputImage.fromBitmap(targetBitmap, 0)).await()
                             } else {
                                 null
                             }
                         }
-                        if (workingText.isNullOrBlank()) {
+                        if (fullText == null || fullText.text.isNullOrBlank()) {
                             passed = false
                         } else {
-                            candidates = listOf(workingText.trim())
+                            workingLines = OcrTextLayoutOp.orderedLines(fullText)
+                            candidates = listOf(workingLines.joinToString("\n"))
+                        }
+                    }
+
+                    is PipelineStep.PositionFilter -> {
+                        val fullText = context.cachedFullFrameText
+                        if (fullText == null) {
+                            passed = false
+                        } else {
+                            workingLines = PositionFilterOp.filterLines(
+                                fullText = fullText,
+                                bitmapHeight = context.sourceBitmap?.height,
+                                region = step.region
+                            )
+                            candidates = workingLines
+                            passed = workingLines.isNotEmpty()
                         }
                     }
 
                     is PipelineStep.RegexMatch -> {
-                        val text = workingText
-                        if (text.isNullOrBlank()) {
+                        if (workingLines.isEmpty()) {
                             passed = false
                         } else {
-                            candidates = RegexExtractor.extractAll(text, step)
+                            // Evaluate per-line first (preserves line-anchored patterns like ^...$), then full join
+                            val lineMatches = workingLines.flatMap { line ->
+                                RegexExtractor.extractAll(line, step)
+                            }
+                            val allMatches = if (lineMatches.isNotEmpty()) {
+                                lineMatches.distinct()
+                            } else {
+                                RegexExtractor.extractAll(workingLines.joinToString("\n"), step)
+                            }
+                            candidates = allMatches
                             passed = candidates.isNotEmpty()
                         }
                     }
 
+                    is PipelineStep.BinLookup -> {
+                        val refValue = context.extractedFields[step.refField]
+                        val scheme = if (refValue != null) {
+                            BinLookupEvaluator.resolve(refValue, step.ranges)
+                        } else {
+                            null
+                        }
+                        if (scheme == null) {
+                            passed = false
+                        } else {
+                            candidates = listOf(scheme)
+                        }
+                    }
+
                     is PipelineStep.Validate -> {
-                        candidates = candidates.filter { ValidateEvaluator.isValid(it, step) }
+                        candidates = candidates.filter {
+                            ValidateEvaluator.isValid(it, step, context.extractedFields)
+                        }
                         passed = candidates.isNotEmpty()
                     }
 
@@ -190,7 +239,6 @@ class AndroidPipelineInterpreter(
 
             return RunOutcome(value = candidates.firstOrNull(), failedOp = null)
         } finally {
-            // Recycle any intermediate bitmap; never recycle context.sourceBitmap
             if (workingBitmap != null && workingBitmap !== context.sourceBitmap) {
                 workingBitmap.recycle()
             }

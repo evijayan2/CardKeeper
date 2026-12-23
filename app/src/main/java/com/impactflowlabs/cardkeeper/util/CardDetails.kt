@@ -8,5 +8,6 @@ data class CardDetails(
         val bankName: String = "",
         val cardType: String = "", // Credit/Debit
         val scheme: String = "", // Visa, Mastercard, Amex
-        val phoneNumber: String = ""
+        val phoneNumber: String = "",
+        val corporateName: String = ""
 )

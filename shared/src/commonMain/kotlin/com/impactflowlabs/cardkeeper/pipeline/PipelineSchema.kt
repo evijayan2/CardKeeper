@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-const val CURRENT_SCHEMA_VERSION = 1
+const val CURRENT_SCHEMA_VERSION = 2
 
 class UnsupportedPipelineException(
     message: String,
@@ -58,19 +58,57 @@ sealed class PipelineStep {
     }
 
     @Serializable
+    @SerialName("position_filter")
+    data class PositionFilter(
+        val region: String = "anywhere"
+    ) : PipelineStep() {
+        override val opName: String get() = "position_filter"
+    }
+
+    @Serializable
     @SerialName("regex")
     data class RegexMatch(
-        val pattern: String,
-        val strip: String? = null
+        val pattern: String? = null,
+        val patterns: List<String> = emptyList(),
+        val strip: String? = null,
+        val caseInsensitive: Boolean = false,
+        val minDigits: Int? = null,
+        val maxDigits: Int? = null,
+        val normalizeMap: Map<String, String> = emptyMap(),
+        val captureGroup: Int = 0
     ) : PipelineStep() {
         override val opName: String get() = "regex"
+
+        fun resolvedPatterns(): List<String> {
+            return buildList {
+                if (!pattern.isNullOrBlank()) add(pattern)
+                addAll(patterns.filter { it.isNotBlank() })
+            }
+        }
+    }
+
+    @Serializable
+    @SerialName("bin_lookup")
+    data class BinLookup(
+        val refField: String,
+        val ranges: Map<String, List<String>>
+    ) : PipelineStep() {
+        override val opName: String get() = "bin_lookup"
     }
 
     @Serializable
     @SerialName("validate")
     data class Validate(
         val rule: String,
-        val pattern: String? = null
+        val pattern: String? = null,
+        val refField: String? = null,
+        val lengths: Map<String, Int> = emptyMap(),
+        val defaultLength: Int? = null,
+        val minWords: Int? = null,
+        val maxWords: Int? = null,
+        val minLength: Int? = null,
+        val maxLength: Int? = null,
+        val noDigits: Boolean = false
     ) : PipelineStep() {
         override val opName: String get() = "validate"
     }
@@ -79,8 +117,10 @@ sealed class PipelineStep {
     @SerialName("reject_if")
     data class RejectIf(
         val rule: String,
-        val refField: String,
-        val length: Int = 4
+        val refField: String? = null,
+        val length: Int = 4,
+        val patterns: List<String> = emptyList(),
+        val caseInsensitive: Boolean = true
     ) : PipelineStep() {
         override val opName: String get() = "reject_if"
     }
@@ -89,7 +129,8 @@ sealed class PipelineStep {
 @Serializable
 data class FallbackPolicy(
     val onStepFail: String,
-    val override: StepOverride
+    val override: StepOverride? = null,
+    val fallbackSteps: List<PipelineStep>? = null
 )
 
 @Serializable
