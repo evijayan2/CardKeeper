@@ -32,6 +32,7 @@ object CardKeeperDestinations {
     const val VIEW_GIFT_CARD_ROUTE = "view_gift_card/{giftCardId}"
     const val VIEW_CUSTOM_CARD_ROUTE = "view_custom_card/{customCardId}"
     const val VIEW_REWARDS_ROUTE = "view_rewards/{accountId}"
+    const val VIEW_DOCUMENT_ROUTE = "view_document/{recordId}"
     const val SEARCH_ROUTE = "search"
     const val SETTINGS_ROUTE = "settings"
     const val EXPIRATIONS_ROUTE = "expirations"
@@ -402,6 +403,16 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                     onEdit = { id ->
                         navController.navigate("add_item?category=9&itemId=$id&initialType=customcard")
                     }
+            )
+        }
+        composable(
+                route = CardKeeperDestinations.VIEW_DOCUMENT_ROUTE,
+                arguments = listOf(navArgument("recordId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val recordId = backStackEntry.arguments?.getString("recordId").orEmpty()
+            com.impactflowlabs.cardkeeper.ui.document.ViewDocumentRoute(
+                    recordId = recordId,
+                    navigateBack = { navController.popBackStack() }
             )
         }
     }

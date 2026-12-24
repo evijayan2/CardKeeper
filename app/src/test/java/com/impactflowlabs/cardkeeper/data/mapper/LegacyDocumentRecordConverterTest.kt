@@ -1,0 +1,105 @@
+package com.impactflowlabs.cardkeeper.data.mapper
+
+import com.google.common.truth.Truth.assertThat
+import com.impactflowlabs.cardkeeper.data.entity.AadharCard
+import com.impactflowlabs.cardkeeper.data.entity.AccountType
+import com.impactflowlabs.cardkeeper.data.entity.CustomCard
+import com.impactflowlabs.cardkeeper.data.entity.DocumentType
+import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
+import com.impactflowlabs.cardkeeper.data.entity.GiftCard
+import com.impactflowlabs.cardkeeper.data.entity.GreenCard
+import com.impactflowlabs.cardkeeper.data.entity.IdentityDocument
+import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
+import com.impactflowlabs.cardkeeper.data.entity.InsuranceCardType
+import com.impactflowlabs.cardkeeper.data.entity.PanCard
+import com.impactflowlabs.cardkeeper.data.entity.Passport
+import com.impactflowlabs.cardkeeper.data.entity.RewardCard
+import com.impactflowlabs.cardkeeper.pack.ALLOWED_DOCUMENT_CATEGORIES
+import org.junit.jupiter.api.Test
+
+class LegacyDocumentRecordConverterTest {
+
+    private val ts = 1_700_000_000_000L
+
+    @Test
+    fun `converts credit card and bank account with distinct qualifiedTypeIds`() {
+        val cc = LegacyDocumentRecordConverter.fromFinancialAccount(
+            FinancialAccount(
+                id = 7,
+                type = AccountType.CREDIT_CARD,
+                institutionName = "Chase",
+                accountName = "Sapphire",
+                holderName = "Alex",
+                number = "4111111111111111",
+                cvv = "712"
+            ),
+            ts
+        )
+        assertThat(cc.id).isEqualTo("legacy:financial:7")
+        assertThat(cc.qualifiedTypeId).isEqualTo("global:credit_card")
+        assertThat(cc.category).isEqualTo("finance")
+        assertThat(cc.fieldsMap()["card_number"]).isEqualTo("4111111111111111")
+        assertThat(cc.fieldsMap()["cvv"]).isEqualTo("712")
+
+        val bank = LegacyDocumentRecordConverter.fromFinancialAccount(
+            FinancialAccount(
+                id = 8,
+                type = AccountType.BANK_ACCOUNT,
+                institutionName = "HDFC",
+                accountName = "Savings",
+                holderName = "Alex",
+                number = "1234567890",
+                ifscCode = "HDFC0001234"
+            ),
+            ts
+        )
+        assertThat(bank.qualifiedTypeId).isEqualTo("global:cheque")
+        assertThat(bank.fieldsMap()["account_number"]).isEqualTo("1234567890")
+        assertThat(bank.fieldsMap()["ifsc_code"]).isEqualTo("HDFC0001234")
+    }
+
+    @Test
+    fun `all 10 legacy converters produce deterministic ids and valid top-level categories`() {
+        val records = listOf(
+            LegacyDocumentRecordConverter.fromFinancialAccount(
+                FinancialAccount(1, AccountType.CREDIT_CARD, "Bank", "Card", "A", "1234"), ts
+            ),
+            LegacyDocumentRecordConverter.fromAadharCard(
+                AadharCard(2, "ref", "A", "1990", "M", "Addr", maskedAadhaarNumber = "XXXX-XXXX-1234"), ts
+            ),
+            LegacyDocumentRecordConverter.fromPanCard(
+                PanCard(3, "ABCDE1234F", "A"), ts
+            ),
+            LegacyDocumentRecordConverter.fromPassport(
+                Passport(4, "P123", "IND", surname = "Doe", givenNames = "Alex"), ts
+            ),
+            LegacyDocumentRecordConverter.fromGreenCard(
+                GreenCard(5, "Doe", "Alex", "123", "IR1", "IND", "1990", "M", "2030", "2020"), ts
+            ),
+            LegacyDocumentRecordConverter.fromIdentityDocument(
+                IdentityDocument(6, DocumentType.DRIVER_LICENSE, "USA", "D123", "Alex"), ts
+            ),
+            LegacyDocumentRecordConverter.fromInsuranceCard(
+                InsuranceCard(7, "Aetna", type = InsuranceCardType.MEDICAL, policyNumber = "P1", policyHolderName = "Alex"), ts
+            ),
+            LegacyDocumentRecordConverter.fromGiftCard(
+                GiftCard(8, "Amazon", "G123", qrCode = "QRDATA"), ts
+            ),
+            LegacyDocumentRecordConverter.fromRewardCard(
+                RewardCard(9, "Costco", AccountType.REWARDS_CARD, barcode = "B123"), ts
+            ),
+            LegacyDocumentRecordConverter.fromCustomCard(
+                CustomCard(10, "Library", "Rewards", "L123"), ts
+            )
+        )
+
+        assertThat(records.map { it.id }).containsNoDuplicates()
+        records.forEach { rec ->
+            assertThat(rec.category).isIn(ALLOWED_DOCUMENT_CATEGORIES)
+            assertThat(rec.qualifiedTypeId).contains(":")
+        }
+        assertThat(records[7].barcodePayload).isEqualTo("QRDATA")
+        assertThat(records[8].barcodePayload).isEqualTo("B123")
+        assertThat(records[9].category).isEqualTo("rewards")
+    }
+}
