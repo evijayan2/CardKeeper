@@ -9,23 +9,16 @@ import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
-import com.impactflowlabs.cardkeeper.R
-import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
-import com.impactflowlabs.cardkeeper.data.entity.IdentityDocument
-import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.util.DateNormalizer
 import kotlinx.coroutines.flow.first
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Clock
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
-import kotlinx.datetime.toKotlinLocalDate
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.plus
+import kotlinx.datetime.toKotlinLocalDate
+import kotlinx.datetime.todayIn
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
-import java.util.Locale
 
 private const val TAG = "ExpirationCheckWorker"
 
@@ -212,6 +205,16 @@ class ExpirationCheckWorker(
     }
 
     private fun sendNotification(items: List<String>, badgeCount: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(
+                    applicationContext,
+                    android.Manifest.permission.POST_NOTIFICATIONS
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                Log.w(TAG, "POST_NOTIFICATIONS permission not granted. Skipping notification.")
+                return
+            }
+        }
         val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         // UPDATED Channel ID to force recreation with badge settings
         val channelId = "expiration_reminders_v2" 

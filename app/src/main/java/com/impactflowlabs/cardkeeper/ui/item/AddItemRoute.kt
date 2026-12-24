@@ -1,7 +1,10 @@
 package com.impactflowlabs.cardkeeper.ui.item
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,6 +22,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
@@ -292,16 +296,68 @@ fun AddItemRoute(
         }
     }
 
+    // Camera Permission Launcher & Gating
+    var pendingScanAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        val action = pendingScanAction
+        pendingScanAction = null
+        if (isGranted) {
+            action?.invoke()
+        } else {
+            scope.launch {
+                snackbarHostState.showSnackbar("Camera permission is required to scan cards.")
+            }
+        }
+    }
+
+    val requestCameraAndExecute: (() -> Unit) -> Unit = { action ->
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            action()
+        } else {
+            pendingScanAction = action
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    val launchDocumentScanner: () -> Unit = {
+        requestCameraAndExecute {
+            val act = activity
+            if (act != null) {
+                try {
+                    scanner.getStartScanIntent(act)
+                        .addOnSuccessListener { intentSender ->
+                            (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
+                            scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+                        }
+                        .addOnFailureListener { e ->
+                            Log.e("AddItemRoute", "Failed to start document scanner", e)
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Could not open document scanner.")
+                            }
+                        }
+                } catch (e: Exception) {
+                    Log.e("AddItemRoute", "Error launching document scanner", e)
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Could not open document scanner.")
+                    }
+                }
+            } else {
+                scope.launch {
+                    snackbarHostState.showSnackbar("Activity unavailable for scanner.")
+                }
+            }
+        }
+    }
+
     // Auto-launch document scanner once when navigated via "Scan Document"
     var hasAutoLaunchedScan by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(documentId, documentType) {
         if (documentId == null && documentType?.uppercase() == "SCAN_DOCUMENT" && !hasAutoLaunchedScan) {
             hasAutoLaunchedScan = true
             scanningBack = false
-            scanner.getStartScanIntent(activity).addOnSuccessListener {
-                (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
-                scannerLauncher.launch(IntentSenderRequest.Builder(it).build())
-            }
+            launchDocumentScanner()
         }
     }
 
@@ -309,36 +365,31 @@ fun AddItemRoute(
         when (type) {
             ScanRequestType.FRONT -> {
                 scanningBack = false
-                scanner.getStartScanIntent(activity).addOnSuccessListener { 
-                    (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
-                    scannerLauncher.launch(IntentSenderRequest.Builder(it).build())
-                }
+                launchDocumentScanner()
             }
             ScanRequestType.BACK -> {
                 scanningBack = true
                 scanningExtraPage = false
-                scanner.getStartScanIntent(activity).addOnSuccessListener { 
-                    (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
-                    scannerLauncher.launch(IntentSenderRequest.Builder(it).build())
-                }
+                launchDocumentScanner()
             }
             ScanRequestType.EXTRA_PAGE -> {
                 scanningExtraPage = true
                 scanningBack = false
-                scanner.getStartScanIntent(activity).addOnSuccessListener { 
-                    (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
-                    scannerLauncher.launch(IntentSenderRequest.Builder(it).build())
-                }
+                launchDocumentScanner()
             }
             ScanRequestType.QR -> {
                 barcodeScanMode = BarcodeScanMode.QR_CODE
-                showBarcodeScanner = true
+                requestCameraAndExecute {
+                    showBarcodeScanner = true
+                }
             }
             ScanRequestType.BARCODE -> {
                 barcodeScanMode =
                     if (selectedCategory == 1) BarcodeScanMode.PDF417
                     else BarcodeScanMode.ALL_FORMATS
-                showBarcodeScanner = true
+                requestCameraAndExecute {
+                    showBarcodeScanner = true
+                }
             }
             ScanRequestType.PICK_LOGO -> {
                 (context.applicationContext as CardKeeperApplication).isExternalActionActive = true

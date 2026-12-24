@@ -32,10 +32,9 @@ class AuthActivity : FragmentActivity() {
     private lateinit var biometricPrompt: BiometricPrompt
     private lateinit var promptInfo: BiometricPrompt.PromptInfo
 
-    private val requestNotificationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
-            // We don't strictly need to check if granted here, we just want to prompt.
-            // Even if denied, we proceed to Main Activity.
+    private val requestPermissionsLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
+            // Proceed to main regardless of whether permissions were granted or denied
             proceedToMain()
         }
 
@@ -63,7 +62,7 @@ class AuthActivity : FragmentActivity() {
                 override fun onAuthenticationSucceeded(
                     result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
-                    checkNotificationPermissionAndProceed()
+                    checkPermissionsAndProceed()
                 }
 
                 override fun onAuthenticationFailed() {
@@ -142,19 +141,27 @@ class AuthActivity : FragmentActivity() {
         }
     }
 
-    private fun checkNotificationPermissionAndProceed() {
+    private fun checkPermissionsAndProceed() {
+        val permissionsToRequest = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            when {
-                ContextCompat.checkSelfPermission(
+            if (ContextCompat.checkSelfPermission(
                     this,
                     Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED -> {
-                    proceedToMain()
-                }
-                else -> {
-                    requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
             }
+        }
+        if (ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.CAMERA
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            permissionsToRequest.add(Manifest.permission.CAMERA)
+        }
+
+        if (permissionsToRequest.isNotEmpty()) {
+            requestPermissionsLauncher.launch(permissionsToRequest.toTypedArray())
         } else {
             proceedToMain()
         }
@@ -174,8 +181,7 @@ class AuthActivity : FragmentActivity() {
     }
 
     private fun unlockAndProceed() {
-        // This is now handled by checkNotificationPermissionAndProceed
-        checkNotificationPermissionAndProceed()
+        checkPermissionsAndProceed()
     }
 
     private fun showSecurityRequiredDialog() {
