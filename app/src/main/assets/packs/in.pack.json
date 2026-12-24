@@ -1,0 +1,657 @@
+{
+  "packId": "in",
+  "displayName": "India Pack",
+  "version": "1.0.0",
+  "minSchemaVersion": 2,
+  "requiredCapabilities": [
+    "aadhaar_secure_qr"
+  ],
+  "countryCode": "IN",
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "labels": {
+    "en": "India",
+    "hi": "भारत"
+  },
+  "documentTypes": [
+    {
+      "typeId": "aadhaar",
+      "category": "identity",
+      "displayName": "Aadhaar Card",
+      "labels": {
+        "en": "Aadhaar Card",
+        "hi": "आधार कार्ड"
+      },
+      "cardColorToken": "saffron_white",
+      "captureModes": [
+        "aadhaar_secure_qr",
+        "mlkit_text",
+        "photo",
+        "manual"
+      ],
+      "supportedScans": [
+        "photo",
+        "qr"
+      ],
+      "requiredCapabilities": [
+        "aadhaar_secure_qr"
+      ],
+      "fields": [
+        {
+          "key": "masked_aadhaar_number",
+          "label": "Masked Aadhaar",
+          "labels": {
+            "hi": "मास्क्ड आधार"
+          },
+          "sensitive": true,
+          "maskPattern": "XXXX-XXXX-####",
+          "required": true,
+          "displayOrder": 1,
+          "cardFaceSlot": "primary",
+          "inputType": "masked_id",
+          "quickCopy": true
+        },
+        {
+          "key": "holder_name",
+          "label": "Full Name",
+          "labels": {
+            "hi": "पूरा नाम"
+          },
+          "displayOrder": 2,
+          "cardFaceSlot": "primary",
+          "inputType": "text"
+        },
+        {
+          "key": "dob",
+          "label": "Date of Birth",
+          "labels": {
+            "hi": "जन्म तिथि"
+          },
+          "displayOrder": 3,
+          "cardFaceSlot": "secondary",
+          "inputType": "date"
+        },
+        {
+          "key": "sex",
+          "label": "Gender",
+          "labels": {
+            "hi": "लिंग"
+          },
+          "displayOrder": 4,
+          "cardFaceSlot": "secondary",
+          "inputType": "text"
+        },
+        {
+          "key": "address",
+          "label": "Address",
+          "labels": {
+            "hi": "पता"
+          },
+          "displayOrder": 5,
+          "cardFaceSlot": "secondary",
+          "inputType": "text"
+        }
+      ],
+      "extractions": {
+        "uid": {
+          "steps": [
+            {
+              "op": "ocr",
+              "engine": "mlkit_text",
+              "scope": "full"
+            },
+            {
+              "op": "regex",
+              "patterns": [
+                "\\b(\\d{4}\\s\\d{4}\\s\\d{4})\\b",
+                "\\b(\\d{12})\\b"
+              ],
+              "captureGroup": 1,
+              "strip": "\\s+",
+              "minDigits": 12,
+              "maxDigits": 12
+            },
+            {
+              "op": "reject_if",
+              "rule": "matches_any",
+              "patterns": [
+                "^0{12}$"
+              ]
+            }
+          ]
+        },
+        "dob": {
+          "steps": [
+            {
+              "op": "ocr",
+              "engine": "mlkit_text",
+              "scope": "full"
+            },
+            {
+              "op": "regex",
+              "caseInsensitive": true,
+              "captureGroup": 1,
+              "patterns": [
+                "(?:DOB|Date\\s+of\\s+Birth|Year\\s+of\\s+Birth|YOB)[: \\t]*\\b((?:0[1-9]|[12][0-9]|3[01])/(?:0[1-9]|1[0-2])/\\d{4}|(?:19|20)\\d{2})\\b",
+                "\\b((?:0[1-9]|[12][0-9]|3[01])/(?:0[1-9]|1[0-2])/\\d{4})\\b"
+              ]
+            }
+          ]
+        },
+        "sex": {
+          "steps": [
+            {
+              "op": "ocr",
+              "engine": "mlkit_text",
+              "scope": "full"
+            },
+            {
+              "op": "regex",
+              "caseInsensitive": true,
+              "captureGroup": 1,
+              "patterns": [
+                "\\b(MALE|FEMALE)\\b"
+              ],
+              "normalizeMap": {
+                "MALE": "MALE",
+                "FEMALE": "FEMALE"
+              }
+            }
+          ]
+        },
+        "holder_name": {
+          "steps": [
+            {
+              "op": "ocr",
+              "engine": "mlkit_text",
+              "scope": "full"
+            },
+            {
+              "op": "regex",
+              "caseInsensitive": true,
+              "patterns": [
+                "^[A-Za-z]+(?:[ '.-][A-Za-z]+){1,4}$"
+              ]
+            },
+            {
+              "op": "validate",
+              "rule": "text_constraints",
+              "minWords": 2,
+              "maxWords": 5,
+              "minLength": 4,
+              "maxLength": 45,
+              "noDigits": true
+            },
+            {
+              "op": "reject_if",
+              "rule": "matches_any",
+              "caseInsensitive": true,
+              "patterns": [
+                "\\bgovernment\\b",
+                "\\bindia\\b",
+                "\\baadhaar\\b",
+                "\\baadhar\\b",
+                "\\buidai\\b",
+                "\\bunique\\b",
+                "\\bidentification\\b",
+                "\\bauthority\\b",
+                "\\bmale\\b",
+                "\\bfemale\\b",
+                "\\bdob\\b",
+                "\\bdate\\s+of\\s+birth\\b",
+                "\\byear\\s+of\\s+birth\\b",
+                "\\baddress\\b",
+                "\\bhelp\\b",
+                "\\bmera\\b",
+                "\\bpehchan\\b"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "typeId": "pan",
+      "category": "identity",
+      "displayName": "PAN Card",
+      "labels": {
+        "en": "PAN Card",
+        "hi": "पैन कार्ड"
+      },
+      "cardColorToken": "sky_blue",
+      "captureModes": [
+        "mlkit_text",
+        "photo",
+        "manual"
+      ],
+      "supportedScans": [
+        "photo"
+      ],
+      "fields": [
+        {
+          "key": "pan_number",
+          "label": "PAN Number",
+          "labels": {
+            "hi": "पैन संख्या"
+          },
+          "sensitive": true,
+          "maskPattern": "XXXXX####X",
+          "required": true,
+          "displayOrder": 1,
+          "cardFaceSlot": "primary",
+          "inputType": "masked_id",
+          "quickCopy": true
+        },
+        {
+          "key": "holder_name",
+          "label": "Full Name",
+          "labels": {
+            "hi": "पूरा नाम"
+          },
+          "displayOrder": 2,
+          "cardFaceSlot": "primary",
+          "inputType": "text"
+        },
+        {
+          "key": "father_name",
+          "label": "Father's Name",
+          "labels": {
+            "hi": "पिता का नाम"
+          },
+          "displayOrder": 3,
+          "cardFaceSlot": "secondary",
+          "inputType": "text"
+        },
+        {
+          "key": "dob",
+          "label": "Date of Birth",
+          "labels": {
+            "hi": "जन्म तिथि"
+          },
+          "displayOrder": 4,
+          "cardFaceSlot": "secondary",
+          "inputType": "date"
+        }
+      ],
+      "extractions": {
+        "pan_number": {
+          "steps": [
+            {
+              "op": "ocr",
+              "engine": "mlkit_text",
+              "scope": "full"
+            },
+            {
+              "op": "regex",
+              "patterns": [
+                "\\b([A-Z]{5}[0-9]{4}[A-Z])\\b"
+              ],
+              "captureGroup": 1
+            },
+            {
+              "op": "validate",
+              "rule": "regex",
+              "pattern": "^[A-Z]{5}[0-9]{4}[A-Z]$"
+            }
+          ]
+        },
+        "dob": {
+          "steps": [
+            {
+              "op": "ocr",
+              "engine": "mlkit_text",
+              "scope": "full"
+            },
+            {
+              "op": "regex",
+              "caseInsensitive": true,
+              "captureGroup": 1,
+              "patterns": [
+                "(?:DOB|Date\\s+of\\s+Birth|Date\\s+of\\s+Incorporation|Date\\s+of\\s+Formation|Date\\s+of\\s+Creation)[: \\t]*\\b((?:0[1-9]|[12][0-9]|3[01])[/-](?:0[1-9]|1[0-2])[/-]\\d{4})\\b",
+                "\\b((?:0[1-9]|[12][0-9]|3[01])[/-](?:0[1-9]|1[0-2])[/-]\\d{4})\\b",
+                "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12][0-9]|3[01])[/-]\\d{4})\\b"
+              ]
+            }
+          ]
+        },
+        "holder_name": {
+          "steps": [
+            {
+              "op": "ocr",
+              "engine": "mlkit_text",
+              "scope": "full"
+            },
+            {
+              "op": "regex",
+              "patterns": [
+                "(?<!Father's )(?<!Fathers )\\bName[: \\t]+([A-Za-z][A-Za-z .'-]{2,45})",
+                "(?<!Father's )(?<!Fathers )\\bName[: \\t]*\\n[ \\t]*([A-Za-z][A-Za-z .'-]{2,45})"
+              ],
+              "caseInsensitive": true,
+              "captureGroup": 1
+            },
+            {
+              "op": "validate",
+              "rule": "text_constraints",
+              "minLength": 3,
+              "maxLength": 45,
+              "noDigits": true
+            },
+            {
+              "op": "reject_if",
+              "rule": "matches_any",
+              "caseInsensitive": true,
+              "patterns": [
+                "\\bfather",
+                "\\bincome\\b",
+                "\\btax\\b",
+                "\\bdepartment\\b",
+                "\\bgovernment\\b",
+                "\\bgovt\\b",
+                "\\bindia\\b",
+                "\\bpermanent\\b",
+                "\\baccount\\b",
+                "\\bsignature\\b"
+              ]
+            }
+          ],
+          "fallback": {
+            "onStepFail": "regex",
+            "fallbackSteps": [
+              {
+                "op": "ocr",
+                "engine": "mlkit_text",
+                "scope": "full"
+              },
+              {
+                "op": "regex",
+                "patterns": [
+                  "^[A-Z][A-Z .'-]{2,44}$"
+                ]
+              },
+              {
+                "op": "validate",
+                "rule": "text_constraints",
+                "minWords": 1,
+                "maxWords": 6,
+                "minLength": 3,
+                "maxLength": 45,
+                "noDigits": true
+              },
+              {
+                "op": "reject_if",
+                "rule": "matches_any",
+                "caseInsensitive": true,
+                "patterns": [
+                  "\\bincome\\b",
+                  "\\btax\\b",
+                  "\\bdepartment\\b",
+                  "\\bindia\\b",
+                  "\\bgovernment\\b",
+                  "\\bgovt\\b",
+                  "\\bpermanent\\b",
+                  "\\baccount\\b",
+                  "\\bfather",
+                  "\\bsignature\\b",
+                  "\\bnumber\\b",
+                  "\\bcard\\b",
+                  "\\bbharat\\b",
+                  "\\bsarkar\\b",
+                  "\\baaykar\\b"
+                ]
+              }
+            ]
+          },
+          "maxRetries": 1
+        },
+        "father_name": {
+          "steps": [
+            {
+              "op": "ocr",
+              "engine": "mlkit_text",
+              "scope": "full"
+            },
+            {
+              "op": "regex",
+              "patterns": [
+                "\\bFather(?:'?s)?(?:\\s+Name)?[: \\t]+(?!Name\\b)([A-Za-z][A-Za-z .'-]{2,45})",
+                "\\bFather(?:'?s)?(?:\\s+Name)?[: \\t]*\\n[ \\t]*([A-Za-z][A-Za-z .'-]{2,45})"
+              ],
+              "caseInsensitive": true,
+              "captureGroup": 1
+            },
+            {
+              "op": "validate",
+              "rule": "text_constraints",
+              "minLength": 3,
+              "maxLength": 45,
+              "noDigits": true
+            },
+            {
+              "op": "reject_if",
+              "rule": "matches_any",
+              "caseInsensitive": true,
+              "patterns": [
+                "\\bincome\\b",
+                "\\btax\\b",
+                "\\bdepartment\\b",
+                "\\bgovernment\\b",
+                "\\bgovt\\b",
+                "\\bindia\\b",
+                "\\bpermanent\\b",
+                "\\baccount\\b",
+                "\\bsignature\\b"
+              ]
+            }
+          ],
+          "fallback": {
+            "onStepFail": "regex",
+            "fallbackSteps": [
+              {
+                "op": "ocr",
+                "engine": "mlkit_text",
+                "scope": "full"
+              },
+              {
+                "op": "regex",
+                "patterns": [
+                  "^[A-Z][A-Z .'-]{2,44}$"
+                ]
+              },
+              {
+                "op": "validate",
+                "rule": "text_constraints",
+                "minWords": 1,
+                "maxWords": 6,
+                "minLength": 3,
+                "maxLength": 45,
+                "noDigits": true
+              },
+              {
+                "op": "reject_if",
+                "rule": "matches_any",
+                "caseInsensitive": true,
+                "patterns": [
+                  "\\bincome\\b",
+                  "\\btax\\b",
+                  "\\bdepartment\\b",
+                  "\\bindia\\b",
+                  "\\bgovernment\\b",
+                  "\\bgovt\\b",
+                  "\\bpermanent\\b",
+                  "\\baccount\\b",
+                  "\\bsignature\\b",
+                  "\\bnumber\\b",
+                  "\\bcard\\b",
+                  "\\bbharat\\b",
+                  "\\bsarkar\\b",
+                  "\\baaykar\\b"
+                ]
+              },
+              {
+                "op": "reject_if",
+                "rule": "equals_field",
+                "refField": "holder_name"
+              }
+            ]
+          },
+          "maxRetries": 1
+        }
+      }
+    },
+    {
+      "typeId": "voter_id",
+      "category": "identity",
+      "displayName": "Voter ID (EPIC)",
+      "labels": {
+        "en": "Voter ID (EPIC)",
+        "hi": "मतदाता पहचान पत्र"
+      },
+      "cardColorToken": "indigo",
+      "captureModes": [
+        "mlkit_text",
+        "barcode_passthrough",
+        "photo",
+        "manual"
+      ],
+      "supportedScans": [
+        "photo",
+        "qr"
+      ],
+      "fields": [
+        {
+          "key": "epic_number",
+          "label": "EPIC Number",
+          "labels": {
+            "hi": "ईपीआईसी संख्या"
+          },
+          "sensitive": true,
+          "maskPattern": "XXX••••###",
+          "required": true,
+          "displayOrder": 1,
+          "cardFaceSlot": "primary",
+          "inputType": "masked_id",
+          "quickCopy": true
+        },
+        {
+          "key": "holder_name",
+          "label": "Elector Name",
+          "labels": {
+            "hi": "मतदाता का नाम"
+          },
+          "displayOrder": 2,
+          "cardFaceSlot": "primary",
+          "inputType": "text"
+        },
+        {
+          "key": "constituency",
+          "label": "Constituency",
+          "labels": {
+            "hi": "निर्वाचन क्षेत्र"
+          },
+          "displayOrder": 3,
+          "cardFaceSlot": "secondary",
+          "inputType": "text"
+        }
+      ],
+      "extractions": {
+        "epic_number": {
+          "steps": [
+            {
+              "op": "ocr",
+              "engine": "mlkit_text",
+              "scope": "full"
+            },
+            {
+              "op": "regex",
+              "patterns": [
+                "\\b([A-Z]{3}[0-9]{7})\\b"
+              ],
+              "captureGroup": 1
+            },
+            {
+              "op": "validate",
+              "rule": "regex",
+              "pattern": "^[A-Z]{3}[0-9]{7}$"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "typeId": "driving_license",
+      "category": "identity",
+      "displayName": "Driving Licence",
+      "labels": {
+        "en": "Driving Licence",
+        "hi": "ड्राइविंग लाइसेंस"
+      },
+      "cardColorToken": "teal",
+      "captureModes": [
+        "mlkit_text",
+        "photo",
+        "manual"
+      ],
+      "supportedScans": [
+        "photo"
+      ],
+      "fields": [
+        {
+          "key": "dl_number",
+          "label": "Licence Number",
+          "labels": {
+            "hi": "लाइसेंस संख्या"
+          },
+          "sensitive": true,
+          "maskPattern": "•••• ••••••####",
+          "required": true,
+          "displayOrder": 1,
+          "cardFaceSlot": "primary",
+          "inputType": "masked_id",
+          "quickCopy": true
+        },
+        {
+          "key": "holder_name",
+          "label": "Holder Name",
+          "labels": {
+            "hi": "धारक का नाम"
+          },
+          "displayOrder": 2,
+          "cardFaceSlot": "primary",
+          "inputType": "text"
+        },
+        {
+          "key": "expiry_date",
+          "label": "Valid Till",
+          "labels": {
+            "hi": "वैधता तिथि"
+          },
+          "displayOrder": 3,
+          "cardFaceSlot": "secondary",
+          "inputType": "date"
+        }
+      ],
+      "extractions": {
+        "dl_number": {
+          "steps": [
+            {
+              "op": "ocr",
+              "engine": "mlkit_text",
+              "scope": "full"
+            },
+            {
+              "op": "regex",
+              "patterns": [
+                "\\b([A-Z]{2}[0-9]{2}[\\s-]?[0-9]{11})\\b"
+              ],
+              "strip": "[\\s-]",
+              "captureGroup": 1
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
