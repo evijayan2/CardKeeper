@@ -66,12 +66,12 @@ fun ViewGiftCardRoute(
             }
         },
         onCopyContent = { text, label ->
-            // Copy to clipboard
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = ClipData.newPlainText(label, text)
-            clipboard.setPrimaryClip(clip)
-            
-            // Show Snackbar instead of Toast
+            com.impactflowlabs.cardkeeper.util.SecureClipboardHelper.copy(
+                context = context,
+                label = label,
+                text = text,
+                showCopiedToast = false
+            )
             scope.launch {
                 com.impactflowlabs.cardkeeper.ui.common.SnackbarManager.showMessage("$label copied")
             }

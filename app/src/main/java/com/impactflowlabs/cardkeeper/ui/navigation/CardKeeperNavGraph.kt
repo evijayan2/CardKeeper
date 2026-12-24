@@ -81,10 +81,13 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         initialTab = if (targetTab >= 0) targetTab else null,
                         snackbarHostState = snackbarHostState,
                         onCopyContent = { text ->
-                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            val clip = android.content.ClipData.newPlainText("Copied Text", text)
-                            clipboard.setPrimaryClip(clip)
-                             scope.launch {
+                            com.impactflowlabs.cardkeeper.util.SecureClipboardHelper.copy(
+                                context = context,
+                                label = "Copied Text",
+                                text = text,
+                                showCopiedToast = false
+                            )
+                            scope.launch {
                                 com.impactflowlabs.cardkeeper.ui.common.SnackbarManager.showMessage("Copied")
                             }
                         },

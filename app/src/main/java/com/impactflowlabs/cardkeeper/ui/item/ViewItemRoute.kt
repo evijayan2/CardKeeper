@@ -56,10 +56,11 @@ fun ViewItemRoute(
             }
         },
         onCopyContent = { content, label ->
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = ClipData.newPlainText(label, content)
-            clipboard.setPrimaryClip(clip)
-            Toast.makeText(context, "$label copied to clipboard", Toast.LENGTH_SHORT).show()
+            com.impactflowlabs.cardkeeper.util.SecureClipboardHelper.copy(
+                context = context,
+                label = label,
+                text = content
+            )
         },
         onLaunchUrl = { url ->
             try {

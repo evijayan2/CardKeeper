@@ -63,9 +63,12 @@ fun ViewInsuranceCardRoute(
                 )
             },
             onCopyContent = { text, label ->
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                val clip = ClipData.newPlainText(label, text)
-                clipboard.setPrimaryClip(clip)
+                com.impactflowlabs.cardkeeper.util.SecureClipboardHelper.copy(
+                    context = context,
+                    label = label,
+                    text = text,
+                    showCopiedToast = false
+                )
 
                 scope.launch {
                     com.impactflowlabs.cardkeeper.ui.common.SnackbarManager.showMessage("$label copied")
