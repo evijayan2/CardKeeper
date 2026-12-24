@@ -32,10 +32,11 @@ class MainActivity : FragmentActivity() {
             }
         }
         
-        // Trigger background migration
+        // Trigger background migrations
         val app = application as CardKeeperApplication
         lifecycleScope.launch {
-           app.container.imageMigrationManager.performMigration()
+            app.container.imageMigrationManager.performMigration()
+            app.container.legacyDocumentMigrationManager.performMigration()
         }
 
         setContent {

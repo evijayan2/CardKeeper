@@ -38,6 +38,7 @@ interface AppContainer {
     val searchRepository: SearchRepository
     val userPreferencesRepository: com.impactflowlabs.cardkeeper.data.repository.UserPreferencesRepository
     val imageMigrationManager: com.impactflowlabs.cardkeeper.util.ImageMigrationManager
+    val legacyDocumentMigrationManager: com.impactflowlabs.cardkeeper.util.LegacyDocumentMigrationManager
     val backupManager: com.impactflowlabs.cardkeeper.data.backup.AndroidBackupManager
 }
 
@@ -147,6 +148,22 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             panCardRepository = panCardRepository,
             rewardCardRepository = rewardCardRepository,
             customCardRepository = customCardRepository
+        )
+    }
+
+    override val legacyDocumentMigrationManager: com.impactflowlabs.cardkeeper.util.LegacyDocumentMigrationManager by lazy {
+        com.impactflowlabs.cardkeeper.util.LegacyDocumentMigrationManager(
+            financialRepository = financialRepository,
+            identityRepository = identityRepository,
+            passportRepository = passportRepository,
+            greenCardRepository = greenCardRepository,
+            aadharCardRepository = aadharCardRepository,
+            insuranceCardRepository = insuranceCardRepository,
+            giftCardRepository = giftCardRepository,
+            panCardRepository = panCardRepository,
+            rewardCardRepository = rewardCardRepository,
+            customCardRepository = customCardRepository,
+            documentRecordRepository = documentRecordRepository
         )
     }
 
