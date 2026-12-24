@@ -21,7 +21,7 @@ data class ChequeDetails(
 
 /**
  * Thin ML Kit coordinator for bank cheques backed exclusively by declarative Schema v2 JSON
- * pipelines (`assets/pipelines/cheque.json`). Zero hardcoded parsing branches or PII logs.
+ * pipelines (`assets/packs/global/cheque.json`). Zero hardcoded parsing branches or PII logs.
  */
 class ChequeScanner(
     context: Context,
@@ -30,7 +30,7 @@ class ChequeScanner(
 
     private val runner = DocumentPipelineRunner(
         context = context,
-        assetPath = "pipelines/cheque.json",
+        assetPath = "packs/global/cheque.json",
         extractionSpec = extractionSpec
     )
 

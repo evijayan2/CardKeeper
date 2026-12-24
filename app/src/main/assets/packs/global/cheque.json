@@ -1,5 +1,60 @@
 {
-  "schemaVersion": 2,
+  "typeId": "cheque",
+  "category": "finance",
+  "displayName": "Cheque",
+  "cardColorToken": "slate",
+  "captureModes": [
+    "mlkit_text",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo"
+  ],
+  "fields": [
+    {
+      "key": "bank_name",
+      "label": "Bank Name",
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "routing_number",
+      "label": "Routing Number",
+      "sensitive": true,
+      "maskPattern": "•••••####",
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "account_number",
+      "label": "Account Number",
+      "sensitive": true,
+      "maskPattern": "••••••####",
+      "displayOrder": 3,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "ifsc_code",
+      "label": "IFSC Code",
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "text",
+      "quickCopy": true
+    },
+    {
+      "key": "cheque_number",
+      "label": "Cheque Number",
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    }
+  ],
   "extractions": {
     "routing_number": {
       "steps": [

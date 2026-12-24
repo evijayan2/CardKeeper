@@ -12,8 +12,8 @@ import java.io.File
 class InsuranceCardPipelineAssetTest {
 
     private val spec by lazy {
-        val asset = File("src/main/assets/pipelines/insurance_card.json")
-        PipelineJsonParser.parse(asset.readText())
+        val asset = File("src/main/assets/packs/us/health_insurance.json")
+        parsePipelineSpecFromAssetJson(asset.readText())
     }
 
     @Test

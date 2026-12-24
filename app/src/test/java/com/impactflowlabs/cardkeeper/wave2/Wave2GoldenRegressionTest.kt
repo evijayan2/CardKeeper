@@ -115,7 +115,11 @@ class Wave2GoldenRegressionTest {
         val registry = RegionPackLoader(
             clientSchemaVersion = CURRENT_SCHEMA_VERSION,
             clientCapabilities = setOf("aadhaar_secure_qr", "aamva_pdf417", "icao_mrz")
-        ).loadEnabledPacks(index, setOf("global", "in", "us")) { entry ->
+        ).loadEnabledPacks(
+            index = index,
+            enabledPackIds = setOf("global", "in", "us"),
+            readDocumentTypeBytes = { relPath -> File(packsDir, relPath).readBytes() }
+        ) { entry ->
             File(packsDir, entry.file).readBytes()
         }
         val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L

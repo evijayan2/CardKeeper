@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Thin CameraX + ML Kit coordinator for Indian Aadhaar cards backed exclusively by declarative
- * Schema v2 JSON pipelines (`assets/pipelines/aadhaar.json`). Zero hardcoded branches or PII logs.
+ * Schema v2 JSON pipelines (`assets/packs/in/aadhaar.json`). Zero hardcoded branches or PII logs.
  */
 class AadharTextAnalyzer(
     context: Context,
@@ -27,7 +27,7 @@ class AadharTextAnalyzer(
 
     private val runner = DocumentPipelineRunner(
         context = context,
-        assetPath = "pipelines/aadhaar.json",
+        assetPath = "packs/in/aadhaar.json",
         extractionSpec = extractionSpec
     )
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

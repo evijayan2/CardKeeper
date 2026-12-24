@@ -1,5 +1,81 @@
 {
-  "schemaVersion": 2,
+  "typeId": "aadhaar",
+  "category": "identity",
+  "displayName": "Aadhaar Card",
+  "labels": {
+    "en": "Aadhaar Card",
+    "hi": "आधार कार्ड"
+  },
+  "cardColorToken": "saffron_white",
+  "captureModes": [
+    "aadhaar_secure_qr",
+    "mlkit_text",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo",
+    "qr"
+  ],
+  "requiredCapabilities": [
+    "aadhaar_secure_qr"
+  ],
+  "fields": [
+    {
+      "key": "masked_aadhaar_number",
+      "label": "Masked Aadhaar",
+      "labels": {
+        "hi": "मास्क्ड आधार"
+      },
+      "sensitive": true,
+      "maskPattern": "XXXX-XXXX-####",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "holder_name",
+      "label": "Full Name",
+      "labels": {
+        "hi": "पूरा नाम"
+      },
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "dob",
+      "label": "Date of Birth",
+      "labels": {
+        "hi": "जन्म तिथि"
+      },
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "sex",
+      "label": "Gender",
+      "labels": {
+        "hi": "लिंग"
+      },
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "address",
+      "label": "Address",
+      "labels": {
+        "hi": "पता"
+      },
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    }
+  ],
   "extractions": {
     "uid": {
       "steps": [

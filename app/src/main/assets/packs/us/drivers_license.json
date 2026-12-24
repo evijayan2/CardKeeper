@@ -1,0 +1,73 @@
+{
+  "typeId": "drivers_license",
+  "category": "identity",
+  "displayName": "Driver's License",
+  "cardColorToken": "cobalt",
+  "captureModes": [
+    "aamva_pdf417",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo",
+    "pdf417"
+  ],
+  "requiredCapabilities": [
+    "aamva_pdf417"
+  ],
+  "fields": [
+    {
+      "key": "doc_number",
+      "label": "License Number",
+      "sensitive": true,
+      "maskPattern": "•••••####",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "holder_name",
+      "label": "Full Name",
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "dob",
+      "label": "Date of Birth",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "expiry_date",
+      "label": "Expiration Date",
+      "displayOrder": 4,
+      "cardFaceSlot": "primary",
+      "inputType": "date"
+    },
+    {
+      "key": "address",
+      "label": "Address",
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "state",
+      "label": "State",
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "license_class",
+      "label": "Class",
+      "displayOrder": 7,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    }
+  ]
+}

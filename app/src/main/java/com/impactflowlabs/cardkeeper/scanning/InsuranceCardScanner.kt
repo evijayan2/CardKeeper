@@ -19,7 +19,7 @@ data class InsuranceCardDetails(
 
 /**
  * Thin ML Kit coordinator for insurance cards backed exclusively by declarative Schema v2 JSON
- * pipelines (`assets/pipelines/insurance_card.json`). Zero hardcoded parsing branches or PII logs.
+ * pipelines (`assets/packs/us/health_insurance.json`). Zero hardcoded parsing branches or PII logs.
  */
 class InsuranceCardScanner(
     context: Context,
@@ -28,7 +28,7 @@ class InsuranceCardScanner(
 
     private val runner = DocumentPipelineRunner(
         context = context,
-        assetPath = "pipelines/insurance_card.json",
+        assetPath = "packs/us/health_insurance.json",
         extractionSpec = extractionSpec
     )
 

@@ -1,0 +1,73 @@
+{
+  "typeId": "driving_license",
+  "category": "identity",
+  "displayName": "Driving Licence",
+  "labels": {
+    "en": "Driving Licence",
+    "hi": "ड्राइविंग लाइसेंस"
+  },
+  "cardColorToken": "teal",
+  "captureModes": [
+    "mlkit_text",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo"
+  ],
+  "fields": [
+    {
+      "key": "dl_number",
+      "label": "Licence Number",
+      "labels": {
+        "hi": "लाइसेंस संख्या"
+      },
+      "sensitive": true,
+      "maskPattern": "•••• ••••••####",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "holder_name",
+      "label": "Holder Name",
+      "labels": {
+        "hi": "धारक का नाम"
+      },
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "expiry_date",
+      "label": "Valid Till",
+      "labels": {
+        "hi": "वैधता तिथि"
+      },
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    }
+  ],
+  "extractions": {
+    "dl_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "\\b([A-Z]{2}[0-9]{2}[\\s-]?[0-9]{11})\\b"
+          ],
+          "strip": "[\\s-]",
+          "captureGroup": 1
+        }
+      ]
+    }
+  }
+}

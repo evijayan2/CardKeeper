@@ -1,5 +1,75 @@
 {
-  "schemaVersion": 2,
+  "typeId": "credit_card",
+  "category": "finance",
+  "displayName": "Credit Card",
+  "cardColorToken": "midnight_blue",
+  "captureModes": [
+    "mlkit_text",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo"
+  ],
+  "fields": [
+    {
+      "key": "card_number",
+      "label": "Card Number",
+      "sensitive": true,
+      "maskPattern": "•••• •••• •••• ####",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "cardholder_name",
+      "label": "Cardholder Name",
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "expiry_date",
+      "label": "Expiry Date",
+      "displayOrder": 3,
+      "cardFaceSlot": "primary",
+      "inputType": "date"
+    },
+    {
+      "key": "cvv",
+      "label": "CVV",
+      "sensitive": true,
+      "maskPattern": "###",
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "issuer",
+      "label": "Issuer",
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "card_scheme",
+      "label": "Network",
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "customer_service_number",
+      "label": "Support Number",
+      "displayOrder": 7,
+      "cardFaceSlot": "secondary",
+      "inputType": "phone",
+      "quickCopy": true
+    }
+  ],
   "extractions": {
     "card_number": {
       "steps": [

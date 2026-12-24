@@ -24,7 +24,8 @@ class BundledRegionPacksTest {
             verifyChecksums = true
         ).loadEnabledPacks(
             index = index,
-            enabledPackIds = setOf("global", "in", "us")
+            enabledPackIds = setOf("global", "in", "us"),
+            readDocumentTypeBytes = { relPath -> File(packsDir, relPath).readBytes() }
         ) { entry ->
             File(packsDir, entry.file).readBytes()
         }
@@ -71,10 +72,34 @@ class BundledRegionPacksTest {
         val manifest = RegionPackParser.parseManifest(inFile.readText(Charsets.UTF_8))
 
         assertThat(manifest.localizedDisplayName("hi-IN")).isEqualTo("भारत")
-        val aadhaar = manifest.documentTypes.first { it.typeId == "aadhaar" }
+        val aadhaarFile = File(packsDir, "in/aadhaar.json")
+        val aadhaar = RegionPackParser.parseDocumentType("in", aadhaarFile.readText(Charsets.UTF_8))
         assertThat(aadhaar.localizedDisplayName("hi")).isEqualTo("आधार कार्ड")
         val maskedField = aadhaar.fields.first { it.key == "masked_aadhaar_number" }
         assertThat(maskedField.maskPattern).isEqualTo("XXXX-XXXX-####")
         assertThat(maskedField.sensitive).isTrue()
+    }
+
+    @Test
+    fun `tampered split document type file is rejected by SHA-256 verification`() {
+        val index = RegionPackParser.parseIndex(File(packsDir, "pack-index.json").readText(Charsets.UTF_8))
+        val registry = RegionPackLoader(
+            clientSchemaVersion = CURRENT_SCHEMA_VERSION,
+            clientCapabilities = setOf("aadhaar_secure_qr", "aamva_pdf417", "icao_mrz"),
+            verifyChecksums = true
+        ).loadEnabledPacks(
+            index = index,
+            enabledPackIds = setOf("global"),
+            readDocumentTypeBytes = { relPath ->
+                val bytes = File(packsDir, relPath).readBytes()
+                if (relPath == "global/passport.json") bytes + " ".toByteArray() else bytes
+            }
+        ) { entry ->
+            File(packsDir, entry.file).readBytes()
+        }
+
+        assertThat(registry.failures).hasSize(1)
+        assertThat(registry.failures.first().packId).isEqualTo("global")
+        assertThat(registry.documentTypes).isEmpty()
     }
 }

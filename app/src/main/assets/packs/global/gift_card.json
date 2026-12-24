@@ -1,0 +1,45 @@
+{
+  "typeId": "gift_card",
+  "category": "rewards",
+  "displayName": "Gift Card",
+  "cardColorToken": "amber",
+  "captureModes": [
+    "barcode_passthrough",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo",
+    "barcode"
+  ],
+  "fields": [
+    {
+      "key": "provider_name",
+      "label": "Merchant",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "card_number",
+      "label": "Card Number",
+      "sensitive": true,
+      "maskPattern": "•••• ####",
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "pin",
+      "label": "PIN",
+      "sensitive": true,
+      "maskPattern": "••••",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    }
+  ]
+}

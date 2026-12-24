@@ -8,7 +8,7 @@ import com.impactflowlabs.cardkeeper.util.pipeline.DocumentPipelineRunner
 
 /**
  * Thin ML Kit coordinator for Indian PAN cards backed exclusively by declarative Schema v2 JSON
- * pipelines (`assets/pipelines/pan_card.json`). Zero hardcoded parsing branches or PII logs.
+ * pipelines (`assets/packs/in/pan.json`). Zero hardcoded parsing branches or PII logs.
  */
 class PanCardScanner(
     context: Context,
@@ -17,7 +17,7 @@ class PanCardScanner(
 
     private val runner = DocumentPipelineRunner(
         context = context,
-        assetPath = "pipelines/pan_card.json",
+        assetPath = "packs/in/pan.json",
         extractionSpec = extractionSpec
     )
 

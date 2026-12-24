@@ -89,12 +89,14 @@ class RegionPackLoader(
     private val verifyChecksums: Boolean = true
 ) {
     /**
-     * Loads all enabled packs listed in [index] using [readPackBytes].
+     * Loads all enabled packs listed in [index] using [readPackBytes] (and optional
+     * [readDocumentTypeBytes] for manifests declaring split `documentTypeFiles`).
      * Disabled packs are skipped entirely; tampered/invalid packs are isolated in [RegionPackRegistry.failures].
      */
     fun loadEnabledPacks(
         index: PackIndex,
         enabledPackIds: Set<String>,
+        readDocumentTypeBytes: ((relativePath: String) -> ByteArray)? = null,
         readPackBytes: (entry: PackIndexEntry) -> ByteArray
     ): RegionPackRegistry {
         val loadedPacks = linkedMapOf<String, RegionPackManifest>()
@@ -114,8 +116,33 @@ class RegionPackLoader(
                         "Pack ID mismatch: index='${entry.packId}', manifest='${manifest.packId}'."
                     )
                 }
-                loadedPacks[manifest.packId] = manifest
+                val loadedDocs = mutableListOf<DocumentTypeDefinition>()
+                val seenTypeIds = mutableSetOf<String>()
                 for (doc in manifest.documentTypes) {
+                    seenTypeIds.add(doc.typeId)
+                    loadedDocs.add(doc)
+                }
+                if (manifest.documentTypeFiles.isNotEmpty()) {
+                    val fileReader = readDocumentTypeBytes
+                        ?: throw PackValidationException(
+                            "Pack '${manifest.packId}' declares documentTypeFiles, but no file reader was provided."
+                        )
+                    for (ref in manifest.documentTypeFiles) {
+                        val docBytes = fileReader(ref.file)
+                        if (verifyChecksums) {
+                            PackIntegrityVerifier.requireValid(docBytes, ref.sha256, "${manifest.packId}:${ref.file}")
+                        }
+                        val doc = RegionPackParser.parseDocumentType(manifest.packId, docBytes.decodeToString())
+                        if (!seenTypeIds.add(doc.typeId)) {
+                            throw PackValidationException(
+                                "Duplicate typeId '${doc.typeId}' in pack '${manifest.packId}'."
+                            )
+                        }
+                        loadedDocs.add(doc)
+                    }
+                }
+                loadedPacks[manifest.packId] = manifest.copy(documentTypes = loadedDocs)
+                for (doc in loadedDocs) {
                     val resolved = resolveDocumentType(manifest, doc)
                     mergedTypes[resolved.qualifiedTypeId] = resolved
                 }

@@ -13,8 +13,8 @@ import java.io.File
 class PanCardPipelineAssetTest {
 
     private val spec by lazy {
-        val asset = File("src/main/assets/pipelines/pan_card.json")
-        PipelineJsonParser.parse(asset.readText())
+        val asset = File("src/main/assets/packs/in/pan.json")
+        parsePipelineSpecFromAssetJson(asset.readText())
     }
 
     @Test

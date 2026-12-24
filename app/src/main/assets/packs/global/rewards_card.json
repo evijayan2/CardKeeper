@@ -1,0 +1,40 @@
+{
+  "typeId": "rewards_card",
+  "category": "rewards",
+  "displayName": "Rewards Card",
+  "cardColorToken": "emerald",
+  "captureModes": [
+    "barcode_passthrough",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo",
+    "barcode"
+  ],
+  "fields": [
+    {
+      "key": "name",
+      "label": "Program Name",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "barcode_value",
+      "label": "Member Number",
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "text",
+      "quickCopy": true
+    },
+    {
+      "key": "linked_phone_number",
+      "label": "Linked Phone",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "phone"
+    }
+  ]
+}

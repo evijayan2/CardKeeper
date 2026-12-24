@@ -1,5 +1,59 @@
 {
-  "schemaVersion": 2,
+  "typeId": "health_insurance",
+  "category": "finance",
+  "displayName": "Health Insurance",
+  "cardColorToken": "ocean_teal",
+  "captureModes": [
+    "mlkit_text",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo"
+  ],
+  "fields": [
+    {
+      "key": "provider_name",
+      "label": "Provider",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "member_id",
+      "label": "Member ID",
+      "sensitive": true,
+      "maskPattern": "•••••####",
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "group_number",
+      "label": "Group Number",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "text",
+      "quickCopy": true
+    },
+    {
+      "key": "policy_number",
+      "label": "Policy Number",
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "text",
+      "quickCopy": true
+    },
+    {
+      "key": "plan_name",
+      "label": "Plan Name",
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    }
+  ],
   "extractions": {
     "provider_name": {
       "steps": [

@@ -61,7 +61,17 @@ data class PackIndexEntry(
 }
 
 /**
+ * Reference to a standalone document type JSON file and its detached SHA-256 checksum.
+ */
+@Serializable
+data class DocumentTypeFileRef(
+    val file: String,
+    val sha256: String
+)
+
+/**
  * Region Pack v2.1 manifest declaring document types, capture modes, and lazy extraction specs.
+ * Supports either inline [documentTypes] or split per-type [documentTypeFiles].
  */
 @Serializable
 data class RegionPackManifest(
@@ -73,7 +83,8 @@ data class RegionPackManifest(
     val countryCode: String,
     val languages: List<String> = listOf("en"),
     val labels: Map<String, String> = emptyMap(),
-    val documentTypes: List<DocumentTypeDefinition> = emptyList()
+    val documentTypes: List<DocumentTypeDefinition> = emptyList(),
+    val documentTypeFiles: List<DocumentTypeFileRef> = emptyList()
 ) {
     /** Returns the localized pack display name for [localeTag] with fallback. */
     fun localizedDisplayName(localeTag: String): String =
@@ -193,6 +204,19 @@ object RegionPackParser {
         return manifest
     }
 
+    /** Parses and validates a single standalone document type JSON file belonging to [packId]. */
+    fun parseDocumentType(packId: String, rawJson: String): DocumentTypeDefinition {
+        val doc = try {
+            json.decodeFromString<DocumentTypeDefinition>(rawJson)
+        } catch (e: SerializationException) {
+            throw PackValidationException("Failed to parse document type JSON in pack '$packId'.", e)
+        } catch (e: IllegalArgumentException) {
+            throw PackValidationException("Invalid document type structure in pack '$packId'.", e)
+        }
+        validateDocumentType(packId, doc, mutableSetOf())
+        return doc
+    }
+
     private fun validateManifest(manifest: RegionPackManifest) {
         if (manifest.packId.isBlank() || manifest.packId.contains(':')) {
             throw PackValidationException("Invalid packId '${manifest.packId}'.")
@@ -208,6 +232,18 @@ object RegionPackParser {
         }
         if (manifest.minSchemaVersion < 1) {
             throw PackValidationException("Pack '${manifest.packId}' has invalid minSchemaVersion=${manifest.minSchemaVersion}.")
+        }
+        val seenFiles = mutableSetOf<String>()
+        manifest.documentTypeFiles.forEach { ref ->
+            if (ref.file.isBlank() || ref.file.contains("..") || ref.file.startsWith("/")) {
+                throw PackValidationException("Invalid documentTypeFile path '${ref.file}' in pack '${manifest.packId}'.")
+            }
+            if (!seenFiles.add(ref.file)) {
+                throw PackValidationException("Duplicate documentTypeFile '${ref.file}' in pack '${manifest.packId}'.")
+            }
+            if (ref.sha256.isBlank()) {
+                throw PackValidationException("Missing sha256 checksum for '${ref.file}' in pack '${manifest.packId}'.")
+            }
         }
         val seenTypes = mutableSetOf<String>()
         manifest.documentTypes.forEach { doc ->

@@ -1,0 +1,61 @@
+{
+  "typeId": "global_entry",
+  "category": "travel",
+  "displayName": "Global Entry",
+  "cardColorToken": "royal_navy",
+  "captureModes": [
+    "mlkit_text",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo"
+  ],
+  "fields": [
+    {
+      "key": "pass_id",
+      "label": "PASSID",
+      "sensitive": true,
+      "maskPattern": "•••••####",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "holder_name",
+      "label": "Full Name",
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "expiry_date",
+      "label": "Expiration Date",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    }
+  ],
+  "extractions": {
+    "pass_id": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "\\b(\\d{9})\\b"
+          ],
+          "captureGroup": 1,
+          "minDigits": 9,
+          "maxDigits": 9
+        }
+      ]
+    }
+  }
+}

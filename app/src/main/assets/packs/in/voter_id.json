@@ -1,0 +1,79 @@
+{
+  "typeId": "voter_id",
+  "category": "identity",
+  "displayName": "Voter ID (EPIC)",
+  "labels": {
+    "en": "Voter ID (EPIC)",
+    "hi": "मतदाता पहचान पत्र"
+  },
+  "cardColorToken": "indigo",
+  "captureModes": [
+    "mlkit_text",
+    "barcode_passthrough",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo",
+    "qr"
+  ],
+  "fields": [
+    {
+      "key": "epic_number",
+      "label": "EPIC Number",
+      "labels": {
+        "hi": "ईपीआईसी संख्या"
+      },
+      "sensitive": true,
+      "maskPattern": "XXX••••###",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "holder_name",
+      "label": "Elector Name",
+      "labels": {
+        "hi": "मतदाता का नाम"
+      },
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "constituency",
+      "label": "Constituency",
+      "labels": {
+        "hi": "निर्वाचन क्षेत्र"
+      },
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    }
+  ],
+  "extractions": {
+    "epic_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "\\b([A-Z]{3}[0-9]{7})\\b"
+          ],
+          "captureGroup": 1
+        },
+        {
+          "op": "validate",
+          "rule": "regex",
+          "pattern": "^[A-Z]{3}[0-9]{7}$"
+        }
+      ]
+    }
+  }
+}

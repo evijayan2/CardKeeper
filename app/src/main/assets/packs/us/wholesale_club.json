@@ -1,0 +1,33 @@
+{
+  "typeId": "wholesale_club",
+  "category": "rewards",
+  "displayName": "Wholesale Club",
+  "cardColorToken": "crimson",
+  "captureModes": [
+    "barcode_passthrough",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo",
+    "barcode"
+  ],
+  "fields": [
+    {
+      "key": "name",
+      "label": "Club Name",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "barcode_value",
+      "label": "Membership Number",
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "text",
+      "quickCopy": true
+    }
+  ]
+}

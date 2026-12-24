@@ -139,5 +139,5 @@ class CardTextAnalyzer(
     }
 
     private fun loadBundledCreditCardSpec(): ExtractionSpec =
-        loadAssetPipelineSpec(context, "pipelines/credit_card.json")
+        loadAssetPipelineSpec(context, "packs/global/credit_card.json")
 }

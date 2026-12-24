@@ -12,8 +12,8 @@ import java.io.File
 class AadhaarPipelineAssetTest {
 
     private val spec by lazy {
-        val asset = File("src/main/assets/pipelines/aadhaar.json")
-        PipelineJsonParser.parse(asset.readText())
+        val asset = File("src/main/assets/packs/in/aadhaar.json")
+        parsePipelineSpecFromAssetJson(asset.readText())
     }
 
     @Test
