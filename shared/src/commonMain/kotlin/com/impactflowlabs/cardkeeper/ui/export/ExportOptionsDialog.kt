@@ -43,7 +43,8 @@ data class ExportableImage(
 data class PdfExportRequest(
     val selectedImages: List<ExportableImage>,
     val passwordProtect: Boolean,
-    val userPassword: String
+    val userPassword: String,
+    val includeLocation: Boolean = true
 )
 
 /**
@@ -174,7 +175,8 @@ fun ExportOptionsDialog(
                         PdfExportRequest(
                             selectedImages = chosen,
                             passwordProtect = passwordProtect,
-                            userPassword = if (passwordProtect) userPassword else ""
+                            userPassword = if (passwordProtect) userPassword else "",
+                            includeLocation = true
                         )
                     )
                 }
