@@ -3,13 +3,10 @@ package com.impactflowlabs.cardkeeper.ui.item.logic
 import android.graphics.Bitmap
 import com.impactflowlabs.cardkeeper.data.entity.AccountType
 import com.impactflowlabs.cardkeeper.data.entity.DocumentType
-import com.impactflowlabs.cardkeeper.scanning.AadharScanner
-import com.impactflowlabs.cardkeeper.scanning.ChequeScanner
 import com.impactflowlabs.cardkeeper.scanning.DriverLicenseScanner
+import com.impactflowlabs.cardkeeper.scanning.DynamicDocumentScanner
 import com.impactflowlabs.cardkeeper.scanning.GreenCardScanner
 import com.impactflowlabs.cardkeeper.scanning.IdentityScanner
-import com.impactflowlabs.cardkeeper.scanning.InsuranceCardScanner
-import com.impactflowlabs.cardkeeper.scanning.PanCardScanner
 import com.impactflowlabs.cardkeeper.scanning.PassportScanner
 import com.impactflowlabs.cardkeeper.scanning.PaymentCardScanner
 import com.impactflowlabs.cardkeeper.scanning.RewardsScanner
@@ -35,12 +32,9 @@ class ScanResultProcessor(
     private val rewardsScanner: RewardsScanner,
     private val identityScanner: IdentityScanner,
     private val driverLicenseScanner: DriverLicenseScanner,
-    private val chequeScanner: ChequeScanner,
     private val passportScanner: PassportScanner,
     private val greenCardScanner: GreenCardScanner,
-    private val aadharScanner: AadharScanner,
-    private val panCardScanner: PanCardScanner,
-    private val insuranceCardScanner: InsuranceCardScanner
+    private val dynamicScanner: DynamicDocumentScanner
 ) {
 
     suspend fun process(
@@ -167,9 +161,10 @@ class ScanResultProcessor(
             5 -> {
                 aadharCardState.backPath = path
                 aadharCardState.hasBackImage = true
-                val details = aadharScanner.scan(bitmap)
-                if (details.docNumber.isNotEmpty() && aadharCardState.uid.isEmpty()) {
-                    aadharCardState.uid = details.docNumber
+                val fields = dynamicScanner.scan(DynamicDocumentScanner.TYPE_AADHAAR, bitmap)
+                val uid = fields["uid"].orEmpty()
+                if (uid.isNotEmpty() && aadharCardState.uid.isEmpty()) {
+                    aadharCardState.uid = uid
                 }
             }
             6 -> {
@@ -217,12 +212,12 @@ class ScanResultProcessor(
                 android.util.Log.d("ScanResultProcessor", "Processing Front Side. Category: $category, AccountType: ${financialState.type}")
                 
                 if (financialState.type == AccountType.BANK_ACCOUNT) {
-                    val details = chequeScanner.scan(bitmap)
-                    if (details.accountNumber.isNotEmpty()) financialState.number = details.accountNumber
-                    if (details.routingNumber.isNotEmpty()) financialState.routing = details.routingNumber
-                    if (details.bankName.isNotEmpty()) financialState.institution = details.bankName
-                    if (details.ifscCode.isNotEmpty()) financialState.ifsc = details.ifscCode
-                    if (details.holderName.isNotEmpty()) financialState.holder = details.holderName
+                    val fields = dynamicScanner.scan(DynamicDocumentScanner.TYPE_CHEQUE, bitmap)
+                    fields["account_number"]?.takeIf { it.isNotEmpty() }?.let { financialState.number = it }
+                    fields["routing_number"]?.takeIf { it.isNotEmpty() }?.let { financialState.routing = it }
+                    fields["bank_name"]?.takeIf { it.isNotEmpty() }?.let { financialState.institution = it }
+                    fields["ifsc_code"]?.takeIf { it.isNotEmpty() }?.let { financialState.ifsc = it }
+                    fields["holder_name"]?.takeIf { it.isNotEmpty() }?.let { financialState.holder = it }
                 } else {
                     // Start a fresh session on front scans so stale fields from a prior card never bleed through.
                     paymentScanner.resetSession()
@@ -283,18 +278,18 @@ class ScanResultProcessor(
             5 -> {
                 aadharCardState.frontPath = path
                 aadharCardState.hasFrontImage = true
-                val details = aadharScanner.scan(bitmap)
-                if (details.docNumber.isNotEmpty() && aadharCardState.uid.isEmpty()) {
-                    aadharCardState.uid = details.docNumber
+                val fields = dynamicScanner.scan(DynamicDocumentScanner.TYPE_AADHAAR, bitmap)
+                fields["uid"]?.takeIf { it.isNotEmpty() && aadharCardState.uid.isEmpty() }?.let {
+                    aadharCardState.uid = it
                 }
-                if (details.name.isNotEmpty() && aadharCardState.holderName.isEmpty()) {
-                    aadharCardState.holderName = details.name
+                fields["holder_name"]?.takeIf { it.isNotEmpty() && aadharCardState.holderName.isEmpty() }?.let {
+                    aadharCardState.holderName = it
                 }
-                if (details.dob.isNotEmpty() && aadharCardState.rawDob.isEmpty()) {
-                    aadharCardState.rawDob = details.dob.filter { it.isDigit() }
+                fields["dob"]?.takeIf { it.isNotEmpty() && aadharCardState.rawDob.isEmpty() }?.let {
+                    aadharCardState.rawDob = it.filter { c -> c.isDigit() }
                 }
-                if (details.sex.isNotEmpty() && aadharCardState.gender.isEmpty()) {
-                    aadharCardState.gender = details.sex
+                fields["sex"]?.takeIf { it.isNotEmpty() && aadharCardState.gender.isEmpty() }?.let {
+                    aadharCardState.gender = it
                 }
             }
             6 -> {
@@ -312,30 +307,24 @@ class ScanResultProcessor(
                     panCardState.frontPath = path
                     panCardState.hasFrontImage = true
                 }
-                val result = panCardScanner.scan(bitmap)
+                val fields = dynamicScanner.scan(DynamicDocumentScanner.TYPE_PAN, bitmap)
                 withContext(Dispatchers.Main.immediate) {
-                    if (result.panNumber.isNotEmpty()) panCardState.panNumber = result.panNumber
-                    if (result.holderName.isNotEmpty()) panCardState.holderName = result.holderName
-                    if (result.fatherName.isNotEmpty()) panCardState.fatherName = result.fatherName
-                    if (result.dob.isNotEmpty()) panCardState.rawDob = result.dob.filter { it.isDigit() }
+                    fields["pan_number"]?.takeIf { it.isNotEmpty() }?.let { panCardState.panNumber = it }
+                    fields["holder_name"]?.takeIf { it.isNotEmpty() }?.let { panCardState.holderName = it }
+                    fields["father_name"]?.takeIf { it.isNotEmpty() }?.let { panCardState.fatherName = it }
+                    fields["dob"]?.takeIf { it.isNotEmpty() }?.let { panCardState.rawDob = it.filter { c -> c.isDigit() } }
                 }
             }
             8 -> {
                 insuranceState.frontPath = path
                 insuranceState.hasFrontImage = true
-                
-                val details = insuranceCardScanner.scan(bitmap)
-
-                if (details.providerName.isNotEmpty()) insuranceState.providerName = details.providerName
-                if (details.memberId.isNotEmpty()) insuranceState.memberId = details.memberId
-                if (details.groupNumber.isNotEmpty()) insuranceState.groupNumber = details.groupNumber
-                if (details.policyNumber.isNotEmpty()) insuranceState.policyNumber = details.policyNumber
-                if (details.planName.isNotEmpty()) insuranceState.planName = details.planName
-                if (details.policyHolderName.isNotEmpty()) insuranceState.policyHolderName = details.policyHolderName
-                if (details.rawText.isNotEmpty() && insuranceState.notes.isEmpty()) {
-                    // Maybe put raw text in notes if debug mode, or just leave empty?
-                    // insuranceState.notes = "Scanned Text:\n${details.rawText}"
-                }
+                val fields = dynamicScanner.scan(DynamicDocumentScanner.TYPE_HEALTH_INSURANCE, bitmap)
+                fields["provider_name"]?.takeIf { it.isNotEmpty() }?.let { insuranceState.providerName = it }
+                fields["member_id"]?.takeIf { it.isNotEmpty() }?.let { insuranceState.memberId = it }
+                fields["group_number"]?.takeIf { it.isNotEmpty() }?.let { insuranceState.groupNumber = it }
+                fields["policy_number"]?.takeIf { it.isNotEmpty() }?.let { insuranceState.policyNumber = it }
+                fields["plan_name"]?.takeIf { it.isNotEmpty() }?.let { insuranceState.planName = it }
+                fields["policy_holder_name"]?.takeIf { it.isNotEmpty() }?.let { insuranceState.policyHolderName = it }
             }
             9 -> {
                 customCardState.frontPath = path

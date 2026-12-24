@@ -51,12 +51,9 @@ class ScanResultProcessorTest {
             rewardsScanner = mockk(),
             identityScanner = mockk(),
             driverLicenseScanner = mockk(),
-            chequeScanner = mockk(),
             passportScanner = mockk(),
             greenCardScanner = mockk(),
-            aadharScanner = mockk(),
-            panCardScanner = mockk(),
-            insuranceCardScanner = mockk(),
+            dynamicScanner = mockk(),
         )
     }
 
@@ -138,26 +135,27 @@ class ScanResultProcessorTest {
     @Test
     fun `pan card scan populates panNumber, holderName, fatherName, and rawDob`() {
         val bitmap = mockk<Bitmap>()
-        val panResult = com.impactflowlabs.cardkeeper.scanning.PanCardScanResult(
-            panNumber = "ABCDE1234F",
-            holderName = "JANE MARIE DOE",
-            fatherName = "JOHN DOE",
-            dob = "15/08/1992"
+        val dynamicScanner = mockk<com.impactflowlabs.cardkeeper.scanning.DynamicDocumentScanner>()
+        coEvery {
+            dynamicScanner.scan(
+                com.impactflowlabs.cardkeeper.scanning.DynamicDocumentScanner.TYPE_PAN,
+                bitmap
+            )
+        } returns mapOf(
+            "pan_number" to "ABCDE1234F",
+            "holder_name" to "JANE MARIE DOE",
+            "father_name" to "JOHN DOE",
+            "dob" to "15/08/1992"
         )
-        val panScanner = mockk<com.impactflowlabs.cardkeeper.scanning.PanCardScanner>()
-        coEvery { panScanner.scan(bitmap) } returns panResult
 
         val proc = ScanResultProcessor(
             paymentScanner = mockk(),
             rewardsScanner = mockk(),
             identityScanner = mockk(),
             driverLicenseScanner = mockk(),
-            chequeScanner = mockk(),
             passportScanner = mockk(),
             greenCardScanner = mockk(),
-            aadharScanner = mockk(),
-            panCardScanner = panScanner,
-            insuranceCardScanner = mockk()
+            dynamicScanner = dynamicScanner
         )
 
         val panState = PanCardFormState(null)

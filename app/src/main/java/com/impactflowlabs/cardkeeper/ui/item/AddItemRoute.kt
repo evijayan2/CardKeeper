@@ -42,13 +42,10 @@ import com.impactflowlabs.cardkeeper.data.entity.PanCard
 import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.data.entity.RewardCard
 import com.impactflowlabs.cardkeeper.scanning.AadharQrScanner
-import com.impactflowlabs.cardkeeper.scanning.AadharScanner
-import com.impactflowlabs.cardkeeper.scanning.ChequeScanner
 import com.impactflowlabs.cardkeeper.scanning.DriverLicenseScanner
+import com.impactflowlabs.cardkeeper.scanning.DynamicDocumentScanner
 import com.impactflowlabs.cardkeeper.scanning.GreenCardScanner
 import com.impactflowlabs.cardkeeper.scanning.IdentityScanner
-import com.impactflowlabs.cardkeeper.scanning.InsuranceCardScanner
-import com.impactflowlabs.cardkeeper.scanning.PanCardScanner
 import com.impactflowlabs.cardkeeper.scanning.PassportScanner
 import com.impactflowlabs.cardkeeper.scanning.PaymentCardScanner
 import com.impactflowlabs.cardkeeper.scanning.RewardsScanner
@@ -192,21 +189,15 @@ fun AddItemRoute(
     val rewardsScanner = remember { RewardsScanner() }
     val identityScanner = remember { IdentityScanner() }
     val driverLicenseScanner = remember { DriverLicenseScanner() }
-    val chequeScanner = remember { ChequeScanner(context.applicationContext) }
     val passportScanner = remember { PassportScanner() }
     val greenCardScanner = remember { GreenCardScanner() }
-    val aadharScanner = remember { AadharScanner(context.applicationContext) }
     val aadharQrScanner = remember { AadharQrScanner(context) }
-    val panCardScanner = remember { PanCardScanner(context.applicationContext) }
-    val insuranceCardScanner = remember { InsuranceCardScanner(context.applicationContext) }
+    val dynamicScanner = remember { DynamicDocumentScanner(context.applicationContext) }
 
-    DisposableEffect(paymentScanner, chequeScanner, aadharScanner, panCardScanner, insuranceCardScanner) {
+    DisposableEffect(paymentScanner, dynamicScanner) {
         onDispose {
             paymentScanner.close()
-            chequeScanner.close()
-            aadharScanner.close()
-            panCardScanner.close()
-            insuranceCardScanner.close()
+            dynamicScanner.close()
         }
     }
 
@@ -219,11 +210,11 @@ fun AddItemRoute(
     // Scan Processor
     val scanProcessor = remember(
         paymentScanner, rewardsScanner, identityScanner, driverLicenseScanner,
-        chequeScanner, passportScanner, greenCardScanner, aadharScanner, panCardScanner, insuranceCardScanner
+        passportScanner, greenCardScanner, dynamicScanner
     ) {
         com.impactflowlabs.cardkeeper.ui.item.logic.ScanResultProcessor(
             paymentScanner, rewardsScanner, identityScanner, driverLicenseScanner,
-            chequeScanner, passportScanner, greenCardScanner, aadharScanner, panCardScanner, insuranceCardScanner
+            passportScanner, greenCardScanner, dynamicScanner
         )
     }
 
