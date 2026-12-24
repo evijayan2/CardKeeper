@@ -1,0 +1,103 @@
+package com.impactflowlabs.cardkeeper.ui.document
+
+import com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition
+import com.impactflowlabs.cardkeeper.pack.DocumentTypeDefinition
+import com.impactflowlabs.cardkeeper.pack.RegionPackRegistry
+import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class FieldMaskFormatterTest {
+
+    @Test
+    fun `masks Aadhaar, PAN, credit card, and CVV using declarative maskPattern`() {
+        assertEquals(
+            "XXXX-XXXX-1234",
+            FieldMaskFormatter.mask("9999 8888 1234", "XXXX-XXXX-####", sensitive = true)
+        )
+        assertEquals(
+            "XXXXX1234X",
+            FieldMaskFormatter.mask("ABCDE1234F", "XXXXX####X", sensitive = true)
+        )
+        assertEquals(
+            "•••• •••• •••• 0366",
+            FieldMaskFormatter.mask("4532 0151 1283 0366", "•••• •••• •••• ####", sensitive = true)
+        )
+        assertEquals(
+            "712",
+            FieldMaskFormatter.mask("712", "###", sensitive = true)
+        )
+    }
+
+    @Test
+    fun `returns raw value when sensitive is false and applies fallback mask without pattern`() {
+        assertEquals("Jane Doe", FieldMaskFormatter.mask("Jane Doe", "XXXX", sensitive = false))
+        assertEquals("••••0366", FieldMaskFormatter.mask("12340366", null, sensitive = true))
+        assertEquals("•••", FieldMaskFormatter.mask("123", null, sensitive = true))
+    }
+
+    @Test
+    fun `CategorySecurityPolicy enforces biometric reveal only on sensitive identity and finance`() {
+        assertTrue(CategorySecurityPolicy.requiresBiometricForReveal("identity", sensitive = true))
+        assertTrue(CategorySecurityPolicy.requiresBiometricForReveal("finance", sensitive = true))
+        assertFalse(CategorySecurityPolicy.requiresBiometricForReveal("identity", sensitive = false))
+        assertFalse(CategorySecurityPolicy.requiresBiometricForReveal("rewards", sensitive = true))
+        assertTrue(CategorySecurityPolicy.supportsAutoMaxBrightnessBarcode("rewards"))
+        assertFalse(CategorySecurityPolicy.supportsAutoMaxBrightnessBarcode("identity"))
+    }
+
+    @Test
+    fun `groupedFields honors displayOrder and cardFaceSlot defaults`() {
+        val resolved = ResolvedDocumentType(
+            packId = "in",
+            packVersion = "1.0.0",
+            qualifiedTypeId = "in:pan",
+            definition = DocumentTypeDefinition(
+                typeId = "pan",
+                category = "identity",
+                displayName = "PAN Card",
+                fields = listOf(
+                    DocumentFieldDefinition("dob", "DOB", displayOrder = 3, cardFaceSlot = "secondary"),
+                    DocumentFieldDefinition("name", "Name", displayOrder = 2, cardFaceSlot = "primary"),
+                    DocumentFieldDefinition("pan", "PAN", displayOrder = 1, cardFaceSlot = "primary")
+                )
+            ),
+            effectiveCaptureModes = listOf("photo", "manual"),
+            effectiveSupportedScans = listOf("photo"),
+            isDegraded = false
+        )
+
+        val grouped = resolved.groupedFields()
+        assertEquals(listOf("pan", "name"), grouped.primary.map { it.key })
+        assertEquals(listOf("dob"), grouped.secondary.map { it.key })
+    }
+
+    @Test
+    fun `filterAddCardTemplates includes global and enabled packs only`() {
+        val globalCard = ResolvedDocumentType(
+            "global", "1.0.0", "global:passport",
+            DocumentTypeDefinition("passport", "travel", "Passport"),
+            listOf("photo"), listOf("photo"), false
+        )
+        val usGreen = ResolvedDocumentType(
+            "us", "1.0.0", "us:green_card",
+            DocumentTypeDefinition("green_card", "travel", "Green Card"),
+            listOf("photo"), listOf("photo"), false
+        )
+        val registry = RegionPackRegistry(
+            packs = emptyMap(),
+            documentTypes = mapOf(
+                "global:passport" to globalCard,
+                "us:green_card" to usGreen
+            )
+        )
+
+        val withoutUs = filterAddCardTemplates(registry, "travel", enabledPackIds = setOf("in"))
+        assertEquals(listOf("global:passport"), withoutUs.map { it.qualifiedTypeId })
+
+        val withUs = filterAddCardTemplates(registry, "travel", enabledPackIds = setOf("us"))
+        assertEquals(listOf("global:passport", "us:green_card"), withUs.map { it.qualifiedTypeId })
+    }
+}

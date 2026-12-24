@@ -1,0 +1,275 @@
+package com.impactflowlabs.cardkeeper.ui.document
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition
+import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
+
+/**
+ * Resolves declarative `cardColorToken` values from Region Packs to Compose colors.
+ */
+fun resolveCardColorToken(token: String?, fallback: Color): Color = when (token?.lowercase()) {
+    "midnight_blue" -> Color(0xFF1A2A4A)
+    "navy_gold" -> Color(0xFF162447)
+    "royal_navy" -> Color(0xFF142850)
+    "cobalt" -> Color(0xFF1D4E89)
+    "sky_blue" -> Color(0xFF0277BD)
+    "emerald" -> Color(0xFF1B5E20)
+    "forest_green" -> Color(0xFF1E5631)
+    "ocean_teal", "teal" -> Color(0xFF00695C)
+    "crimson" -> Color(0xFF8E2430)
+    "amber" -> Color(0xFFB45309)
+    "indigo" -> Color(0xFF283593)
+    "saffron_white" -> Color(0xFF9A3412)
+    "slate" -> Color(0xFF334155)
+    else -> fallback
+}
+
+/**
+ * Schema-driven Compose detail renderer honoring `displayOrder`, `cardFaceSlot`,
+ * `maskPattern`, `quickCopy`, `cardColorToken`, and category-aware biometric gating.
+ */
+@Composable
+fun DynamicDocumentDetailView(
+    docType: ResolvedDocumentType,
+    fieldValues: Map<String, String>,
+    localeTag: String = "en",
+    onCopyField: (value: String, label: String, sensitive: Boolean) -> Unit,
+    onRequestBiometricReveal: ((onSuccess: () -> Unit) -> Unit)? = null,
+    onOpenFullscreenBarcode: (() -> Unit)? = null,
+    barcodeContent: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val grouped = remember(docType) { docType.groupedFields() }
+    val cardColor = resolveCardColorToken(
+        docType.definition.cardColorToken,
+        MaterialTheme.colorScheme.primaryContainer
+    )
+    var revealedKeys by remember { mutableStateOf(setOf<String>()) }
+
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Primary card face
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = cardColor,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = docType.localizedDisplayName(localeTag),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold
+                )
+                grouped.primary.forEach { field ->
+                    val rawValue = fieldValues[field.key].orEmpty()
+                    if (rawValue.isNotBlank()) {
+                        DynamicFieldRow(
+                            field = field,
+                            rawValue = rawValue,
+                            category = docType.definition.category,
+                            localeTag = localeTag,
+                            revealed = field.key in revealedKeys,
+                            onToggleReveal = {
+                                if (field.key in revealedKeys) {
+                                    revealedKeys = revealedKeys - field.key
+                                } else if (
+                                    CategorySecurityPolicy.requiresBiometricForReveal(
+                                        docType.definition.category,
+                                        field.sensitive
+                                    ) && onRequestBiometricReveal != null
+                                ) {
+                                    onRequestBiometricReveal { revealedKeys = revealedKeys + field.key }
+                                } else {
+                                    revealedKeys = revealedKeys + field.key
+                                }
+                            },
+                            onCopy = {
+                                onCopyField(rawValue, field.localizedLabel(localeTag), field.sensitive)
+                            },
+                            contentColor = Color.White
+                        )
+                    }
+                }
+            }
+        }
+
+        // One-tap checkout barcode for Rewards category
+        if (barcodeContent != null && CategorySecurityPolicy.supportsAutoMaxBrightnessBarcode(docType.definition.category)) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenFullscreenBarcode?.invoke() },
+                colors = CardDefaults.cardColors(containerColor = Color.White)
+            ) {
+                Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    barcodeContent()
+                }
+            }
+        }
+
+        // Secondary details
+        if (grouped.secondary.any { !fieldValues[it.key].isNullOrBlank() }) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    grouped.secondary.forEach { field ->
+                        val rawValue = fieldValues[field.key].orEmpty()
+                        if (rawValue.isNotBlank()) {
+                            DynamicFieldRow(
+                                field = field,
+                                rawValue = rawValue,
+                                category = docType.definition.category,
+                                localeTag = localeTag,
+                                revealed = field.key in revealedKeys,
+                                onToggleReveal = {
+                                    if (field.key in revealedKeys) {
+                                        revealedKeys = revealedKeys - field.key
+                                    } else if (
+                                        CategorySecurityPolicy.requiresBiometricForReveal(
+                                            docType.definition.category,
+                                            field.sensitive
+                                        ) && onRequestBiometricReveal != null
+                                    ) {
+                                        onRequestBiometricReveal { revealedKeys = revealedKeys + field.key }
+                                    } else {
+                                        revealedKeys = revealedKeys + field.key
+                                    }
+                                },
+                                onCopy = {
+                                    onCopyField(rawValue, field.localizedLabel(localeTag), field.sensitive)
+                                },
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DynamicFieldRow(
+    field: DocumentFieldDefinition,
+    rawValue: String,
+    category: String,
+    localeTag: String,
+    revealed: Boolean,
+    onToggleReveal: () -> Unit,
+    onCopy: () -> Unit,
+    contentColor: Color
+) {
+    val displayed = if (field.sensitive && !revealed) {
+        FieldMaskFormatter.mask(rawValue, field.maskPattern, sensitive = true)
+    } else {
+        rawValue
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = field.localizedLabel(localeTag),
+                style = MaterialTheme.typography.labelSmall,
+                color = contentColor.copy(alpha = 0.75f)
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = displayed,
+                style = MaterialTheme.typography.bodyLarge,
+                color = contentColor,
+                fontWeight = FontWeight.Medium
+            )
+        }
+        Row {
+            if (field.sensitive) {
+                IconButton(onClick = onToggleReveal) {
+                    Icon(
+                        imageVector = if (revealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        contentDescription = if (revealed) "Hide" else "Reveal",
+                        tint = contentColor
+                    )
+                }
+            }
+            if (field.quickCopy || field.sensitive || category == "rewards") {
+                IconButton(onClick = onCopy) {
+                    Icon(
+                        imageVector = Icons.Filled.ContentCopy,
+                        contentDescription = "Copy",
+                        tint = contentColor
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Schema-driven Compose form fields honoring `displayOrder`, `localizedLabel`, and `inputType`.
+ */
+@Composable
+fun DynamicDocumentFormFields(
+    docType: ResolvedDocumentType,
+    values: Map<String, String>,
+    onValueChange: (key: String, value: String) -> Unit,
+    localeTag: String = "en",
+    modifier: Modifier = Modifier
+) {
+    val ordered = remember(docType) { docType.orderedFields() }
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ordered.forEach { field ->
+            val keyboardType = when (field.inputType) {
+                "phone" -> KeyboardType.Phone
+                "date" -> KeyboardType.Text
+                "masked_id" -> KeyboardType.Ascii
+                else -> KeyboardType.Text
+            }
+            OutlinedTextField(
+                value = values[field.key].orEmpty(),
+                onValueChange = { onValueChange(field.key, it) },
+                label = {
+                    val base = field.localizedLabel(localeTag)
+                    Text(if (field.required) "$base *" else base)
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
