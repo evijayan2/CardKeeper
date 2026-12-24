@@ -8,3 +8,6 @@
 
 # Bouncy Castle
 -dontwarn org.bouncycastle.**
+
+# pdfbox-android optional JPEG2000 filter classes (unused for AES-256 encryption)
+-dontwarn com.gemalto.jp2.**

@@ -159,6 +159,9 @@ dependencies {
 
     // SQLDelight
     implementation("app.cash.sqldelight:android-driver:2.0.2")
+
+    // PDF AES-256 Encryption (in-memory)
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 }
 
 // Task to download UIDAI certificates for Aadhar QR signature verification

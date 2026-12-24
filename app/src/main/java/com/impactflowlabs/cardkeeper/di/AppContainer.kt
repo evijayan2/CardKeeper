@@ -34,6 +34,7 @@ interface AppContainer {
     val insuranceCardRepository: InsuranceCardRepository
     val customCardRepository: CustomCardRepository
     val organizationRepository: OrganizationRepository
+    val documentRecordRepository: com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository
     val searchRepository: SearchRepository
     val userPreferencesRepository: com.impactflowlabs.cardkeeper.data.repository.UserPreferencesRepository
     val imageMigrationManager: com.impactflowlabs.cardkeeper.util.ImageMigrationManager
@@ -83,6 +84,13 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override val aadharCardRepository: AadharCardRepository by lazy {
         AadharCardRepository(sqlDelightDatabase)
+    }
+
+    override val documentRecordRepository:
+            com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository by lazy {
+        com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository(
+            sqlDelightDatabase.documentRecordQueries
+        )
     }
 
     override val rewardCardRepository: RewardCardRepository by lazy {

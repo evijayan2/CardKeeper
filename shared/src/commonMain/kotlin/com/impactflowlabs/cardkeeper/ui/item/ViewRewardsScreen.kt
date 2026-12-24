@@ -21,7 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
@@ -217,7 +217,7 @@ fun ViewRewardsScreen(
                             DetailRow(
                                 label = "Notes",
                                 value = rc.notes!!,
-                                icon = Icons.Filled.Notes
+                                icon = Icons.AutoMirrored.Filled.Notes
                             )
                         }
                     }

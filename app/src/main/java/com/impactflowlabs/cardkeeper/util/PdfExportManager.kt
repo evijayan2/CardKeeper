@@ -7,6 +7,10 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import com.impactflowlabs.cardkeeper.ui.export.ExportableImage
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
+import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -131,8 +135,9 @@ class PdfExportManager(
                 baos.toByteArray()
             }
 
-            val finalBytes = if (securityConfig != null && securityConfig.userPassword.isNotBlank() && pdfEncryptor != null) {
-                pdfEncryptor.invoke(rawPdfBytes, securityConfig)
+            val finalBytes = if (securityConfig != null && securityConfig.userPassword.isNotBlank()) {
+                val encryptor = pdfEncryptor ?: { plain, cfg -> encryptPdfAes256InMemory(context, plain, cfg) }
+                encryptor.invoke(rawPdfBytes, securityConfig)
             } else {
                 rawPdfBytes
             }
@@ -179,5 +184,36 @@ class PdfExportManager(
         val appDir = context.getDir("card_images", Context.MODE_PRIVATE)
         val localFile = File(appDir, file.name)
         return if (localFile.exists()) localFile else null
+    }
+}
+
+/**
+ * Encrypts a rendered PDF byte array in memory with AES-256 via `pdfbox-android`
+ * using distinct user and random 32-byte owner passwords (zero plaintext temp files).
+ */
+internal fun encryptPdfAes256InMemory(
+    context: Context,
+    plainPdf: ByteArray,
+    config: PdfExportSecurityConfig
+): ByteArray {
+    PDFBoxResourceLoader.init(context.applicationContext)
+    return PDDocument.load(plainPdf).use { doc ->
+        val permission = AccessPermission().apply {
+            setCanModify(false)
+            setCanExtractContent(false)
+        }
+        val policy = StandardProtectionPolicy(
+            config.ownerPassword,
+            config.userPassword,
+            permission
+        ).apply {
+            encryptionKeyLength = 256
+            isPreferAES = true
+        }
+        doc.protect(policy)
+        ByteArrayOutputStream().use { out ->
+            doc.save(out)
+            out.toByteArray()
+        }
     }
 }

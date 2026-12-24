@@ -35,10 +35,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.pack.DisablePackDecision
 import com.impactflowlabs.cardkeeper.pack.PackDisablePurger
 import com.impactflowlabs.cardkeeper.pack.PackHealthStatus
-import com.impactflowlabs.cardkeeper.pack.PackHealthTracker
+import com.impactflowlabs.cardkeeper.pack.PackHealthStore
 import com.impactflowlabs.cardkeeper.pack.PackIndexEntry
 import com.impactflowlabs.cardkeeper.pack.RegionPackManager
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
@@ -75,13 +76,25 @@ fun RegionPacksRoute(
     }
 
     val prefs = remember(context) { SharedPrefsRegionPackPreferences(context) }
-    val healthTracker = remember { PackHealthTracker() }
-    val manager = remember(context) {
+    val healthStore = remember(context) { PackHealthStore(context) }
+    val healthTracker = remember(healthStore) { healthStore.loadTracker() }
+    val documentRepo = remember(context) {
+        runCatching {
+            (context.applicationContext as CardKeeperApplication).container.documentRecordRepository
+        }.getOrNull()
+    }
+    val manager = remember(context, documentRepo, healthStore, healthTracker) {
         RegionPackManager(
             preferences = prefs,
             purger = object : PackDisablePurger {
                 override fun purgeRecordsAndImages(packId: String) {
-                    // DocumentRecord purge executes when records are migrated into DocumentRecordRepository.
+                    val repo = documentRepo ?: return
+                    val records = repo.getByPackId(packId)
+                    records.forEach { rec ->
+                        rec.frontImageRef?.let { ref -> runCatching { java.io.File(ref).delete() } }
+                        rec.backImageRef?.let { ref -> runCatching { java.io.File(ref).delete() } }
+                    }
+                    repo.deleteAllByPackId(packId)
                 }
 
                 override fun cancelExpiryReminders(packId: String) {
@@ -90,9 +103,12 @@ fun RegionPacksRoute(
 
                 override fun resetPackHealth(packId: String) {
                     healthTracker.resetPack(packId)
+                    healthStore.saveTracker(healthTracker)
                 }
             },
-            recordsByPackProvider = { emptyList() }
+            recordsByPackProvider = { packId ->
+                documentRepo?.getByPackId(packId).orEmpty()
+            }
         )
     }
 
