@@ -27,10 +27,8 @@ It allows you to digitize, organize, and quickly access your **Financial Account
 
 View the full history of changes:
 
-- [v1.0.0-alpha.24](releases/v1.0.0-alpha.24.md) - Secure Backup & Restore.
-- [v1.0.0-alpha.3](releases/v1.0.0-alpha.3.md) - Rebranding to Kards, Aadhar & Green Card Support, Global Search.
-- [v1.0.0-alpha.2](releases/v1.0.0-alpha.2.md) - CI/CD Fixes.
-- [v1.0.0-alpha.1](releases/v1.0.0-alpha.1.md) - Initial Release with Financial & Identity support.
+- [v1.0.7](releases/v1.0.7.md) - Photo viewer swipe controls & Passport export improvements.
+- [v1.0.0](releases/v1.0.0.md) - Initial Major Release: Encrypted vault, biometric lock, smart OCR scanning, and secure backup/restore.
 
 ## Key Features
 
