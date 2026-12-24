@@ -28,6 +28,7 @@ It allows you to digitize, organize, and quickly access your **Financial Account
 View the full history of changes:
 
 - [v1.0.7](releases/v1.0.7.md) - Photo viewer swipe controls & Passport export improvements.
+- [v1.0.6](releases/v1.0.6.md) - Custom card grouping, travel page support, and auto-lock lifecycle fixes.
 - [v1.0.0](releases/v1.0.0.md) - Initial Major Release: Encrypted vault, biometric lock, smart OCR scanning, and secure backup/restore.
 
 ## Key Features
