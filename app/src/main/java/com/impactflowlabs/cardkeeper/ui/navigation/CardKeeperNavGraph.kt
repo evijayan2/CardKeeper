@@ -35,6 +35,7 @@ object CardKeeperDestinations {
     const val SEARCH_ROUTE = "search"
     const val SETTINGS_ROUTE = "settings"
     const val EXPIRATIONS_ROUTE = "expirations"
+    const val REGION_PACKS_ROUTE = "region_packs"
 }
 
 @Composable
@@ -222,7 +223,15 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                 },
                 onOpenExpirations = {
                     navController.navigate(CardKeeperDestinations.EXPIRATIONS_ROUTE)
+                },
+                onOpenRegionPacks = {
+                    navController.navigate(CardKeeperDestinations.REGION_PACKS_ROUTE)
                 }
+            )
+        }
+        composable(route = CardKeeperDestinations.REGION_PACKS_ROUTE) {
+            com.impactflowlabs.cardkeeper.ui.settings.RegionPacksRoute(
+                navigateBack = { navController.popBackStack() }
             )
         }
         composable(route = CardKeeperDestinations.EXPIRATIONS_ROUTE) {

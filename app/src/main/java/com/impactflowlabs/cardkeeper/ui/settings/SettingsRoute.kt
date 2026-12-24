@@ -8,7 +8,10 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -21,9 +24,15 @@ fun SettingsRoute(
     viewModel: SettingsViewModel = viewModel(factory = AppViewModelProvider.Factory),
     onExport: (String) -> Unit = {},
     onImport: (String) -> Unit = {},
-    onOpenExpirations: () -> Unit = {}
+    onOpenExpirations: () -> Unit = {},
+    onOpenRegionPacks: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    var showFallbackPasswordDialog by remember { mutableStateOf(false) }
+
+    if (showFallbackPasswordDialog) {
+        FallbackPasswordDialog(onDismiss = { showFallbackPasswordDialog = false })
+    }
     val appVersion = remember(context) {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
@@ -44,6 +53,8 @@ fun SettingsRoute(
         onExport = onExport,
         onImport = onImport,
         onOpenExpirations = onOpenExpirations,
+        onOpenRegionPacks = onOpenRegionPacks,
+        onOpenFallbackPassword = { showFallbackPasswordDialog = true },
         onOpenPrivacy = {
             context.startActivity(
                 Intent(

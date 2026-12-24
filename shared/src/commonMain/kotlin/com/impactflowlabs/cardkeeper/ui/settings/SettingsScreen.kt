@@ -57,6 +57,8 @@ fun SettingsScreen(
     onExport: ((String) -> Unit)? = null,
     onImport: ((String) -> Unit)? = null,
     onOpenExpirations: (() -> Unit)? = null,
+    onOpenRegionPacks: (() -> Unit)? = null,
+    onOpenFallbackPassword: (() -> Unit)? = null,
     onOpenPrivacy: (() -> Unit)? = null,
     onOpenTerms: (() -> Unit)? = null,
     onOpenLicenses: (() -> Unit)? = null,
@@ -187,6 +189,24 @@ fun SettingsScreen(
                     onClick = { viewModel.updateAutoLockTimeout(-1) },
                     text = "Never"
                 )
+                if (onOpenFallbackPassword != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = onOpenFallbackPassword,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Fallback Master Password")
+                    }
+                }
+                if (onOpenRegionPacks != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onOpenRegionPacks,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Region Packs & Health")
+                    }
+                }
             }
 
             // General Section
