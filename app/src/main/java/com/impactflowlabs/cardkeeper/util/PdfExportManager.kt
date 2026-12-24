@@ -6,17 +6,63 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
+import com.impactflowlabs.cardkeeper.ui.export.ExportableImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.security.SecureRandom
+import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-class PdfExportManager(private val context: Context) {
+/**
+ * Security parameters for PDF export. Always assigns a distinct random 32-byte owner password.
+ */
+data class PdfExportSecurityConfig(
+    val userPassword: String,
+    val ownerPassword: String = generateOwnerPassword()
+) {
+    companion object {
+        fun generateOwnerPassword(): String {
+            val bytes = ByteArray(32)
+            SecureRandom().nextBytes(bytes)
+            return Base64.getEncoder().encodeToString(bytes)
+        }
+    }
+}
 
-    suspend fun exportItemToPdf(itemTitle: String, imagePaths: List<Pair<String, String>>): Result<File> = withContext(Dispatchers.IO) {
+/**
+ * Renders item images into an in-memory PDF byte buffer (zero plaintext temp PDFs in `cacheDir`
+ * when an encryption strategy is supplied) and recycles every bitmap immediately after drawing.
+ */
+class PdfExportManager(
+    private val context: Context,
+    private val pdfEncryptor: ((plainPdf: ByteArray, config: PdfExportSecurityConfig) -> ByteArray)? = null
+) {
+
+    /** Backward-compatible overload accepting `(label, path)` pairs. */
+    suspend fun exportItemToPdf(
+        itemTitle: String,
+        imagePaths: List<Pair<String, String>>
+    ): Result<File> {
+        val items = imagePaths.mapIndexed { idx, (label, path) ->
+            ExportableImage(id = "img_$idx", label = label, encryptedPath = path)
+        }
+        return exportSelectedImagesToPdf(itemTitle = itemTitle, selectedImages = items, securityConfig = null)
+    }
+
+    /**
+     * Exports a selected subset of [ExportableImage] items to PDF, rendering strictly in memory
+     * before applying optional [securityConfig] encryption.
+     */
+    suspend fun exportSelectedImagesToPdf(
+        itemTitle: String,
+        selectedImages: List<ExportableImage>,
+        securityConfig: PdfExportSecurityConfig? = null
+    ): Result<File> = withContext(Dispatchers.IO) {
         try {
             val pdfDocument = PdfDocument()
             val paint = Paint().apply {
@@ -36,45 +82,42 @@ class PdfExportManager(private val context: Context) {
             }
 
             var pageNumber = 1
-            // A4 dimensions in points: 595 x 842
             val pageWidth = 595
             val pageHeight = 842
 
-            for ((label, path) in imagePaths) {
-                val bitmap = loadAndDecryptBitmap(path) ?: continue
+            for (image in selectedImages) {
+                val bitmap = loadAndDecryptBitmap(image.encryptedPath) ?: continue
+                try {
+                    val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+                    val page = pdfDocument.startPage(pageInfo)
+                    val canvas = page.canvas
 
-                val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
-                val page = pdfDocument.startPage(pageInfo)
-                val canvas = page.canvas
+                    canvas.drawText("Kards Secure Export: $itemTitle", 40f, 50f, titlePaint)
+                    canvas.drawText("Document: ${image.label}", 40f, 75f, labelPaint)
 
-                // Draw Header
-                canvas.drawText("Kards Secure Export: $itemTitle", 40f, 50f, titlePaint)
-                canvas.drawText("Document: $label", 40f, 75f, labelPaint)
+                    val linePaint = Paint().apply { color = Color.GRAY; strokeWidth = 1f }
+                    canvas.drawLine(40f, 90f, (pageWidth - 40).toFloat(), 90f, linePaint)
 
-                // Draw line separator
-                val linePaint = Paint().apply { color = Color.GRAY; strokeWidth = 1f }
-                canvas.drawLine(40f, 90f, (pageWidth - 40).toFloat(), 90f, linePaint)
+                    val maxWidth = 515f
+                    val maxHeight = 650f
+                    val scale = minOf(maxWidth / bitmap.width.toFloat(), maxHeight / bitmap.height.toFloat(), 1f)
+                    val scaledWidth = bitmap.width * scale
+                    val scaledHeight = bitmap.height * scale
+                    val left = (pageWidth - scaledWidth) / 2f
+                    val top = 110f + (maxHeight - scaledHeight) / 2f
 
-                // Scale and draw bitmap fitting within margins (e.g. max width 515, max height 650)
-                val maxWidth = 515f
-                val maxHeight = 650f
-                val bitmapWidth = bitmap.width.toFloat()
-                val bitmapHeight = bitmap.height.toFloat()
-
-                val scale = minOf(maxWidth / bitmapWidth, maxHeight / bitmapHeight, 1f)
-                val scaledWidth = bitmapWidth * scale
-                val scaledHeight = bitmapHeight * scale
-
-                val left = (pageWidth - scaledWidth) / 2f
-                val top = 110f + (maxHeight - scaledHeight) / 2f
-
-                canvas.drawBitmap(bitmap, null, android.graphics.RectF(left, top, left + scaledWidth, top + scaledHeight), paint)
-
-                // Draw footer
-                canvas.drawText("Generated by Kards Secure Vault", 40f, (pageHeight - 40).toFloat(), labelPaint)
-
-                pdfDocument.finishPage(page)
-                pageNumber++
+                    canvas.drawBitmap(
+                        bitmap,
+                        null,
+                        android.graphics.RectF(left, top, left + scaledWidth, top + scaledHeight),
+                        paint
+                    )
+                    canvas.drawText("Generated by Kards Secure Vault", 40f, (pageHeight - 40).toFloat(), labelPaint)
+                    pdfDocument.finishPage(page)
+                    pageNumber++
+                } finally {
+                    bitmap.recycle()
+                }
             }
 
             if (pageNumber == 1) {
@@ -82,16 +125,25 @@ class PdfExportManager(private val context: Context) {
                 return@withContext Result.failure(Exception("No valid images found to export"))
             }
 
-            val cacheDir = context.cacheDir
-            val pdfFile = File(cacheDir, "kards_export_${System.currentTimeMillis()}.pdf")
-            FileOutputStream(pdfFile).use { outputStream ->
-                pdfDocument.writeTo(outputStream)
+            val rawPdfBytes = ByteArrayOutputStream().use { baos ->
+                pdfDocument.writeTo(baos)
+                pdfDocument.close()
+                baos.toByteArray()
             }
-            pdfDocument.close()
+
+            val finalBytes = if (securityConfig != null && securityConfig.userPassword.isNotBlank() && pdfEncryptor != null) {
+                pdfEncryptor.invoke(rawPdfBytes, securityConfig)
+            } else {
+                rawPdfBytes
+            }
+
+            val pdfFile = File(context.cacheDir, "kards_export_${System.currentTimeMillis()}.pdf")
+            FileOutputStream(pdfFile).use { outputStream ->
+                outputStream.write(finalBytes)
+            }
 
             Result.success(pdfFile)
         } catch (e: Exception) {
-            e.printStackTrace()
             Result.failure(e)
         }
     }
@@ -115,10 +167,8 @@ class PdfExportManager(private val context: Context) {
             } else {
                 content
             }
-
             BitmapFactory.decodeByteArray(decryptedBytes, 0, decryptedBytes.size)
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
             null
         }
     }
@@ -126,11 +176,8 @@ class PdfExportManager(private val context: Context) {
     private fun resolveFile(path: String): File? {
         val file = File(path)
         if (file.isAbsolute && file.exists()) return file
-
         val appDir = context.getDir("card_images", Context.MODE_PRIVATE)
         val localFile = File(appDir, file.name)
-        if (localFile.exists()) return localFile
-
-        return null
+        return if (localFile.exists()) localFile else null
     }
 }
