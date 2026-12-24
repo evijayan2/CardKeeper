@@ -1,0 +1,24 @@
+CREATE TABLE IF NOT EXISTS document_records (
+    id TEXT NOT NULL PRIMARY KEY,
+    profileId TEXT NOT NULL DEFAULT 'self',
+    qualifiedTypeId TEXT NOT NULL,
+    packId TEXT NOT NULL,
+    category TEXT NOT NULL CHECK(category IN ('finance', 'identity', 'travel', 'rewards')),
+    displayTitle TEXT NOT NULL,
+    fieldsJson TEXT NOT NULL,
+    barcodePayload TEXT,
+    barcodeFormat TEXT,
+    expiryEpochMs INTEGER,
+    reminderDaysJson TEXT,
+    frontImageRef TEXT,
+    backImageRef TEXT,
+    schemaSnapshotJson TEXT,
+    folderName TEXT,
+    tagsJson TEXT,
+    createdAt INTEGER NOT NULL,
+    updatedAt INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_document_records_profileId ON document_records(profileId);
+CREATE INDEX IF NOT EXISTS idx_document_records_packId ON document_records(packId);
+CREATE INDEX IF NOT EXISTS idx_document_records_expiryEpochMs ON document_records(expiryEpochMs);

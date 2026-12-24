@@ -86,10 +86,6 @@ android {
     }
 }
 
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
-}
-
 dependencies {
     implementation(project(":shared"))
     implementation("androidx.core:core-ktx:1.17.0")
@@ -110,12 +106,6 @@ dependencies {
     
     // Navigation
     implementation("androidx.navigation:navigation-compose:2.9.6")
-
-    // Room Database
-    val roomVersion = "2.8.4"
-    implementation("androidx.room:room-runtime:$roomVersion")
-    implementation("androidx.room:room-ktx:$roomVersion")
-    ksp("androidx.room:room-compiler:$roomVersion")
 
     // CameraX & ML Kit
     val cameraxVersion = "1.5.2"
