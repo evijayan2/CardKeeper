@@ -69,6 +69,12 @@ fun saveImageToInternalStorage(context: Context, bitmap: Bitmap, name: String): 
 }
 
 fun encryptFile(input: File, output: File) {
+    input.inputStream().use { fis ->
+        encryptStream(fis, output)
+    }
+}
+
+fun encryptStream(input: java.io.InputStream, output: File) {
     val key = KeyManager.cachedPassphrase
         ?: throw IllegalStateException("Key not available for encryption")
 
@@ -83,12 +89,10 @@ fun encryptFile(input: File, output: File) {
     FileOutputStream(output).use { fos ->
         fos.write(iv)
         javax.crypto.CipherOutputStream(fos, cipher).use { cos ->
-            input.inputStream().use { fis ->
-                val buffer = ByteArray(8 * 1024) // 8KB buffer
-                var bytesRead: Int
-                while (fis.read(buffer).also { bytesRead = it } != -1) {
-                    cos.write(buffer, 0, bytesRead)
-                }
+            val buffer = ByteArray(8 * 1024)
+            var bytesRead: Int
+            while (input.read(buffer).also { bytesRead = it } != -1) {
+                cos.write(buffer, 0, bytesRead)
             }
         }
     }

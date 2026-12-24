@@ -207,57 +207,42 @@ class AndroidBackupManager(
 
                 CipherInputStream(inputStream, cipher).use { cipherStream ->
                     ZipInputStream(cipherStream).use { zipIn ->
-                        
                         var entry = zipIn.nextEntry
                         var backupData: BackupData? = null
-                        val tempDir = File(context.cacheDir, "restore_temp_${System.currentTimeMillis()}")
-                        tempDir.mkdirs()
+                        val inMemoryImages = linkedMapOf<String, ByteArray>()
 
-                        try {
-                            while (entry != null) {
-                                if (entry.name == "data.json") {
-                                    // Read JSON
-                                    // Note: zipIn.readBytes() might close stream or behave oddly in some versions,
-                                    // safer to use copyTo
-                                    val jsonFile = File(tempDir, "data.json")
-                                    FileOutputStream(jsonFile).use { zipIn.copyTo(it) }
-                                    val jsonString = jsonFile.readText()
-                                    backupData = json.decodeFromString(jsonString)
-                                } else if (entry.name.startsWith("images/")) {
-                                    // Extract Image
-                                    val fileName = File(entry.name).name // "xy.jpg"
-                                    val tempFile = File(tempDir, fileName)
-                                    FileOutputStream(tempFile).use { zipIn.copyTo(it) }
-                                }
-                                zipIn.closeEntry()
-                                entry = zipIn.nextEntry
+                        while (entry != null) {
+                            if (entry.name == "data.json") {
+                                val buffer = java.io.ByteArrayOutputStream()
+                                zipIn.copyTo(buffer)
+                                backupData = json.decodeFromString(buffer.toString(Charsets.UTF_8.name()))
+                            } else if (entry.name.startsWith("images/") && !entry.isDirectory) {
+                                val fileName = File(entry.name).name
+                                val buffer = java.io.ByteArrayOutputStream()
+                                zipIn.copyTo(buffer)
+                                inMemoryImages[fileName] = buffer.toByteArray()
                             }
-
-                            if (backupData == null) {
-                                throw Exception("Invalid Backup: Missing data.json")
-                            }
-
-                            // 2. Restore Images (Encrypt and move to app_card_images)
-                            val destDir = context.getDir("card_images", Context.MODE_PRIVATE)
-                            if (!destDir.exists()) destDir.mkdirs()
-
-                            // Iterate images in tempDir
-                            tempDir.listFiles { _, name -> name != "data.json" }?.forEach { tempImg ->
-                                // tempImg is "xyz.jpg" (plaintext)
-                                // We need "xyz.enc" (encrypted) in destDir
-                                val originalName = tempImg.nameWithoutExtension + ".enc"
-                                val destFile = File(destDir, originalName)
-                                
-                                // Encrypt using Utils
-                                com.impactflowlabs.cardkeeper.util.encryptFile(tempImg, destFile)
-                            }
-
-                            // 3. Clear Existing Data & Insert New Data
-                            restoreRepositories(rewriteRestoredImagePaths(backupData, destDir))
-
-                        } finally {
-                            tempDir.deleteRecursively()
+                            zipIn.closeEntry()
+                            entry = zipIn.nextEntry
                         }
+
+                        if (backupData == null) {
+                            throw Exception("Invalid Backup: Missing data.json")
+                        }
+
+                        // Encrypt directly into private storage without writing plaintext temp files to cacheDir.
+                        val destDir = context.getDir("card_images", Context.MODE_PRIVATE)
+                        if (!destDir.exists()) destDir.mkdirs()
+
+                        inMemoryImages.forEach { (fileName, plainBytes) ->
+                            val originalName = File(fileName).nameWithoutExtension + ".enc"
+                            val destFile = File(destDir, originalName)
+                            java.io.ByteArrayInputStream(plainBytes).use { plainStream ->
+                                com.impactflowlabs.cardkeeper.util.encryptStream(plainStream, destFile)
+                            }
+                        }
+
+                        restoreRepositories(rewriteRestoredImagePaths(backupData, destDir))
                     }
                 }
             } ?: return@withContext Result.failure(Exception("Cannot open file stream"))
