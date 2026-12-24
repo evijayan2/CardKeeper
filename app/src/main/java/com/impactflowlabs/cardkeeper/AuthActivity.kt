@@ -7,7 +7,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.security.keystore.KeyPermanentlyInvalidatedException
+import android.text.InputType
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
+import java.security.UnrecoverableKeyException
+import javax.crypto.AEADBadTagException
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
@@ -171,13 +178,105 @@ class AuthActivity : FragmentActivity() {
         try {
             // This will either generate new key or fetch existing one
             KeyManager.getOrCreatePassphrase(applicationContext)
-            
-            startActivity(Intent(this, MainActivity::class.java))
-            finish()
+            if (!KeyManager.hasFallbackPassword(applicationContext)) {
+                showFallbackSetupDialog()
+            } else {
+                launchMainActivity()
+            }
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            showFallbackRecoveryDialog()
+        } catch (e: AEADBadTagException) {
+            showFallbackRecoveryDialog()
+        } catch (e: UnrecoverableKeyException) {
+            showFallbackRecoveryDialog()
         } catch (e: Exception) {
             Toast.makeText(this, "Failed to unlock storage: ${e.message}", Toast.LENGTH_LONG).show()
-            e.printStackTrace()
         }
+    }
+
+    private fun launchMainActivity() {
+        startActivity(Intent(this, MainActivity::class.java))
+        finish()
+    }
+
+    private fun showFallbackSetupDialog() {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val warning = TextView(this).apply {
+            text = com.impactflowlabs.cardkeeper.util.FallbackPasswordPolicy.ZERO_SERVER_WARNING
+        }
+        val passwordInput = EditText(this).apply {
+            hint = "Fallback Master Password"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        container.addView(warning)
+        container.addView(passwordInput)
+
+        AlertDialog.Builder(this)
+            .setTitle("Set Fallback Master Password")
+            .setView(container)
+            .setCancelable(false)
+            .setPositiveButton("Save & Continue") { _, _ ->
+                val result = KeyManager.setupOrUpdateFallbackPassword(
+                    applicationContext,
+                    passwordInput.text?.toString().orEmpty()
+                )
+                if (result.isValid) {
+                    Toast.makeText(this, "Fallback password saved.", Toast.LENGTH_SHORT).show()
+                    launchMainActivity()
+                } else {
+                    Toast.makeText(this, result.errorMessage ?: "Invalid password.", Toast.LENGTH_LONG).show()
+                    showFallbackSetupDialog()
+                }
+            }
+            .setNegativeButton("Later") { _, _ ->
+                launchMainActivity()
+            }
+            .show()
+    }
+
+    private fun showFallbackRecoveryDialog() {
+        if (!KeyManager.hasFallbackPassword(applicationContext)) {
+            Toast.makeText(
+                this,
+                "Device security key was invalidated and no fallback password was set.",
+                Toast.LENGTH_LONG
+            ).show()
+            showSecurityRequiredDialog()
+            return
+        }
+
+        val input = EditText(this).apply {
+            hint = "Fallback Master Password"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Vault Recovery Required")
+            .setMessage("Your device lock screen or biometrics changed. Enter your Fallback Master Password to unlock Kards.")
+            .setView(input)
+            .setCancelable(false)
+            .setPositiveButton("Recover Vault") { _, _ ->
+                val result = KeyManager.recoverAndRewrapKeystore(
+                    applicationContext,
+                    input.text?.toString().orEmpty()
+                )
+                if (result.isSuccess) {
+                    Toast.makeText(this, "Vault recovered.", Toast.LENGTH_SHORT).show()
+                    launchMainActivity()
+                } else {
+                    Toast.makeText(
+                        this,
+                        result.exceptionOrNull()?.message ?: "Incorrect fallback password.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    showFallbackRecoveryDialog()
+                }
+            }
+            .setNegativeButton("Exit") { _, _ -> finishAffinity() }
+            .show()
     }
 
     private fun unlockAndProceed() {
