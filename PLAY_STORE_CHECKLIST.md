@@ -1,5 +1,7 @@
 # Google Play Store Release Checklist
 
+> For step-by-step instructions on executing automated and manual releases, see [RELEASING.md](RELEASING.md).
+
 ## GitHub Actions upload setup
 
 - [ ] Upload the first app bundle manually in Play Console so the app is initialized for API uploads

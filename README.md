@@ -171,7 +171,9 @@ CardKeeper/
 │   └── src/commonTest/   # Shared Unit Tests (JUnit 5, MockK, Truth)
 ├── distribution/         # Play Store release notes & metadata
 ├── releases/             # Version release notes (v1.0.0, v1.0.6, v1.0.7, etc.)
-└── docs/                 # Project documentation and specs
+├── docs/                 # Project documentation and specs
+├── PLAY_STORE_CHECKLIST.md # Play Store compliance & store listing checklist
+└── RELEASING.md          # Release process and step-by-step instructions guide
 ```
 
 ---
