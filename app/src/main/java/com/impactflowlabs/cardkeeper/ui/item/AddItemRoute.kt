@@ -296,6 +296,47 @@ fun AddItemRoute(
         }
     }
 
+    // Fallback Image Picker Launcher (for Emulators or devices without Play Services ML Kit Document Scanner)
+    val cardImagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        uri?.let { selectedUri ->
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val inputStream = context.contentResolver.openInputStream(selectedUri)
+                val options = BitmapFactory.Options().apply {
+                    inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+                }
+                val bitmap = BitmapFactory.decodeStream(inputStream, null, options)
+                inputStream?.close()
+
+                bitmap?.let { b ->
+                    val path = saveImageToInternalStorage(context, b, "scan_${System.currentTimeMillis()}")
+                    if (scanningExtraPage && (selectedCategory == 2 || selectedCategory == 9)) {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            if (selectedCategory == 2) {
+                                passportState.extraImagePaths = passportState.extraImagePaths + path
+                            } else {
+                                customCardState.extraImagePaths = customCardState.extraImagePaths + path
+                            }
+                            scanningExtraPage = false
+                        }
+                    } else {
+                        scanProcessor.process(
+                            bitmap = b, path = path, category = selectedCategory, isBack = scanningBack,
+                            financialState = financialState, rewardsState = rewardsState, identityState = identityState,
+                            passportState = passportState, greenCardState = greenCardState,
+                            aadharCardState = aadharCardState, giftCardState = giftCardState,
+                            panCardState = panCardState, insuranceState = insuranceState,
+                            customCardState = customCardState
+                        )
+                    }
+                }
+            }
+        } ?: run {
+            scanningExtraPage = false
+        }
+    }
+
     // Camera Permission Launcher & Gating
     var pendingScanAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
@@ -332,21 +373,24 @@ fun AddItemRoute(
                             scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
                         }
                         .addOnFailureListener { e ->
-                            Log.e("AddItemRoute", "Failed to start document scanner", e)
+                            Log.w("AddItemRoute", "Document scanner unavailable on this device/emulator, opening image picker fallback: ${e.message}")
                             scope.launch {
-                                snackbarHostState.showSnackbar("Could not open document scanner.")
+                                snackbarHostState.showSnackbar("Document scanner unavailable on this emulator. Opening file picker...")
                             }
+                            (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
+                            cardImagePickerLauncher.launch("image/*")
                         }
                 } catch (e: Exception) {
-                    Log.e("AddItemRoute", "Error launching document scanner", e)
+                    Log.w("AddItemRoute", "Error launching document scanner, opening image picker fallback: ${e.message}")
                     scope.launch {
-                        snackbarHostState.showSnackbar("Could not open document scanner.")
+                        snackbarHostState.showSnackbar("Document scanner unavailable on this emulator. Opening file picker...")
                     }
+                    (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
+                    cardImagePickerLauncher.launch("image/*")
                 }
             } else {
-                scope.launch {
-                    snackbarHostState.showSnackbar("Activity unavailable for scanner.")
-                }
+                (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
+                cardImagePickerLauncher.launch("image/*")
             }
         }
     }
