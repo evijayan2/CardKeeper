@@ -14,6 +14,12 @@ object KeyManager {
     private const val KEY_IV = "iv_db_passphrase"
     private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
     private const val KEY_ALIAS = "cardkeeper_master_key"
+    private const val KEY_VMK_PASSWORD_WRAPPED = "vmk_password_wrapped"
+    private const val KEY_VMK_PASSWORD_SALT = "vmk_password_salt"
+    private const val KEY_VMK_PASSWORD_IV = "vmk_password_iv"
+    private const val KEY_VMK_PASSWORD_ITERATIONS = "vmk_password_iterations"
+    private const val KEY_RECOVERY_FAILED_ATTEMPTS = "recovery_failed_attempts"
+    private const val KEY_RECOVERY_COOLDOWN_UNTIL = "recovery_cooldown_until"
 
     @Volatile
     var cachedPassphrase: ByteArray? = null
@@ -28,6 +34,101 @@ object KeyManager {
     fun isKeyCreated(context: Context): Boolean {
         val prefs = context.getSharedPreferences("app_meta", Context.MODE_PRIVATE)
         return prefs.getBoolean("security_setup_complete", false)
+    }
+
+    fun hasFallbackPassword(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREF_FILE_NAME, Context.MODE_PRIVATE)
+        return !prefs.getString(KEY_VMK_PASSWORD_WRAPPED, null).isNullOrBlank() &&
+            !prefs.getString(KEY_VMK_PASSWORD_SALT, null).isNullOrBlank() &&
+            !prefs.getString(KEY_VMK_PASSWORD_IV, null).isNullOrBlank()
+    }
+
+    /**
+     * Wraps the existing 32-byte VMK using the user's Fallback Master Password.
+     * Requires the vault to be unlocked (`cachedPassphrase != null`). Zero DB re-encryption needed.
+     */
+    fun setupOrUpdateFallbackPassword(context: Context, password: String): FallbackPasswordPolicy.ValidationResult {
+        val validation = FallbackPasswordPolicy.validate(password)
+        if (!validation.isValid) return validation
+
+        val vmk = synchronized(this) {
+            cachedPassphrase ?: return FallbackPasswordPolicy.ValidationResult(
+                false,
+                "Unlock your vault before updating the fallback password."
+            )
+        }
+        val envelope = FallbackRecoveryCodec.wrapVmk(vmk, password)
+        context.getSharedPreferences(PREF_FILE_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_VMK_PASSWORD_WRAPPED, envelope.wrappedBase64)
+            .putString(KEY_VMK_PASSWORD_SALT, envelope.saltBase64)
+            .putString(KEY_VMK_PASSWORD_IV, envelope.ivBase64)
+            .putInt(KEY_VMK_PASSWORD_ITERATIONS, envelope.iterations)
+            .apply()
+        return FallbackPasswordPolicy.ValidationResult(true)
+    }
+
+    /**
+     * Returns current progressive lockout status for fallback password recovery attempts.
+     */
+    fun getRecoveryLockoutState(context: Context): RecoveryLockoutState {
+        val prefs = context.getSharedPreferences(PREF_FILE_NAME, Context.MODE_PRIVATE)
+        return RecoveryLockoutState(
+            failedAttempts = prefs.getInt(KEY_RECOVERY_FAILED_ATTEMPTS, 0),
+            cooldownUntilEpochMs = prefs.getLong(KEY_RECOVERY_COOLDOWN_UNTIL, 0L)
+        )
+    }
+
+    /**
+     * Unwraps `vmk_password_wrapped` on Keystore invalidation, regenerates `cardkeeper_master_key`,
+     * re-wraps `encrypted_db_passphrase`, and unlocks the vault immediately.
+     */
+    fun recoverAndRewrapKeystore(
+        context: Context,
+        password: String,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): Result<ByteArray> = synchronized(this) {
+        val prefs = context.getSharedPreferences(PREF_FILE_NAME, Context.MODE_PRIVATE)
+        val lockout = getRecoveryLockoutState(context)
+        if (lockout.isLockedOut(nowEpochMs)) {
+            val seconds = (lockout.remainingCooldownMs(nowEpochMs) / 1000L) + 1L
+            return Result.failure(IllegalStateException("Too many attempts. Try again in ${seconds}s."))
+        }
+
+        val wrapped = prefs.getString(KEY_VMK_PASSWORD_WRAPPED, null)
+        val salt = prefs.getString(KEY_VMK_PASSWORD_SALT, null)
+        val iv = prefs.getString(KEY_VMK_PASSWORD_IV, null)
+        val iterations = prefs.getInt(KEY_VMK_PASSWORD_ITERATIONS, FallbackRecoveryCodec.DEFAULT_PBKDF2_ITERATIONS)
+        if (wrapped.isNullOrBlank() || salt.isNullOrBlank() || iv.isNullOrBlank()) {
+            return Result.failure(IllegalStateException("Fallback password is not configured."))
+        }
+
+        return try {
+            val vmk = FallbackRecoveryCodec.unwrapVmk(
+                WrappedVmkEnvelope(wrapped, salt, iv, iterations),
+                password
+            )
+            // Regenerate invalidated Android Keystore master key and re-wrap the same VMK.
+            val keyStore = java.security.KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
+            if (keyStore.containsAlias(KEY_ALIAS)) {
+                keyStore.deleteEntry(KEY_ALIAS)
+            }
+            val (reEncrypted, newIv) = encryptKey(vmk)
+            prefs.edit()
+                .putString(KEY_ENCRYPTED_PASSPHRASE, Base64.encodeToString(reEncrypted, Base64.DEFAULT))
+                .putString(KEY_IV, Base64.encodeToString(newIv, Base64.DEFAULT))
+                .putInt(KEY_RECOVERY_FAILED_ATTEMPTS, 0)
+                .putLong(KEY_RECOVERY_COOLDOWN_UNTIL, 0L)
+                .apply()
+            cachedPassphrase = vmk
+            Result.success(vmk)
+        } catch (e: Exception) {
+            val updated = lockout.recordFailure(nowEpochMs)
+            prefs.edit()
+                .putInt(KEY_RECOVERY_FAILED_ATTEMPTS, updated.failedAttempts)
+                .putLong(KEY_RECOVERY_COOLDOWN_UNTIL, updated.cooldownUntilEpochMs)
+                .apply()
+            Result.failure(e)
+        }
     }
 
     /**
