@@ -10,7 +10,7 @@ build/
 certs/
 local.properties
 kards-517518-e4cd0c4448be.json
-use-java.ps1
+scratch/use-java.ps1
 .kotlin/
 vendor/
 .bundle/
@@ -21,3 +21,4 @@ tmp/
 .artifacts/
 .codegraph/
 openspec/
+scratch/
