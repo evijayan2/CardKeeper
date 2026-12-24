@@ -1,8 +1,20 @@
-Copyright (c) 2026 ImpactFlow Labs LLC
+ImpactFlow Labs Source-Available License (Non-Commercial)
+Version 1.0
 
-All rights reserved.
+Copyright (c) 2026 ImpactFlow Labs LLC. All rights reserved.
 
-The source code in this repository is proprietary and confidential.
-No permission is granted to copy, modify, distribute, sublicense, sell,
-publish, or otherwise use this software or any substantial portion of it,
-except by prior written permission from ImpactFlow Labs LLC.
+1. PERMISSIONS
+Subject to the terms and conditions of this License, ImpactFlow Labs LLC grants you a non-exclusive, worldwide, royalty-free license to:
+  (a) Inspect, view, compile, and run the source code of Kards (CardKeeper) solely for personal, educational, non-commercial evaluation, and security auditing purposes.
+
+2. RESTRICTIONS
+You may NOT:
+  (a) Distribute, publish, host, sublicense, rent, lease, or resell the software or any derivative works on any public app store (including Google Play Store, F-Droid, Amazon Appstore, or Apple App Store) or commercial platform.
+  (b) Use the software, its source code, or any derivative works for any commercial purpose, enterprise deployment, or monetization (including integrating or bypassing Pro tier entitlement gates) without prior written authorization from ImpactFlow Labs LLC.
+  (c) Remove, alter, or obscure any copyright notices, trademarks, or brand identifiers of Kards or ImpactFlow Labs LLC.
+
+3. COMMERCIAL LICENSING
+Commercial use, app store distribution, white-labeling, or enterprise licensing requires a separate commercial agreement. For licensing inquiries, contact ImpactFlow Labs LLC at support@impactflowlabs.com.
+
+4. DISCLAIMER OF WARRANTY
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

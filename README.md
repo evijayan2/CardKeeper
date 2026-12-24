@@ -173,3 +173,14 @@ CardKeeper/
 ├── releases/             # Version release notes (v1.0.0, v1.0.6, v1.0.7, etc.)
 └── docs/                 # Project documentation and specs
 ```
+
+---
+
+## License & Commercial Licensing
+
+Kards is published under the **ImpactFlow Labs Source-Available License (Non-Commercial) 1.0**.
+
+- **Personal & Non-Commercial Use**: You are free to inspect, view, compile, and run the code for personal evaluation and security auditing.
+- **Commercial & App Store Distribution Rights**: Reserved exclusively to **ImpactFlow Labs LLC**. You may not distribute, host, or publish forks/derivative works on any app store or commercial platform.
+- **Licensing Enquiries**: For commercial or enterprise licensing, contact ImpactFlow Labs LLC at `support@impactflowlabs.com`.
+
