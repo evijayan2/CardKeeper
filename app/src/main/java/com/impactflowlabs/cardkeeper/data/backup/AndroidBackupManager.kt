@@ -103,6 +103,15 @@ internal fun rewriteRestoredImagePaths(data: BackupData, imageDirectory: File): 
     )
 }
 
+internal fun detectRegionalPackIds(data: BackupData): Set<String> = buildSet {
+    if (data.aadharCards.isNotEmpty() || data.panCards.isNotEmpty()) {
+        add("in")
+    }
+    if (data.greenCards.isNotEmpty() || data.identityDocuments.isNotEmpty() || data.insuranceCards.isNotEmpty()) {
+        add("us")
+    }
+}
+
 class AndroidBackupManager(
     private val context: Context,
     private val container: AppContainer
@@ -189,8 +198,9 @@ class AndroidBackupManager(
         }
     }
 
-    suspend fun importData(password: String, inputUri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun importData(password: String, inputUri: Uri): Result<Set<String>> = withContext(Dispatchers.IO) {
         try {
+            var detectedRegionPacks: Set<String> = emptySet()
             // 1. Open Input Stream
              context.contentResolver.openInputStream(inputUri)?.use { inputStream ->
                 // Read headers
@@ -242,12 +252,13 @@ class AndroidBackupManager(
                             }
                         }
 
+                        detectedRegionPacks = detectRegionalPackIds(backupData)
                         restoreRepositories(rewriteRestoredImagePaths(backupData, destDir))
                     }
                 }
             } ?: return@withContext Result.failure(Exception("Cannot open file stream"))
             
-            Result.success(Unit)
+            Result.success(detectedRegionPacks)
         } catch (e: Exception) {
             e.printStackTrace()
             Result.failure(e)

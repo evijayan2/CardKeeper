@@ -1,6 +1,9 @@
 package com.impactflowlabs.cardkeeper.data.backup
 
 import android.content.Context
+import com.impactflowlabs.cardkeeper.data.entity.AadharCard
+import com.impactflowlabs.cardkeeper.data.entity.AccountType
+import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
 import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
 import com.impactflowlabs.cardkeeper.data.entity.InsuranceCardType
 import com.impactflowlabs.cardkeeper.data.entity.Passport
@@ -163,5 +166,52 @@ class AndroidBackupManagerTest {
         } finally {
             imageDirectory.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `detectRegionalPackIds identifies global-only, India, US, and mixed backups`() {
+        val globalOnly = BackupData(
+            timestamp = 1234,
+            financialAccounts = listOf(
+                FinancialAccount(
+                    type = AccountType.CREDIT_CARD,
+                    institutionName = "Bank",
+                    accountName = "Main",
+                    holderName = "Holder",
+                    number = "4111111111111111"
+                )
+            ),
+            passports = listOf(Passport(passportNumber = "P123", countryCode = "US"))
+        )
+        val indiaOnly = BackupData(
+            timestamp = 1234,
+            aadharCards = listOf(
+                AadharCard(
+                    referenceId = "ref-1",
+                    holderName = "Test User",
+                    dob = "1990-01-01",
+                    gender = "M",
+                    address = "123 Street",
+                    maskedAadhaarNumber = "XXXX XXXX 1234"
+                )
+            )
+        )
+        val usOnly = BackupData(
+            timestamp = 1234,
+            insuranceCards = listOf(
+                InsuranceCard(
+                    providerName = "Provider",
+                    type = InsuranceCardType.MEDICAL,
+                    policyNumber = "123",
+                    policyHolderName = "Holder"
+                )
+            )
+        )
+        val mixed = indiaOnly.copy(insuranceCards = usOnly.insuranceCards)
+
+        assertEquals(emptySet<String>(), detectRegionalPackIds(globalOnly))
+        assertEquals(setOf("in"), detectRegionalPackIds(indiaOnly))
+        assertEquals(setOf("us"), detectRegionalPackIds(usOnly))
+        assertEquals(setOf("in", "us"), detectRegionalPackIds(mixed))
     }
 }

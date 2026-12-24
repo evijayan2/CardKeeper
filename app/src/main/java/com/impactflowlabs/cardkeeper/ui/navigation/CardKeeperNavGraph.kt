@@ -166,6 +166,10 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             
             // State to hold password temporarily during file picker interaction
             val currentPassword = remember { mutableStateOf<String?>(null) }
+            val pendingRegionPacksToEnable = remember { mutableStateOf<List<String>>(emptyList()) }
+            val packPrefs = remember(context) {
+                com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences(context)
+            }
             
             val exportLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.CreateDocument("application/zip")
@@ -195,17 +199,65 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         scope.launch {
                             Toast.makeText(context, "Restoring...", Toast.LENGTH_SHORT).show()
                             val app = context.applicationContext as CardKeeperApplication
-                            // TODO: Implement importData in Manager and call it here.
-                             val result = app.container.backupManager.importData(password, inputUri) // Assuming method exists
-                             if (result.isSuccess) {
-                                 Toast.makeText(context, "Restore Successful!", Toast.LENGTH_LONG).show()
-                             } else {
-                                 Toast.makeText(context, "Restore Failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
-                             }
-                             currentPassword.value = null
+                            val result = app.container.backupManager.importData(password, inputUri)
+                            result.fold(
+                                onSuccess = { importedRegionPackIds ->
+                                    Toast.makeText(context, "Restore Successful!", Toast.LENGTH_LONG).show()
+                                    val disabledPacks = (importedRegionPackIds - packPrefs.getEnabledPackIds()).sorted()
+                                    if (disabledPacks.isNotEmpty()) {
+                                        pendingRegionPacksToEnable.value = disabledPacks
+                                    }
+                                },
+                                onFailure = { error ->
+                                    Toast.makeText(context, "Restore Failed: ${error.message}", Toast.LENGTH_LONG).show()
+                                }
+                            )
+                            currentPassword.value = null
                         }
                     }
                 }
+            }
+
+            if (pendingRegionPacksToEnable.value.isNotEmpty()) {
+                val packsToPrompt = pendingRegionPacksToEnable.value
+                val packNames = packsToPrompt.joinToString(", ") { packId ->
+                    when (packId) {
+                        "in" -> "India"
+                        "us" -> "United States"
+                        else -> packId.uppercase()
+                    }
+                }
+                val isSingle = packsToPrompt.size == 1
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { pendingRegionPacksToEnable.value = emptyList() },
+                    title = { androidx.compose.material3.Text("Enable Region Packs?") },
+                    text = {
+                        androidx.compose.material3.Text(
+                            "This backup contains documents from $packNames. Your imported documents are already visible. " +
+                                "Enable ${if (isSingle) "this region pack" else "these region packs"} to add new documents for ${if (isSingle) "it" else "them"}?"
+                        )
+                    },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                packsToPrompt.forEach { packId ->
+                                    packPrefs.setPackEnabled(packId, true)
+                                }
+                                Toast.makeText(context, "Enabled: $packNames", Toast.LENGTH_SHORT).show()
+                                pendingRegionPacksToEnable.value = emptyList()
+                            }
+                        ) {
+                            androidx.compose.material3.Text("Enable")
+                        }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(
+                            onClick = { pendingRegionPacksToEnable.value = emptyList() }
+                        ) {
+                            androidx.compose.material3.Text("Not Now")
+                        }
+                    }
+                )
             }
 
             com.impactflowlabs.cardkeeper.ui.settings.SettingsRoute(
