@@ -9,11 +9,12 @@ import org.junit.jupiter.api.Test
 class AddItemSheetTest {
 
     @Test
-    fun `addSheetGroups returns the 5 expected groups in order`() {
+    fun `addSheetGroups returns the 6 expected groups in order`() {
         val groups = addSheetGroups()
         assertThat(groups.map { it.title }).containsExactly(
             "Finance",
             "Identity",
+            "Travel",
             "Health & Insurance",
             "Gift & Rewards",
             "Custom Card"
@@ -55,5 +56,71 @@ class AddItemSheetTest {
             .toSet()
 
         assertThat(categories).containsExactlyElementsIn((0..9).toSet())
+    }
+
+    @Test
+    fun `addSheetGroups with global only hides regional items and empty groups`() {
+        val groups = addSheetGroups(setOf("global"))
+        assertThat(groups.map { it.title }).containsExactly(
+            "Finance",
+            "Travel",
+            "Gift & Rewards",
+            "Custom Card"
+        ).inOrder()
+        assertThat(groups.flatMap { it.items }.map { it.type }).containsExactly(
+            "CREDIT_CARD",
+            "BANK_ACCOUNT",
+            "PASSPORT",
+            "REWARDS_CARD",
+            "GIFT_CARD",
+            "CUSTOM_CARD"
+        )
+    }
+
+    @Test
+    fun `addSheetGroups with emptySet still enforces global pack`() {
+        val types = addSheetGroups(emptySet()).flatMap { it.items }.map { it.type }
+        assertThat(types).containsExactly(
+            "CREDIT_CARD",
+            "BANK_ACCOUNT",
+            "PASSPORT",
+            "REWARDS_CARD",
+            "GIFT_CARD",
+            "CUSTOM_CARD"
+        )
+    }
+
+    @Test
+    fun `addSheetGroups with india pack includes driver license aadhaar and pan only`() {
+        val groups = addSheetGroups(setOf("global", "in"))
+        assertThat(groups.map { it.title }).doesNotContain("Health & Insurance")
+        assertThat(groups.flatMap { it.items }.map { it.type }).containsExactly(
+            "CREDIT_CARD",
+            "BANK_ACCOUNT",
+            "DRIVER_LICENSE",
+            "PASSPORT",
+            "AADHAR",
+            "PAN",
+            "REWARDS_CARD",
+            "GIFT_CARD",
+            "CUSTOM_CARD"
+        )
+    }
+
+    @Test
+    fun `addSheetGroups with us pack includes driver license green card and insurance`() {
+        val groups = addSheetGroups(setOf("global", "us"))
+        assertThat(groups.map { it.title }).contains("Health & Insurance")
+        assertThat(groups.flatMap { it.items }.map { it.type }).containsExactly(
+            "CREDIT_CARD",
+            "BANK_ACCOUNT",
+            "DRIVER_LICENSE",
+            "PASSPORT",
+            "GREEN_CARD",
+            "INSURANCE",
+            "REWARDS_CARD",
+            "GIFT_CARD",
+            "CUSTOM_CARD"
+        )
     }
 }

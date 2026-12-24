@@ -55,6 +55,7 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val targetTab = backStackEntry.arguments?.getInt("tab") ?: -1
             val homeViewModel: com.impactflowlabs.cardkeeper.ui.viewmodel.HomeViewModel = androidx.lifecycle.viewmodel.compose.viewModel(factory = com.impactflowlabs.cardkeeper.ui.viewmodel.AppViewModelProvider.Factory)
             val context = androidx.compose.ui.platform.LocalContext.current
+            val enabledPackIds = com.impactflowlabs.cardkeeper.pack.rememberEnabledRegionPackIds(context)
             val snackbarHostState = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
             val scope = androidx.compose.runtime.rememberCoroutineScope()
 
@@ -80,6 +81,7 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         },
                         viewModel = homeViewModel,
                         initialTab = if (targetTab >= 0) targetTab else null,
+                        enabledPackIds = enabledPackIds,
                         snackbarHostState = snackbarHostState,
                         onCopyContent = { text ->
                             com.impactflowlabs.cardkeeper.util.SecureClipboardHelper.copy(

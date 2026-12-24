@@ -71,6 +71,7 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     onCopyContent: (String) -> Unit,
     initialTab: Int? = null,
+    enabledPackIds: Set<String>? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val bankAccounts by viewModel.bankAccounts.collectAsState()
@@ -363,7 +364,8 @@ fun HomeScreen(
             onSelectItem = { item ->
                 showAddSheet = false
                 navigateToItemEntry(item.category, item.type)
-            }
+            },
+            enabledPackIds = enabledPackIds
         )
     }
 }

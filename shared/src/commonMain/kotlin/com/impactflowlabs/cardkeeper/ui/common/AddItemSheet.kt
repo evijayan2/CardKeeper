@@ -50,7 +50,8 @@ data class AddSheetItem(
     val label: String,
     val category: Int,
     val type: String,
-    val icon: ImageVector
+    val icon: ImageVector,
+    val requiredPacks: Set<String> = setOf("global")
 )
 
 /**
@@ -62,101 +63,120 @@ data class AddSheetGroup(
 )
 
 /**
- * Returns the grouped category sections covering all supported document and card types.
+ * Returns grouped category sections for [enabledPackIds] (with `"global"` always active).
+ * Pass `null` to return all supported document and card types regardless of enabled packs.
  */
-fun addSheetGroups(): List<AddSheetGroup> = listOf(
-    AddSheetGroup(
-        title = "Finance",
-        items = listOf(
-            AddSheetItem(
-                label = "Credit / Debit Card",
-                category = 0,
-                type = "CREDIT_CARD",
-                icon = Icons.Filled.CreditCard
-            ),
-            AddSheetItem(
-                label = "Bank Account",
-                category = 0,
-                type = "BANK_ACCOUNT",
-                icon = Icons.Filled.AccountBalance
+fun addSheetGroups(enabledPackIds: Set<String>? = null): List<AddSheetGroup> {
+    val allGroups = listOf(
+        AddSheetGroup(
+            title = "Finance",
+            items = listOf(
+                AddSheetItem(
+                    label = "Credit / Debit Card",
+                    category = 0,
+                    type = "CREDIT_CARD",
+                    icon = Icons.Filled.CreditCard
+                ),
+                AddSheetItem(
+                    label = "Bank Account",
+                    category = 0,
+                    type = "BANK_ACCOUNT",
+                    icon = Icons.Filled.AccountBalance
+                )
             )
-        )
-    ),
-    AddSheetGroup(
-        title = "Identity",
-        items = listOf(
-            AddSheetItem(
-                label = "Driver License",
-                category = 1,
-                type = "DRIVER_LICENSE",
-                icon = Icons.Filled.DirectionsCar
-            ),
-            AddSheetItem(
-                label = "Passport",
-                category = 2,
-                type = "PASSPORT",
-                icon = Icons.Filled.Book
-            ),
-            AddSheetItem(
-                label = "Green Card",
-                category = 4,
-                type = "GREEN_CARD",
-                icon = Icons.Filled.Badge
-            ),
-            AddSheetItem(
-                label = "Aadhaar Card",
-                category = 5,
-                type = "AADHAR",
-                icon = Icons.Filled.Fingerprint
-            ),
-            AddSheetItem(
-                label = "PAN Card",
-                category = 7,
-                type = "PAN",
-                icon = Icons.Filled.AccountBox
+        ),
+        AddSheetGroup(
+            title = "Identity",
+            items = listOf(
+                AddSheetItem(
+                    label = "Driver License",
+                    category = 1,
+                    type = "DRIVER_LICENSE",
+                    icon = Icons.Filled.DirectionsCar,
+                    requiredPacks = setOf("in", "us")
+                ),
+                AddSheetItem(
+                    label = "Aadhaar Card",
+                    category = 5,
+                    type = "AADHAR",
+                    icon = Icons.Filled.Fingerprint,
+                    requiredPacks = setOf("in")
+                ),
+                AddSheetItem(
+                    label = "PAN Card",
+                    category = 7,
+                    type = "PAN",
+                    icon = Icons.Filled.AccountBox,
+                    requiredPacks = setOf("in")
+                )
             )
-        )
-    ),
-    AddSheetGroup(
-        title = "Health & Insurance",
-        items = listOf(
-            AddSheetItem(
-                label = "Insurance Card",
-                category = 8,
-                type = "INSURANCE",
-                icon = Icons.Filled.MedicalServices
+        ),
+        AddSheetGroup(
+            title = "Travel",
+            items = listOf(
+                AddSheetItem(
+                    label = "Passport",
+                    category = 2,
+                    type = "PASSPORT",
+                    icon = Icons.Filled.Book
+                ),
+                AddSheetItem(
+                    label = "Green Card",
+                    category = 4,
+                    type = "GREEN_CARD",
+                    icon = Icons.Filled.Badge,
+                    requiredPacks = setOf("us")
+                )
             )
-        )
-    ),
-    AddSheetGroup(
-        title = "Gift & Rewards",
-        items = listOf(
-            AddSheetItem(
-                label = "Rewards Card",
-                category = 3,
-                type = "REWARDS_CARD",
-                icon = Icons.Filled.Loyalty
-            ),
-            AddSheetItem(
-                label = "Gift Card",
-                category = 6,
-                type = "GIFT_CARD",
-                icon = Icons.Filled.CardGiftcard
+        ),
+        AddSheetGroup(
+            title = "Health & Insurance",
+            items = listOf(
+                AddSheetItem(
+                    label = "Insurance Card",
+                    category = 8,
+                    type = "INSURANCE",
+                    icon = Icons.Filled.MedicalServices,
+                    requiredPacks = setOf("us")
+                )
             )
-        )
-    ),
-    AddSheetGroup(
-        title = "Custom Card",
-        items = listOf(
-            AddSheetItem(
-                label = "Custom Card",
-                category = 9,
-                type = "CUSTOM_CARD",
-                icon = Icons.Filled.Description
+        ),
+        AddSheetGroup(
+            title = "Gift & Rewards",
+            items = listOf(
+                AddSheetItem(
+                    label = "Rewards Card",
+                    category = 3,
+                    type = "REWARDS_CARD",
+                    icon = Icons.Filled.Loyalty
+                ),
+                AddSheetItem(
+                    label = "Gift Card",
+                    category = 6,
+                    type = "GIFT_CARD",
+                    icon = Icons.Filled.CardGiftcard
+                )
+            )
+        ),
+        AddSheetGroup(
+            title = "Custom Card",
+            items = listOf(
+                AddSheetItem(
+                    label = "Custom Card",
+                    category = 9,
+                    type = "CUSTOM_CARD",
+                    icon = Icons.Filled.Description
+                )
             )
         )
     )
-)
+    if (enabledPackIds == null) return allGroups
+    val activePacks = enabledPackIds + "global"
+    return allGroups.mapNotNull { group ->
+        val filtered = group.items.filter { item -> item.requiredPacks.any { it in activePacks } }
+        if (filtered.isEmpty()) null else group.copy(items = filtered)
+    }
+}
 
 /**
  * 2-step ModalBottomSheet opened from the Home `+` FAB and empty-state CTAs.
@@ -169,6 +189,7 @@ fun AddItemSheet(
     onScanDocument: () -> Unit,
     onSelectItem: (AddSheetItem) -> Unit,
     modifier: Modifier = Modifier,
+    enabledPackIds: Set<String>? = null,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 ) {
     ModalBottomSheet(
@@ -208,7 +229,7 @@ fun AddItemSheet(
                 )
             }
 
-            addSheetGroups().forEach { group ->
+            addSheetGroups(enabledPackIds).forEach { group ->
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = group.title,

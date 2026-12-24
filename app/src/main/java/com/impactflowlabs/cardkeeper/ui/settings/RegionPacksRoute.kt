@@ -43,14 +43,11 @@ import com.impactflowlabs.cardkeeper.pack.PackHealthStore
 import com.impactflowlabs.cardkeeper.pack.PackIndexEntry
 import com.impactflowlabs.cardkeeper.pack.RegionPackManager
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
-import com.impactflowlabs.cardkeeper.pack.RegionPackPreferences
+import com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences
 import com.impactflowlabs.cardkeeper.pack.buildLayoutChangeIssueUrl
 import com.impactflowlabs.cardkeeper.util.RegionDeviceHelper
 import com.impactflowlabs.cardkeeper.worker.ExpiryIndexStore
 import java.util.Locale
-
-private const val REGION_PREFS_NAME = "kards_region_packs"
-private const val KEY_ENABLED_PACKS = "enabled_pack_ids"
 
 /**
  * Android route hosting Region Pack toggles, SIM/locale first-launch suggestion,
@@ -240,18 +237,5 @@ fun RegionPacksRoute(
                 }
             }
         }
-    }
-}
-
-private class SharedPrefsRegionPackPreferences(context: Context) : RegionPackPreferences {
-    private val prefs = context.applicationContext.getSharedPreferences(REGION_PREFS_NAME, Context.MODE_PRIVATE)
-
-    override fun getEnabledPackIds(): Set<String> =
-        (prefs.getStringSet(KEY_ENABLED_PACKS, setOf("global")) ?: setOf("global")) + "global"
-
-    override fun setPackEnabled(packId: String, enabled: Boolean) {
-        val updated = getEnabledPackIds().toMutableSet()
-        if (enabled) updated.add(packId) else if (packId != "global") updated.remove(packId)
-        prefs.edit().putStringSet(KEY_ENABLED_PACKS, updated).apply()
     }
 }
