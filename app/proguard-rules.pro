@@ -11,3 +11,9 @@
 
 # pdfbox-android optional JPEG2000 filter classes (unused for AES-256 encryption)
 -dontwarn com.gemalto.jp2.**
+
+# ML Kit / Firebase ComponentRegistrar classes are instantiated reflectively
+# by MlKitComponentDiscoveryService using their no-arg constructor.
+-keep class * implements com.google.firebase.components.ComponentRegistrar {
+    <init>();
+}
