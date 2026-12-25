@@ -64,9 +64,6 @@ SELECT COUNT(*) FROM document_records WHERE packId = :packId;
 deleteAllByPackId:
 DELETE FROM document_records WHERE packId = :packId;
 
-enableSecureDelete:
-PRAGMA secure_delete = 1;
-
 findExpiringBetween:
 SELECT * FROM document_records
 WHERE expiryEpochMs IS NOT NULL

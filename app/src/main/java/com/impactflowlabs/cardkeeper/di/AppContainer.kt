@@ -1,25 +1,23 @@
 package com.impactflowlabs.cardkeeper.di
 
-import android.content.Context
 
+import android.content.Context
+import androidx.datastore.preferences.preferencesDataStoreFile
+import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import com.impactflowlabs.cardkeeper.SqlDelightDatabase
 import com.impactflowlabs.cardkeeper.data.repository.AadharCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.CustomCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.CustomCardRepositoryImpl
 import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
-import com.impactflowlabs.cardkeeper.data.repository.GreenCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.GiftCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.GreenCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.IdentityRepository
-import com.impactflowlabs.cardkeeper.data.repository.SearchRepository
-import com.impactflowlabs.cardkeeper.data.repository.PanCardRepository
-import androidx.datastore.preferences.preferencesDataStoreFile
-import com.impactflowlabs.cardkeeper.SqlDelightDatabase
-import app.cash.sqldelight.driver.android.AndroidSqliteDriver
-
-
-import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
-import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepositoryImpl
 import com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.OrganizationRepository
-import com.impactflowlabs.cardkeeper.data.repository.CustomCardRepositoryImpl
+import com.impactflowlabs.cardkeeper.data.repository.PanCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepositoryImpl
+import com.impactflowlabs.cardkeeper.data.repository.SearchRepository
 
 /** AppContainer for manual dependency injection. */
 interface AppContainer {
@@ -58,7 +56,14 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             schema = SqlDelightDatabase.Schema,
             context = context,
             name = "cardkeeper_database",
-            factory = factory
+            factory = factory,
+            callback = object : AndroidSqliteDriver.Callback(SqlDelightDatabase.Schema) {
+                override fun onConfigure(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                    super.onConfigure(db)
+                    // Use query() instead of execute() because SQLCipher returns a row for PRAGMA secure_delete.
+                    db.query("PRAGMA secure_delete = ON").use { it.moveToFirst() }
+                }
+            }
         )
         SqlDelightDatabase(driver)
     }

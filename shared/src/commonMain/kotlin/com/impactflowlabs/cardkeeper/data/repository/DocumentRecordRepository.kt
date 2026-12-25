@@ -66,7 +66,6 @@ class DocumentRecordRepository(
     }
 
     fun deleteById(id: String) {
-        queries.enableSecureDelete()
         queries.deleteById(id)
     }
 
@@ -74,9 +73,8 @@ class DocumentRecordRepository(
 
     fun countByPackId(packId: String): Long = queries.countByPackId(packId).executeAsOne()
 
-    /** Enables `PRAGMA secure_delete = ON` before removing all records for [packId]. */
+    /** Removes all records for [packId] (`PRAGMA secure_delete = ON` is configured on the DB connection). */
     fun deleteAllByPackId(packId: String) {
-        queries.enableSecureDelete()
         queries.deleteAllByPackId(packId)
     }
 
