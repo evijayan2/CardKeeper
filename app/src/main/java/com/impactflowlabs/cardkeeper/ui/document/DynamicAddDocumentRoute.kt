@@ -47,6 +47,9 @@ import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.pack.loadBundledPackRegistry
+import com.impactflowlabs.cardkeeper.pipeline.PipelineJsonParser
+import com.impactflowlabs.cardkeeper.pipeline.PipelineStep
+import com.impactflowlabs.cardkeeper.pipeline.ValidateEvaluator
 import com.impactflowlabs.cardkeeper.scanning.DynamicDocumentScanner
 import com.impactflowlabs.cardkeeper.ui.common.parseOrganizationTagsInput
 import com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScanMode
@@ -58,6 +61,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import java.util.Locale
 import java.util.UUID
 
@@ -380,11 +385,22 @@ fun DynamicAddDocumentRoute(
                     activeScanField = null
                     val payload = scannedData.trim()
                     if (payload.isNotEmpty()) {
-                        fieldValues = fieldValues + (field.key to payload)
-                        validationErrors = validationErrors - field.key
-                        barcodePayload = payload
-                        barcodeFormat = format.toString()
-                        activeBarcodeFieldKey = field.key
+                        val targetType = docType
+                        if (targetType != null && !isValidScannedFieldValue(targetType, field.key, payload)) {
+                            val label = field.localizedLabel(localeTag)
+                            validationErrors = validationErrors + (
+                                field.key to "Scanned code does not match expected $label format"
+                            )
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Scanned code rejected: invalid $label format.")
+                            }
+                        } else {
+                            fieldValues = fieldValues + (field.key to payload)
+                            validationErrors = validationErrors - field.key
+                            barcodePayload = payload
+                            barcodeFormat = format.toString()
+                            activeBarcodeFieldKey = field.key
+                        }
                     }
                 },
                 onDismiss = { activeScanField = null }
@@ -411,6 +427,34 @@ internal fun resolveBarcodeScanMode(scanAction: String?): BarcodeScanMode = when
     "qr" -> BarcodeScanMode.QR_CODE
     "pdf417" -> BarcodeScanMode.PDF417
     else -> BarcodeScanMode.ALL_FORMATS
+}
+
+/**
+ * Generically validates a field-level scanned barcode payload against any `validate` (`rule = "regex"`)
+ * steps declared for [fieldKey] in [docType]'s extraction pipeline. Returns `true` when no regex
+ * validator is declared (passthrough fields). Never logs raw scanned values.
+ */
+internal fun isValidScannedFieldValue(
+    docType: ResolvedDocumentType,
+    fieldKey: String,
+    value: String
+): Boolean {
+    val rawExtractions = docType.definition.extractions ?: return true
+    val spec = runCatching {
+        val envelope = buildJsonObject {
+            put("schemaVersion", JsonPrimitive(docType.definition.extractionSchemaVersion))
+            put("extractions", rawExtractions)
+        }
+        PipelineJsonParser.parse(envelope.toString())
+    }.getOrNull() ?: return true
+
+    val regexValidators = spec.extractions[fieldKey]
+        ?.steps
+        ?.filterIsInstance<PipelineStep.Validate>()
+        ?.filter { it.rule.equals("regex", ignoreCase = true) }
+        .orEmpty()
+    if (regexValidators.isEmpty()) return true
+    return regexValidators.all { step -> ValidateEvaluator.isValid(value, step) }
 }
 
 private fun buildDisplayTitle(

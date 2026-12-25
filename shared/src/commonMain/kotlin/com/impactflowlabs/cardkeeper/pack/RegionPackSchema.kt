@@ -16,7 +16,7 @@ val FALLBACK_CAPTURE_MODES: List<String> = listOf("photo", "manual")
 val ALLOWED_CARD_FACE_SLOTS: Set<String> = setOf("primary", "secondary")
 
 /** Supported declarative input types for dynamic form rendering. */
-val ALLOWED_INPUT_TYPES: Set<String> = setOf("text", "date", "phone", "masked_id")
+val ALLOWED_INPUT_TYPES: Set<String> = setOf("text", "multiline", "date", "phone", "masked_id")
 
 /** Supported optional field-level scanner actions for dynamic form rendering. */
 val ALLOWED_FIELD_SCAN_ACTIONS: Set<String> = setOf("barcode", "qr", "pdf417")

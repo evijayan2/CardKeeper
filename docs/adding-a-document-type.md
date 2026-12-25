@@ -67,7 +67,7 @@ Minimal manual/barcode template:
   - Trim and title-case every `label` (e.g., `"Date of Issue"`, not `" date of issue"`).
   - Mark private identifiers `"sensitive": true` and set `"maskPattern"` (e.g., `"***-**-####"`).
   - `cardFaceSlot`: `"primary"` or `"secondary"`.
-  - `inputType`: `"text"`, `"date"`, `"phone"`, or `"masked_id"`.
+  - `inputType`: `"text"`, `"multiline"`, `"date"`, `"phone"`, or `"masked_id"`.
   - `scanAction` (optional): `"barcode"`, `"qr"`, or `"pdf417"` to show a field-level scanner icon button in the dynamic form.
 - **`supportedScans`**: `"photo"`, `"qr"`, `"barcode"`, `"pdf417"`.
 - **`extractions`** (optional, for `mlkit_text` OCR):

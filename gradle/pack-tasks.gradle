@@ -33,7 +33,7 @@ def replaceSha256ForFile = { String text, String fileValue, String newHash ->
 
 def allowedCategories = ['finance', 'identity', 'travel', 'rewards'] as Set
 def allowedSlots = ['primary', 'secondary'] as Set
-def allowedInputTypes = ['text', 'date', 'phone', 'masked_id'] as Set
+def allowedInputTypes = ['text', 'multiline', 'date', 'phone', 'masked_id'] as Set
 def allowedFieldScanActions = ['barcode', 'qr', 'pdf417'] as Set
 def allowedScans = ['photo', 'qr', 'barcode', 'pdf417'] as Set
 def allowedOps = ['crop', 'threshold', 'ocr', 'position_filter', 'regex', 'bin_lookup', 'validate', 'reject_if'] as Set

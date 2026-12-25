@@ -120,4 +120,45 @@ class DynamicDocumentFormTest {
         assertThat(gift.fields.first { it.key == "card_number" }.scanAction).isEqualTo("barcode")
         assertThat(gift.fields.first { it.key == "card_number" }.sensitive).isTrue()
     }
+
+    @Test
+    fun `isValidScannedFieldValue rejects base64 payloads for regex-validated fields and allows passthrough`() {
+        val packsDir = java.io.File("src/main/assets/packs")
+        val voterDef = com.impactflowlabs.cardkeeper.pack.RegionPackParser.parseDocumentType(
+            "in",
+            java.io.File(packsDir, "in/voter_id.json").readText(Charsets.UTF_8)
+        )
+        val voterType = ResolvedDocumentType(
+            packId = "in",
+            packVersion = "1.0.0",
+            qualifiedTypeId = "in:voter_id",
+            definition = voterDef,
+            effectiveCaptureModes = voterDef.captureModes,
+            effectiveSupportedScans = voterDef.supportedScans,
+            isDegraded = false,
+            countryCode = "IN"
+        )
+
+        assertThat(isValidScannedFieldValue(voterType, "epic_number", "ABC1234567")).isTrue()
+        assertThat(isValidScannedFieldValue(voterType, "epic_number", "DL/01/001/000001")).isTrue()
+        assertThat(isValidScannedFieldValue(voterType, "epic_number", "MH/14/123456")).isTrue()
+        assertThat(isValidScannedFieldValue(voterType, "epic_number", "eyJlcGljX25vIjoiQUJDMTIzNDU2NyJ9")).isFalse()
+        assertThat(isValidScannedFieldValue(voterType, "epic_number", "U2FsdGVkX1+ABC1234567xyz==")).isFalse()
+
+        val rewardsDef = com.impactflowlabs.cardkeeper.pack.RegionPackParser.parseDocumentType(
+            "global",
+            java.io.File(packsDir, "global/rewards_card.json").readText(Charsets.UTF_8)
+        )
+        val rewardsType = ResolvedDocumentType(
+            packId = "global",
+            packVersion = "1.0.0",
+            qualifiedTypeId = "global:rewards_card",
+            definition = rewardsDef,
+            effectiveCaptureModes = rewardsDef.captureModes,
+            effectiveSupportedScans = rewardsDef.supportedScans,
+            isDegraded = false,
+            countryCode = "XX"
+        )
+        assertThat(isValidScannedFieldValue(rewardsType, "barcode_value", "ANY-RAW-BARCODE-123")).isTrue()
+    }
 }

@@ -40,6 +40,7 @@ import com.impactflowlabs.cardkeeper.ui.common.CardKeeperScanButtons
 import com.impactflowlabs.cardkeeper.ui.common.FullScreenImageViewer
 import com.impactflowlabs.cardkeeper.ui.common.OrganizationSectionCard
 import com.impactflowlabs.cardkeeper.ui.common.RegionTagBadge
+import com.impactflowlabs.cardkeeper.ui.common.cardKeeperTextFieldColors
 import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
 import com.impactflowlabs.cardkeeper.ui.common.shouldShowCardImagePair
 
@@ -222,6 +223,7 @@ private fun DynamicFormFieldInput(
         else -> "Scan barcode"
     }
 
+    val isMultiline = field.inputType == "multiline"
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -237,7 +239,9 @@ private fun DynamicFormFieldInput(
         } else {
             null
         },
-        singleLine = true,
+        singleLine = !isMultiline,
+        minLines = if (isMultiline) 3 else 1,
+        maxLines = if (isMultiline) 5 else 1,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         visualTransformation = visualTransformation,
         trailingIcon = when {
@@ -281,6 +285,7 @@ private fun DynamicFormFieldInput(
             }
             else -> null
         },
+        colors = cardKeeperTextFieldColors(),
         modifier = Modifier.fillMaxWidth()
     )
 }

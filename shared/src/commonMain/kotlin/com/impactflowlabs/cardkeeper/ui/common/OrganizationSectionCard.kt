@@ -65,11 +65,13 @@ fun OrganizationSectionCard(
                 }
             }
             if (expanded) {
+                val textFieldColors = cardKeeperTextFieldColors()
                 OutlinedTextField(
                     value = folder,
                     onValueChange = onFolderChange,
                     label = { Text("Folder (optional)") },
                     singleLine = true,
+                    colors = textFieldColors,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)
                 )
                 OutlinedTextField(
@@ -77,6 +79,7 @@ fun OrganizationSectionCard(
                     onValueChange = onTagsTextChange,
                     label = { Text("Tags (comma separated)") },
                     singleLine = true,
+                    colors = textFieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
             }

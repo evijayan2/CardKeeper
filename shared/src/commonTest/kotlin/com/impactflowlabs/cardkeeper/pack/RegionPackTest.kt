@@ -313,4 +313,38 @@ class RegionPackTest {
             )
         }
     }
+
+    @Test
+    fun `field inputType accepts multiline and rejects unsupported values`() {
+        val doc = RegionPackParser.parseDocumentType(
+            "global",
+            """
+            {
+              "typeId": "note_sample",
+              "category": "identity",
+              "displayName": "Note Sample",
+              "fields": [
+                { "key": "notes", "label": "Notes", "inputType": "multiline" }
+              ]
+            }
+            """.trimIndent()
+        )
+        assertEquals("multiline", doc.fields[0].inputType)
+
+        assertFailsWith<PackValidationException> {
+            RegionPackParser.parseDocumentType(
+                "global",
+                """
+                {
+                  "typeId": "bad_input",
+                  "category": "identity",
+                  "displayName": "Bad Input",
+                  "fields": [
+                    { "key": "notes", "label": "Notes", "inputType": "textarea" }
+                  ]
+                }
+                """.trimIndent()
+            )
+        }
+    }
 }

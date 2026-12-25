@@ -196,6 +196,7 @@
           "type": "string",
           "enum": [
             "text",
+            "multiline",
             "date",
             "phone",
             "masked_id"
