@@ -18,6 +18,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -54,8 +55,98 @@ fun formatVaultLastFour(value: String?): String {
 }
 
 /**
+ * Display badge metadata for a document's region pack or issuing country.
+ */
+data class RegionTag(
+    val code: String,
+    val flag: String
+) {
+    val label: String get() = "$flag $code"
+}
+
+/**
+ * Resolves a [packIdOrCountry] slug/ISO code/name into a [RegionTag], returning `null`
+ * for global/unknown/blank values so global cards remain uncluttered.
+ */
+fun resolveRegionTag(packIdOrCountry: String?): RegionTag? {
+    val normalized = packIdOrCountry?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+    val iso2 = when (normalized) {
+        "global", "xx" -> return null
+        "in", "ind", "india" -> "IN"
+        "us", "usa", "united states", "united states of america" -> "US"
+        "gb", "gbr", "uk", "united kingdom" -> "GB"
+        "ca", "can", "canada" -> "CA"
+        "au", "aus", "australia" -> "AU"
+        "de", "deu", "germany" -> "DE"
+        else -> normalized.uppercase().takeIf { it.length == 2 && it.all { ch -> ch in 'A'..'Z' } } ?: return null
+    }
+    return RegionTag(code = iso2, flag = iso2ToFlagEmoji(iso2))
+}
+
+private fun iso2ToFlagEmoji(iso2: String): String = buildString(4) {
+    for (ch in iso2) {
+        // Regional indicator symbols occupy U+1F1E6..U+1F1FF (UTF-16 surrogate D83C + DDE6..DDFF).
+        append('\uD83C')
+        append((0xDDE6 + (ch - 'A')).toChar())
+    }
+}
+
+/**
+ * Compact pill badge rendering a region flag + ISO code (e.g. `🇺🇸 US`, `🇮🇳 IN`).
+ */
+@Composable
+fun RegionTagBadge(
+    regionTag: RegionTag,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(6.dp),
+        color = containerColor,
+        contentColor = contentColor,
+        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.25f))
+    ) {
+        Text(
+            text = regionTag.label,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
+
+/**
+ * Detail TopAppBar title with an optional leading [RegionTagBadge].
+ */
+@Composable
+fun RegionTaggedTitle(
+    title: String,
+    regionTag: RegionTag?,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (regionTag != null) {
+            RegionTagBadge(regionTag = regionTag)
+        }
+        Text(
+            text = title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
  * Shared vault list item card with a 48dp x 32dp visual slot, 12.dp rounded corners,
- * 1.dp outline hairline border, >= 48dp tap target, and optional trailing badge/content.
+ * 1.dp outline hairline border, >= 48dp tap target, optional leading [regionTag],
+ * and optional trailing badge/content.
  */
 @Composable
 fun VaultListItem(
@@ -67,6 +158,7 @@ fun VaultListItem(
     modifier: Modifier = Modifier,
     imagePath: String? = null,
     secondaryText: String? = null,
+    regionTag: RegionTag? = null,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     trailingBadge: (@Composable () -> Unit)? = null
@@ -128,13 +220,22 @@ fun VaultListItem(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (regionTag != null) {
+                        RegionTagBadge(regionTag = regionTag)
+                    }
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,

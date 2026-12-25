@@ -13,8 +13,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import java.security.UnrecoverableKeyException
-import javax.crypto.AEADBadTagException
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
@@ -25,19 +23,31 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.impactflowlabs.cardkeeper.pack.RegionPackParser
+import com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences
 import com.impactflowlabs.cardkeeper.ui.theme.CardKeeperTheme
 import com.impactflowlabs.cardkeeper.util.KeyManager
+import com.impactflowlabs.cardkeeper.util.RegionDeviceHelper
+import java.security.UnrecoverableKeyException
+import java.util.Locale
 import java.util.concurrent.Executor
+import javax.crypto.AEADBadTagException
 
 class AuthActivity : FragmentActivity() {
 
     private lateinit var executor: Executor
     private lateinit var biometricPrompt: BiometricPrompt
     private lateinit var promptInfo: BiometricPrompt.PromptInfo
+    private var pendingInitialPackId: String? = null
+    private var shouldPersistInitialPack: Boolean = false
 
     private val requestPermissionsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
@@ -69,6 +79,12 @@ class AuthActivity : FragmentActivity() {
                 override fun onAuthenticationSucceeded(
                     result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
+                    if (shouldPersistInitialPack) {
+                        SharedPrefsRegionPackPreferences(applicationContext)
+                            .applyInitialRegionSelection(pendingInitialPackId)
+                        shouldPersistInitialPack = false
+                        pendingInitialPackId = null
+                    }
                     checkPermissionsAndProceed()
                 }
 
@@ -87,6 +103,19 @@ class AuthActivity : FragmentActivity() {
             .build()
 
 
+        val regionPrefs = SharedPrefsRegionPackPreferences(this)
+        val suggestedEntry = if (!KeyManager.isKeyCreated(this) && !regionPrefs.isOnboardingCompleted()) {
+            runCatching {
+                val raw = assets.open("packs/pack-index.json").bufferedReader().use { it.readText() }
+                val packs = RegionPackParser.parseIndex(raw).packs
+                val suggestedId = RegionDeviceHelper.suggestDefaultPackId(this, packs.map { it.packId }.toSet())
+                packs.firstOrNull { it.packId == suggestedId }
+            }.getOrNull()
+        } else {
+            null
+        }
+        val localeTag = Locale.getDefault().toLanguageTag()
+
         setContent {
             CardKeeperTheme {
                 Surface(
@@ -104,8 +133,16 @@ class AuthActivity : FragmentActivity() {
                              checkAndAuthenticate()
                         }
                     } else {
+                        var includeSuggestedPack by remember { mutableStateOf(suggestedEntry != null) }
                         com.impactflowlabs.cardkeeper.ui.auth.WelcomeScreen(
+                            suggestedPackLabel = suggestedEntry?.localizedDisplayName(localeTag),
+                            suggestedPackSelected = includeSuggestedPack,
+                            onSuggestedPackToggle = { checked ->
+                                includeSuggestedPack = checked
+                            },
                             onRegisterClick = {
+                                pendingInitialPackId = if (includeSuggestedPack) suggestedEntry?.packId else null
+                                shouldPersistInitialPack = true
                                 checkAndAuthenticate()
                             },
                             onQuitClick = {

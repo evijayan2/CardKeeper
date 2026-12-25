@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.util.Log
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.impactflowlabs.cardkeeper.pack.PackHealthStore
 import com.impactflowlabs.cardkeeper.pipeline.ExtractionSpec
 import com.impactflowlabs.cardkeeper.util.pipeline.AndroidPipelineInterpreter
 import com.impactflowlabs.cardkeeper.util.pipeline.ExtractionContext
@@ -24,7 +25,10 @@ import java.util.concurrent.ConcurrentHashMap
  * Logs zero PII — only `qualifiedTypeId` and exception class names on failure.
  */
 class DynamicDocumentScanner(
-    private val context: Context
+    private val context: Context,
+    private val healthRecorder: (qualifiedTypeId: String, success: Boolean, failedStepNames: List<String>) -> Unit = { id, ok, steps ->
+        runCatching { PackHealthStore(context).recordOutcome(id, ok, steps) }
+    }
 ) {
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
     private val interpreter by lazy { AndroidPipelineInterpreter(recognizer) }
@@ -37,7 +41,8 @@ class DynamicDocumentScanner(
 
     /**
      * Resolves `packs/<packId>/<typeId>.json` for [qualifiedTypeId] (e.g. `"in:pan"`),
-     * runs ML Kit OCR + its declarative pipeline, and returns extracted key/value pairs.
+     * runs ML Kit OCR + its declarative pipeline, records zero-PII Pack Health, and
+     * returns extracted key/value pairs.
      */
     suspend fun scan(
         qualifiedTypeId: String,
@@ -49,13 +54,21 @@ class DynamicDocumentScanner(
             val spec = resolveSpec(qualifiedTypeId)
             val visionText = recognizer.process(image).await()
             sessionContext.updateFrame(image.bitmapInternal ?: bitmap, visionText)
-            interpreter.execute(
+            val result = interpreter.execute(
                 spec = spec,
                 context = sessionContext,
                 recordTraces = isDebuggable
-            ).fields
+            )
+            val failedSteps = if (isDebuggable) {
+                result.traces.filterNot { it.passed }.map { it.stepOp }.distinct()
+            } else {
+                emptyList()
+            }
+            healthRecorder(qualifiedTypeId, result.fields.isNotEmpty(), failedSteps)
+            result.fields
         } catch (e: Exception) {
             Log.e(TAG, "Dynamic scan failed for $qualifiedTypeId: ${e.javaClass.simpleName}")
+            healthRecorder(qualifiedTypeId, false, listOf("pipeline_error"))
             emptyMap()
         } finally {
             sessionContext.resetSession()

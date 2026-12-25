@@ -10,6 +10,7 @@ import androidx.camera.core.ImageProxy
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.impactflowlabs.cardkeeper.pack.PackHealthStore
 import com.impactflowlabs.cardkeeper.pipeline.ExtractionSpec
 import com.impactflowlabs.cardkeeper.util.pipeline.AndroidPipelineInterpreter
 import com.impactflowlabs.cardkeeper.util.pipeline.ExtractionContext
@@ -30,7 +31,10 @@ class CardTextAnalyzer(
     private val context: Context,
     private val extractionSpec: ExtractionSpec? = null,
     private val sessionContext: ExtractionContext = ExtractionContext(),
-    private val onCardFound: (CardDetails) -> Unit = {}
+    private val onCardFound: (CardDetails) -> Unit = {},
+    private val healthRecorder: (qualifiedTypeId: String, success: Boolean, failedStepNames: List<String>) -> Unit = { id, ok, steps ->
+        runCatching { PackHealthStore(context).recordOutcome(id, ok, steps) }
+    }
 ) : ImageAnalysis.Analyzer {
 
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -82,7 +86,12 @@ class CardTextAnalyzer(
      * Directly executes the declarative pipeline against [image] without callback/scope bouncing.
      */
     suspend fun analyzeImage(image: InputImage): CardDetails = withContext(Dispatchers.Default) {
-        executeFrame(image, image.bitmapInternal, recycleBitmapOnComplete = false)
+        executeFrame(
+            image = image,
+            frameBitmap = image.bitmapInternal,
+            recycleBitmapOnComplete = false,
+            recordHealth = true
+        )
     }
 
     private fun analyzeInternal(
@@ -92,7 +101,12 @@ class CardTextAnalyzer(
         onResult: (CardDetails) -> Unit
     ) {
         scope.launch {
-            val details = executeFrame(image, frameBitmap, recycleBitmapOnComplete)
+            val details = executeFrame(
+                image = image,
+                frameBitmap = frameBitmap,
+                recycleBitmapOnComplete = recycleBitmapOnComplete,
+                recordHealth = false
+            )
             withContext(Dispatchers.Main) {
                 onResult(details)
             }
@@ -102,7 +116,8 @@ class CardTextAnalyzer(
     private suspend fun executeFrame(
         image: InputImage,
         frameBitmap: Bitmap?,
-        recycleBitmapOnComplete: Boolean
+        recycleBitmapOnComplete: Boolean,
+        recordHealth: Boolean
     ): CardDetails {
         return try {
             val visionText = recognizer.process(image).await()
@@ -115,6 +130,14 @@ class CardTextAnalyzer(
             )
 
             val fields = result.fields
+            if (recordHealth) {
+                val failedSteps = if (isDebuggable) {
+                    result.traces.filterNot { it.passed }.map { it.stepOp }.distinct()
+                } else {
+                    emptyList()
+                }
+                healthRecorder(CREDIT_CARD_TYPE_ID, fields.isNotEmpty(), failedSteps)
+            }
             CardDetails(
                 number = fields["card_number"].orEmpty(),
                 expiryDate = fields["expiry_date"].orEmpty(),
@@ -129,6 +152,9 @@ class CardTextAnalyzer(
         } catch (e: Exception) {
             // Metadata-only diagnostic (zero PII)
             Log.e("CardTextAnalyzer", "Card analysis failed: ${e.javaClass.simpleName}")
+            if (recordHealth) {
+                healthRecorder(CREDIT_CARD_TYPE_ID, false, listOf("pipeline_error"))
+            }
             CardDetails("", "", "", "", "", "Unknown", "", "")
         } finally {
             sessionContext.clearFrame()
@@ -140,4 +166,8 @@ class CardTextAnalyzer(
 
     private fun loadBundledCreditCardSpec(): ExtractionSpec =
         loadAssetPipelineSpec(context, "packs/global/credit_card.json")
+
+    companion object {
+        const val CREDIT_CARD_TYPE_ID = "global:credit_card"
+    }
 }

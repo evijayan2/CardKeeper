@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.ui.common.VaultListItem
 import com.impactflowlabs.cardkeeper.ui.common.formatVaultLastFour
+import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
 
 @Composable
 fun PassportItem(passport: Passport, onClick: () -> Unit) {
@@ -25,6 +26,7 @@ fun PassportItem(passport: Passport, onClick: () -> Unit) {
         fallbackIcon = Icons.Filled.AccountBox,
         iconContentDescription = "Passport ${passport.countryCode}",
         imagePath = passport.frontImagePath,
+        regionTag = resolveRegionTag(passport.countryCode),
         onClick = onClick,
         trailingBadge = { ExpirationBadge(expiryDateStr = passport.dateOfExpiry) }
     )

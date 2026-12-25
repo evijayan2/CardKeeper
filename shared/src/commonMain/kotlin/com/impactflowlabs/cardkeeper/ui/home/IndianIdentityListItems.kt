@@ -7,6 +7,7 @@ import com.impactflowlabs.cardkeeper.data.entity.AadharCard
 import com.impactflowlabs.cardkeeper.data.entity.PanCard
 import com.impactflowlabs.cardkeeper.ui.common.VaultListItem
 import com.impactflowlabs.cardkeeper.ui.common.formatVaultLastFour
+import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
 
 @Composable
 fun AadharCardItem(aadhar: AadharCard, onItemClick: (Int) -> Unit) {
@@ -24,6 +25,7 @@ fun AadharCardItem(aadhar: AadharCard, onItemClick: (Int) -> Unit) {
         fallbackIcon = Icons.Filled.Badge,
         iconContentDescription = "Aadhaar Card",
         imagePath = aadhar.frontImagePath,
+        regionTag = resolveRegionTag("in"),
         onClick = { onItemClick(aadhar.id) }
     )
 }
@@ -43,6 +45,7 @@ fun PanCardItem(pan: PanCard, onItemClick: (Int) -> Unit) {
         fallbackIcon = Icons.Filled.Badge,
         iconContentDescription = "PAN Card",
         imagePath = pan.frontImagePath,
+        regionTag = resolveRegionTag("in"),
         onClick = { onItemClick(pan.id) }
     )
 }

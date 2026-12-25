@@ -1,6 +1,5 @@
 package com.impactflowlabs.cardkeeper.ui.item
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +24,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -80,7 +78,12 @@ fun ViewIdentityScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Identity Details") },
+                title = {
+                    com.impactflowlabs.cardkeeper.ui.common.RegionTaggedTitle(
+                        title = "Identity Details",
+                        regionTag = com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag(document?.country)
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = navigateBack) {
                         Icon(

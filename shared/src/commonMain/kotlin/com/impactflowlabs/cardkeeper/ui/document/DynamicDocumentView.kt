@@ -1,6 +1,5 @@
 package com.impactflowlabs.cardkeeper.ui.document
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,12 +87,27 @@ fun DynamicDocumentDetailView(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = docType.localizedDisplayName(localeTag),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                    fontWeight = FontWeight.SemiBold
-                )
+                val regionTag = remember(docType.packId) {
+                    com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag(docType.packId)
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (regionTag != null) {
+                        com.impactflowlabs.cardkeeper.ui.common.RegionTagBadge(
+                            regionTag = regionTag,
+                            containerColor = Color.White.copy(alpha = 0.2f),
+                            contentColor = Color.White
+                        )
+                    }
+                    Text(
+                        text = docType.localizedDisplayName(localeTag),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 grouped.primary.forEach { field ->
                     val rawValue = fieldValues[field.key].orEmpty()
                     if (rawValue.isNotBlank()) {

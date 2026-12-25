@@ -1,9 +1,12 @@
 package com.impactflowlabs.cardkeeper.ui.settings
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,9 +40,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.pack.DisablePackDecision
 import com.impactflowlabs.cardkeeper.pack.PackDisablePurger
+import com.impactflowlabs.cardkeeper.pack.PackHealthEntry
 import com.impactflowlabs.cardkeeper.pack.PackHealthStatus
 import com.impactflowlabs.cardkeeper.pack.PackHealthStore
 import com.impactflowlabs.cardkeeper.pack.PackIndexEntry
@@ -51,7 +62,7 @@ import java.util.Locale
 
 /**
  * Android route hosting Region Pack toggles, SIM/locale first-launch suggestion,
- * destructive disable confirmation, and zero-PII Pack Health badges.
+ * destructive disable confirmation with biometric verification, and zero-PII Pack Health badges.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,6 +71,7 @@ fun RegionPacksRoute(
     onRequestBackupAndDisable: ((packId: String, onVerified: () -> Unit) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val localeTag = remember { Locale.getDefault().toLanguageTag() }
     val packIndex = remember(context) {
         runCatching {
@@ -68,13 +80,30 @@ fun RegionPacksRoute(
         }.getOrNull()
     }
     val packs: List<PackIndexEntry> = packIndex?.packs.orEmpty()
+    val packTypeIdsByPack = remember(context, packs) {
+        packs.associate { pack ->
+            pack.packId to loadDeclaredQualifiedTypeIds(context, pack)
+        }
+    }
     val suggestedPackId = remember(context, packs) {
         RegionDeviceHelper.suggestDefaultPackId(context, packs.map { it.packId }.toSet())
     }
 
     val prefs = remember(context) { SharedPrefsRegionPackPreferences(context) }
     val healthStore = remember(context) { PackHealthStore(context) }
-    val healthTracker = remember(healthStore) { healthStore.loadTracker() }
+    var healthReloadTick by remember { mutableIntStateOf(0) }
+    val healthTracker = remember(healthStore, healthReloadTick) { healthStore.loadTracker() }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                healthReloadTick += 1
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val documentRepo = remember(context) {
         runCatching {
             (context.applicationContext as CardKeeperApplication).container.documentRecordRepository
@@ -123,6 +152,7 @@ fun RegionPacksRoute(
                     onRequestBackupAndDisable(decision.packId) {
                         manager.disableAfterBackup(decision.packId, backupVerifiedNonEmpty = true)
                         enabledPackIds = manager.enabledPackIds()
+                        healthReloadTick += 1
                     }
                 } else {
                     Toast.makeText(context, "Export a backup from Settings before disabling.", Toast.LENGTH_SHORT).show()
@@ -130,8 +160,27 @@ fun RegionPacksRoute(
                 pendingDisable = null
             },
             onDeleteWithoutBackup = {
-                manager.disableWithoutBackup(decision.packId, biometricConfirmed = true)
-                enabledPackIds = manager.enabledPackIds()
+                val activity = context.findFragmentActivity()
+                if (activity == null) {
+                    Toast.makeText(context, "Unable to verify identity on this screen.", Toast.LENGTH_SHORT).show()
+                } else {
+                    confirmDestructiveDisableWithBiometrics(
+                        activity = activity,
+                        regionDisplayName = displayName,
+                        onConfirmed = {
+                            manager.disableWithoutBackup(decision.packId, biometricConfirmed = true)
+                            enabledPackIds = manager.enabledPackIds()
+                            healthReloadTick += 1
+                        },
+                        onCancelled = { message ->
+                            Toast.makeText(
+                                context,
+                                message ?: "Authentication required to delete $displayName data.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    )
+                }
                 pendingDisable = null
             },
             onCancel = { pendingDisable = null }
@@ -173,6 +222,7 @@ fun RegionPacksRoute(
                                 DisablePackDecision.BlockedGlobalPack -> Unit
                                 DisablePackDecision.DisabledImmediately -> {
                                     enabledPackIds = manager.enabledPackIds()
+                                    healthReloadTick += 1
                                 }
                                 is DisablePackDecision.RequiresConfirmation -> {
                                     pendingDisable = decision
@@ -187,7 +237,7 @@ fun RegionPacksRoute(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
                         text = "Pack Health",
@@ -195,34 +245,61 @@ fun RegionPacksRoute(
                         fontWeight = FontWeight.SemiBold
                     )
                     packs.filter { it.packId in enabledPackIds }.forEach { pack ->
-                        val entry = healthTracker.getEntry("${pack.packId}:default")
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(pack.localizedDisplayName(localeTag), style = MaterialTheme.typography.bodyMedium)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                        val declaredIds = packTypeIdsByPack[pack.packId].orEmpty()
+                        val recordedIds = healthTracker.entriesForPack(pack.packId).map { it.qualifiedTypeId }
+                        val allTypeIds = (declaredIds + recordedIds).distinct()
+                        val entries = allTypeIds.map { healthTracker.getEntry(it) }
+                        val aggregateStatus = aggregatePackHealthStatus(entries)
+
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
                                 Text(
-                                    text = entry.status.displayLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = when (entry.status) {
-                                        PackHealthStatus.VERIFIED -> MaterialTheme.colorScheme.primary
-                                        PackHealthStatus.NEEDS_UPDATE -> MaterialTheme.colorScheme.error
-                                        PackHealthStatus.UNTESTED -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
+                                    text = pack.localizedDisplayName(localeTag),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
                                 )
-                                if (entry.status == PackHealthStatus.NEEDS_UPDATE) {
-                                    TextButton(onClick = {
-                                        val url = buildLayoutChangeIssueUrl(
-                                            packId = pack.packId,
-                                            qualifiedTypeId = entry.qualifiedTypeId,
-                                            packVersion = pack.version,
-                                            failedStepNames = entry.lastFailedSteps
+                                Text(
+                                    text = aggregateStatus.displayLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = statusColor(aggregateStatus)
+                                )
+                            }
+                            entries.forEach { entry ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = formatQualifiedTypeLabel(entry.qualifiedTypeId),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = entry.status.displayLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = statusColor(entry.status)
                                         )
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                    }) {
-                                        Text("Report Layout Change")
+                                        if (entry.status == PackHealthStatus.NEEDS_UPDATE) {
+                                            TextButton(onClick = {
+                                                val url = buildLayoutChangeIssueUrl(
+                                                    packId = pack.packId,
+                                                    qualifiedTypeId = entry.qualifiedTypeId,
+                                                    packVersion = pack.version,
+                                                    failedStepNames = entry.lastFailedSteps
+                                                )
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                            }) {
+                                                Text("Report Layout Change")
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -238,4 +315,82 @@ fun RegionPacksRoute(
             }
         }
     }
+}
+
+@Composable
+private fun statusColor(status: PackHealthStatus) = when (status) {
+    PackHealthStatus.VERIFIED -> MaterialTheme.colorScheme.primary
+    PackHealthStatus.NEEDS_UPDATE -> MaterialTheme.colorScheme.error
+    PackHealthStatus.UNTESTED -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+internal fun aggregatePackHealthStatus(entries: List<PackHealthEntry>): PackHealthStatus = when {
+    entries.any { it.status == PackHealthStatus.NEEDS_UPDATE } -> PackHealthStatus.NEEDS_UPDATE
+    entries.any { it.status == PackHealthStatus.VERIFIED } -> PackHealthStatus.VERIFIED
+    else -> PackHealthStatus.UNTESTED
+}
+
+internal fun formatQualifiedTypeLabel(qualifiedTypeId: String): String =
+    qualifiedTypeId.substringAfter(':')
+        .split('_')
+        .filter { it.isNotBlank() }
+        .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
+
+private fun loadDeclaredQualifiedTypeIds(context: Context, pack: PackIndexEntry): List<String> =
+    runCatching {
+        val raw = context.assets.open("packs/${pack.file}").bufferedReader().use { it.readText() }
+        val manifest = RegionPackParser.parseManifest(raw)
+        val inlineIds = manifest.documentTypes.map { "${manifest.packId}:${it.typeId}" }
+        val splitIds = manifest.documentTypeFiles.map { ref ->
+            val fileName = ref.file.substringAfterLast('/').removeSuffix(".json")
+            "${manifest.packId}:$fileName"
+        }
+        (inlineIds + splitIds).distinct()
+    }.getOrDefault(emptyList())
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
+}
+
+private fun confirmDestructiveDisableWithBiometrics(
+    activity: FragmentActivity,
+    regionDisplayName: String,
+    onConfirmed: () -> Unit,
+    onCancelled: (String?) -> Unit
+) {
+    val allowed = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+        BiometricManager.Authenticators.DEVICE_CREDENTIAL
+    val status = BiometricManager.from(activity).canAuthenticate(allowed)
+    if (status != BiometricManager.BIOMETRIC_SUCCESS) {
+        onCancelled("Device lock screen authentication is unavailable.")
+        return
+    }
+    val executor = ContextCompat.getMainExecutor(activity)
+    val prompt = BiometricPrompt(
+        activity,
+        executor,
+        object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                super.onAuthenticationSucceeded(result)
+                onConfirmed()
+            }
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                super.onAuthenticationError(errorCode, errString)
+                onCancelled("Deletion cancelled.")
+            }
+
+            override fun onAuthenticationFailed() {
+                super.onAuthenticationFailed()
+            }
+        }
+    )
+    val info = BiometricPrompt.PromptInfo.Builder()
+        .setTitle("Confirm Deleting $regionDisplayName Data")
+        .setSubtitle("Authenticate to disable without backup")
+        .setAllowedAuthenticators(allowed)
+        .build()
+    prompt.authenticate(info)
 }

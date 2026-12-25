@@ -1,9 +1,7 @@
 package com.impactflowlabs.cardkeeper.ui.item
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -41,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -74,7 +71,12 @@ fun ViewInsuranceCardScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Insurance Details") },
+                title = {
+                    com.impactflowlabs.cardkeeper.ui.common.RegionTaggedTitle(
+                        title = "Insurance Details",
+                        regionTag = com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag("us")
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(

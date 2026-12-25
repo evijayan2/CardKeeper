@@ -9,6 +9,7 @@ import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
 import com.impactflowlabs.cardkeeper.data.entity.RewardCard
 import com.impactflowlabs.cardkeeper.ui.common.VaultListItem
 import com.impactflowlabs.cardkeeper.ui.common.formatVaultLastFour
+import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
 
 @Composable
 fun InsuranceCardItem(card: InsuranceCard, onItemClick: (Int) -> Unit) {
@@ -25,6 +26,7 @@ fun InsuranceCardItem(card: InsuranceCard, onItemClick: (Int) -> Unit) {
         fallbackIcon = Icons.Filled.MedicalServices,
         iconContentDescription = "${card.providerName} ${card.type.name} insurance card",
         imagePath = card.frontImagePath,
+        regionTag = resolveRegionTag("us"),
         onClick = { onItemClick(card.id) },
         trailingBadge = { ExpirationBadge(expiryDateStr = card.expiryDate) }
     )

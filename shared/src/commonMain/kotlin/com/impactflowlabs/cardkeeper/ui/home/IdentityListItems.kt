@@ -9,6 +9,7 @@ import com.impactflowlabs.cardkeeper.data.entity.GreenCard
 import com.impactflowlabs.cardkeeper.data.entity.IdentityDocument
 import com.impactflowlabs.cardkeeper.ui.common.VaultListItem
 import com.impactflowlabs.cardkeeper.ui.common.formatVaultLastFour
+import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
 
 @Composable
 fun GreenCardItem(gc: GreenCard, onItemClick: (Int) -> Unit) {
@@ -26,6 +27,7 @@ fun GreenCardItem(gc: GreenCard, onItemClick: (Int) -> Unit) {
         fallbackIcon = Icons.Filled.Badge,
         iconContentDescription = "Permanent Resident Green Card",
         imagePath = gc.frontImagePath,
+        regionTag = resolveRegionTag("us"),
         onClick = { onItemClick(gc.id) },
         trailingBadge = { ExpirationBadge(expiryDateStr = gc.expiryDate) }
     )
@@ -54,6 +56,7 @@ fun IdentityItem(doc: IdentityDocument, onItemClick: (Int) -> Unit) {
         fallbackIcon = fallbackIcon,
         iconContentDescription = "$typeLabel identity document",
         imagePath = doc.frontImagePath,
+        regionTag = resolveRegionTag(doc.country),
         onClick = { onItemClick(doc.id) },
         trailingBadge = { ExpirationBadge(expiryDateStr = doc.expiryDate) }
     )

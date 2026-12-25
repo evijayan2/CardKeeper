@@ -1,6 +1,5 @@
 package com.impactflowlabs.cardkeeper.ui.item
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,7 +78,12 @@ fun ViewPassportScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Passport Details") },
+                title = {
+                    com.impactflowlabs.cardkeeper.ui.common.RegionTaggedTitle(
+                        title = "Passport Details",
+                        regionTag = com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag(passport?.countryCode)
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = navigateBack) {
                         Icon(

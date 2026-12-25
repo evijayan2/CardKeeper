@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
@@ -285,8 +286,79 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             )
         }
         composable(route = CardKeeperDestinations.REGION_PACKS_ROUTE) {
+            val context = LocalContext.current
+            val scope = rememberCoroutineScope()
+            val pendingBackupRequest = remember {
+                mutableStateOf<Pair<String, () -> Unit>?>(null)
+            }
+            val pendingBackupPassword = remember { mutableStateOf<String?>(null) }
+
+            val regionBackupLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.CreateDocument("application/zip")
+            ) { uri ->
+                val request = pendingBackupRequest.value
+                val password = pendingBackupPassword.value
+                if (uri == null || request == null || password == null) {
+                    if (uri == null && request != null) {
+                        Toast.makeText(
+                            context,
+                            "Backup canceled. Region pack was not disabled.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    pendingBackupRequest.value = null
+                    pendingBackupPassword.value = null
+                    return@rememberLauncherForActivityResult
+                }
+                val (_, onVerified) = request
+                scope.launch {
+                    Toast.makeText(context, "Backing up before disabling...", Toast.LENGTH_SHORT).show()
+                    val app = context.applicationContext as CardKeeperApplication
+                    val result = app.container.backupManager.exportData(password, uri)
+                    val nonEmpty = result.isSuccess && isBackupOutputNonEmpty(context, uri)
+                    if (nonEmpty) {
+                        Toast.makeText(context, "Backup verified. Disabling region pack.", Toast.LENGTH_LONG).show()
+                        onVerified()
+                    } else {
+                        val reason = result.exceptionOrNull()?.message ?: "backup file was empty"
+                        Toast.makeText(
+                            context,
+                            "Backup failed ($reason). Region pack was not disabled.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                    pendingBackupRequest.value = null
+                    pendingBackupPassword.value = null
+                }
+            }
+
+            pendingBackupRequest.value?.let { (packId, _) ->
+                if (pendingBackupPassword.value == null) {
+                    com.impactflowlabs.cardkeeper.ui.settings.PasswordDialog(
+                        isExport = true,
+                        onDismiss = {
+                            pendingBackupRequest.value = null
+                            pendingBackupPassword.value = null
+                        },
+                        onConfirm = { password ->
+                            pendingBackupPassword.value = password
+                            val app = context.applicationContext as CardKeeperApplication
+                            app.isExternalActionActive = true
+                            val timestamp = java.text.SimpleDateFormat(
+                                "yyyyMMdd_HHmmss",
+                                java.util.Locale.getDefault()
+                            ).format(java.util.Date())
+                            regionBackupLauncher.launch("kards_backup_${packId}_$timestamp.zip")
+                        }
+                    )
+                }
+            }
+
             com.impactflowlabs.cardkeeper.ui.settings.RegionPacksRoute(
-                navigateBack = { navController.popBackStack() }
+                navigateBack = { navController.popBackStack() },
+                onRequestBackupAndDisable = { packId, onVerified ->
+                    pendingBackupRequest.value = packId to onVerified
+                }
             )
         }
         composable(route = CardKeeperDestinations.EXPIRATIONS_ROUTE) {
@@ -469,3 +541,19 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
         }
     }
 }
+
+private fun isBackupOutputNonEmpty(
+    context: android.content.Context,
+    uri: android.net.Uri
+): Boolean = runCatching {
+    val fdLength = context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+    if (fdLength > 0L) {
+        true
+    } else if (fdLength == 0L) {
+        false
+    } else {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            stream.read() >= 0
+        } ?: false
+    }
+}.getOrDefault(false)
