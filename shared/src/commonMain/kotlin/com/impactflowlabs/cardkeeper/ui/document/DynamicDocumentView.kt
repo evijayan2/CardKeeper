@@ -2,17 +2,21 @@ package com.impactflowlabs.cardkeeper.ui.document
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Card
@@ -31,9 +35,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.ui.common.CardImagePair
@@ -80,11 +89,15 @@ fun DynamicDocumentDetailView(
     onCopyField: (value: String, label: String, sensitive: Boolean) -> Unit,
     onRequestBiometricReveal: ((onSuccess: () -> Unit) -> Unit)? = null,
     onOpenFullscreenBarcode: (() -> Unit)? = null,
+    onDialNumber: ((String) -> Unit)? = null,
+    onLaunchUrl: ((String) -> Unit)? = null,
     barcodeContent: (@Composable () -> Unit)? = null,
     frontImagePath: String? = null,
     backImagePath: String? = null,
+    extraImagePaths: List<String> = emptyList(),
     modifier: Modifier = Modifier
 ) {
+    val platformContext = LocalPlatformContext.current
     val grouped = remember(docType) { docType.groupedFields() }
     val declaredKeys = remember(docType) { docType.definition.fields.map { it.key }.toSet() }
     val extraFields = remember(declaredKeys, fieldValues) {
@@ -92,11 +105,18 @@ fun DynamicDocumentDetailView(
             .filter { (key, value) -> key !in declaredKeys && value.isNotBlank() }
             .sortedBy { it.key }
             .map { (key, value) ->
+                val sensitive = isSensitiveExtraFieldKey(key)
                 DocumentFieldDefinition(
                     key = key,
                     label = formatExtraFieldLabel(key),
-                    sensitive = false,
-                    cardFaceSlot = "secondary"
+                    sensitive = sensitive,
+                    cardFaceSlot = "secondary",
+                    inputType = when {
+                        key.contains("phone") || key.contains("contact") || key.contains("mobile") -> "phone"
+                        key.contains("url") || key.contains("website") -> "url"
+                        else -> "text"
+                    },
+                    quickCopy = true
                 ) to value
             }
     }
@@ -183,15 +203,39 @@ fun DynamicDocumentDetailView(
             )
         }
 
-        // Barcode / QR code block (supports auto-max-brightness tap on Rewards cards)
+        // Additional pages (e.g., travel/custom cards)
+        if (extraImagePaths.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Additional pages (${extraImagePaths.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().height(120.dp)
+                ) {
+                    itemsIndexed(extraImagePaths) { index, path ->
+                        AsyncImage(
+                            model = ImageRequest.Builder(platformContext).data(path).crossfade(true).build(),
+                            contentDescription = "Additional page ${index + 1}",
+                            modifier = Modifier.size(90.dp, 120.dp).clickable {
+                                fullScreenImage = path
+                            },
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                }
+            }
+        }
+
+        // Barcode / QR code block (tap to view fullscreen with max brightness)
         if (barcodeContent != null) {
-            val isAutoMaxBrightness =
-                CategorySecurityPolicy.supportsAutoMaxBrightnessBarcode(docType.definition.category)
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .let { mod ->
-                        if (isAutoMaxBrightness && onOpenFullscreenBarcode != null) {
+                        if (onOpenFullscreenBarcode != null) {
                             mod.clickable { onOpenFullscreenBarcode() }
                         } else {
                             mod
@@ -199,8 +243,19 @@ fun DynamicDocumentDetailView(
                     },
                 colors = CardDefaults.cardColors(containerColor = Color.White)
             ) {
-                Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     barcodeContent()
+                    if (onOpenFullscreenBarcode != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Tap to view full screen",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF475569)
+                        )
+                    }
                 }
             }
         }
@@ -223,6 +278,14 @@ fun DynamicDocumentDetailView(
                                 onCopy = {
                                     onCopyField(rawValue, field.localizedLabel(localeTag), field.sensitive)
                                 },
+                                onDial = onDialNumber?.takeIf { field.inputType == "phone" }?.let { dial ->
+                                    { dial(rawValue) }
+                                },
+                                onOpenUrl = onLaunchUrl?.takeIf {
+                                    field.inputType == "url" || field.key.contains("url") || field.key.contains("website")
+                                }?.let { launch ->
+                                    { launch(rawValue) }
+                                },
                                 contentColor = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -233,10 +296,16 @@ fun DynamicDocumentDetailView(
                             rawValue = rawValue,
                             category = docType.definition.category,
                             localeTag = localeTag,
-                            revealed = true,
-                            onToggleReveal = {},
+                            revealed = !field.sensitive || field.key in revealedKeys,
+                            onToggleReveal = { handleToggleReveal(field) },
                             onCopy = {
-                                onCopyField(rawValue, field.label, false)
+                                onCopyField(rawValue, field.label, field.sensitive)
+                            },
+                            onDial = onDialNumber?.takeIf { field.inputType == "phone" }?.let { dial ->
+                                { dial(rawValue) }
+                            },
+                            onOpenUrl = onLaunchUrl?.takeIf { field.inputType == "url" }?.let { launch ->
+                                { launch(rawValue) }
                             },
                             contentColor = MaterialTheme.colorScheme.onSurface
                         )
@@ -248,7 +317,7 @@ fun DynamicDocumentDetailView(
 
     fullScreenImage?.let { initial ->
         FullScreenImageViewer(
-            images = listOfNotNull(frontImagePath, backImagePath),
+            images = listOfNotNull(frontImagePath, backImagePath) + extraImagePaths,
             initialImage = initial,
             onDismiss = { fullScreenImage = null }
         )
@@ -264,6 +333,8 @@ private fun DynamicFieldRow(
     revealed: Boolean,
     onToggleReveal: () -> Unit,
     onCopy: () -> Unit,
+    onDial: (() -> Unit)? = null,
+    onOpenUrl: (() -> Unit)? = null,
     contentColor: Color
 ) {
     val displayed = if (field.sensitive && !revealed) {
@@ -291,6 +362,24 @@ private fun DynamicFieldRow(
             )
         }
         Row {
+            if (onDial != null && (!field.sensitive || revealed)) {
+                IconButton(onClick = onDial) {
+                    Icon(
+                        imageVector = Icons.Filled.Call,
+                        contentDescription = "Call ${field.localizedLabel(localeTag)}",
+                        tint = contentColor
+                    )
+                }
+            }
+            if (onOpenUrl != null && (!field.sensitive || revealed)) {
+                IconButton(onClick = onOpenUrl) {
+                    Icon(
+                        imageVector = Icons.Filled.OpenInBrowser,
+                        contentDescription = "Open ${field.localizedLabel(localeTag)}",
+                        tint = contentColor
+                    )
+                }
+            }
             if (field.sensitive) {
                 IconButton(onClick = onToggleReveal) {
                     Icon(

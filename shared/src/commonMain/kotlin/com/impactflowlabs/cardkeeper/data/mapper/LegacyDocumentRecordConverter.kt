@@ -25,12 +25,17 @@ object LegacyDocumentRecordConverter {
         val qualifiedTypeId = if (isBank) "global:cheque" else "global:credit_card"
         val fields = DocumentRecord.encodeFields(
             mapOf(
-                "institution_name" to account.institutionName,
+                "issuer" to if (!isBank) account.institutionName else null,
+                "bank_name" to if (isBank) account.institutionName else null,
                 "account_name" to account.accountName,
-                "holder_name" to account.holderName,
+                "account_sub_type" to account.accountSubType?.name?.replace('_', ' '),
+                "cardholder_name" to if (!isBank) account.holderName else null,
+                "holder_name" to if (isBank) account.holderName else null,
+                "holder_address" to account.holderAddress,
                 "card_number" to if (!isBank) account.number else null,
                 "account_number" to if (isBank) account.number else null,
                 "cvv" to account.cvv,
+                "pin" to account.cardPin,
                 "expiry_date" to account.expiryDate,
                 "card_scheme" to account.cardNetwork,
                 "routing_number" to account.routingNumber,
@@ -39,7 +44,10 @@ object LegacyDocumentRecordConverter {
                 "branch_code" to account.branchCode,
                 "wire_number" to account.wireNumber,
                 "branch_address" to account.branchAddress,
-                "customer_service_number" to (account.lostCardContactNumber ?: account.branchContactNumber),
+                "branch_contact_number" to account.branchContactNumber,
+                "linked_phone_number" to account.linkedPhoneNumber,
+                "customer_service_number" to account.lostCardContactNumber,
+                "bank_web_url" to account.bankWebUrl,
                 "notes" to account.notes
             )
         )
@@ -249,7 +257,8 @@ object LegacyDocumentRecordConverter {
             )
         ),
         barcodePayload = card.barcode ?: card.qrCode,
-        barcodeFormat = card.barcodeFormat?.toString(),
+        barcodeFormat = card.barcodeFormat?.toString()
+            ?: if (card.barcode.isNullOrBlank() && !card.qrCode.isNullOrBlank()) QR_CODE_FORMAT else null,
         frontImageRef = card.frontImagePath,
         backImageRef = card.backImagePath,
         createdAt = timestampMs,
@@ -265,6 +274,7 @@ object LegacyDocumentRecordConverter {
         fieldsJson = DocumentRecord.encodeFields(
             mapOf(
                 "name" to card.name,
+                "barcode_value" to card.barcode,
                 "linked_phone_number" to card.linkedPhoneNumber,
                 "notes" to card.notes
             )
@@ -286,6 +296,7 @@ object LegacyDocumentRecordConverter {
         fieldsJson = DocumentRecord.encodeFields(
             mapOf(
                 "title" to card.title,
+                "category" to card.category,
                 "card_number" to card.cardNumber,
                 "name" to card.name,
                 "expiry_date" to card.expiryDate,
@@ -294,10 +305,14 @@ object LegacyDocumentRecordConverter {
             )
         ),
         barcodePayload = card.barcode ?: card.qrCode,
-        barcodeFormat = card.barcodeFormat?.toString(),
+        barcodeFormat = card.barcodeFormat?.toString()
+            ?: if (card.barcode.isNullOrBlank() && !card.qrCode.isNullOrBlank()) QR_CODE_FORMAT else null,
         frontImageRef = card.frontImagePath,
         backImageRef = card.backImagePath,
         createdAt = timestampMs,
         updatedAt = timestampMs
     )
+
+    /** Matches ML Kit `Barcode.FORMAT_QR_CODE` without pulling Android SDK into `:shared`. */
+    const val QR_CODE_FORMAT = "256"
 }

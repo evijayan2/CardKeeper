@@ -24,10 +24,6 @@ object CardKeeperDestinations {
     const val ADD_ITEM_ROUTE =
             "add_item?category={category}&itemId={itemId}&initialType={initialType}" // Support
     // params
-    const val VIEW_ITEM_ROUTE = "view_item/{accountId}"
-    const val VIEW_GIFT_CARD_ROUTE = "view_gift_card/{giftCardId}"
-    const val VIEW_CUSTOM_CARD_ROUTE = "view_custom_card/{customCardId}"
-    const val VIEW_REWARDS_ROUTE = "view_rewards/{accountId}"
     const val VIEW_DOCUMENT_ROUTE = "view_document/{recordId}"
     const val SEARCH_ROUTE = "search"
     const val SETTINGS_ROUTE = "settings"
@@ -93,7 +89,11 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                                 com.impactflowlabs.cardkeeper.ui.common.SnackbarManager.showMessage("Copied")
                             }
                         },
-                        navigateToItemView = { itemId -> navController.navigate("view_item/$itemId") },
+                        navigateToItemView = { itemId ->
+                            navController.navigate(
+                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_FINANCIAL, itemId)
+                            )
+                        },
                         navigateToIdentityView = { docId ->
                             navController.navigate(
                                 LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_IDENTITY, docId)
@@ -120,10 +120,14 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                             )
                         },
                         navigateToGiftCardView = { giftCardId ->
-                            navController.navigate("view_gift_card/$giftCardId")
+                            navController.navigate(
+                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_GIFT_CARD, giftCardId)
+                            )
                         },
                         navigateToRewardsView = { accountId ->
-                            navController.navigate("view_rewards/$accountId")
+                            navController.navigate(
+                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_REWARDS, accountId)
+                            )
                         },
                         navigateToInsuranceView = { cardId ->
                             navController.navigate(
@@ -131,7 +135,9 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                             )
                         },
                         navigateToCustomCardView = { customCardId ->
-                            navController.navigate("view_custom_card/$customCardId")
+                            navController.navigate(
+                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_CUSTOM_CARD, customCardId)
+                            )
                         },
                         navigateToSearch = {
                             navController.navigate(CardKeeperDestinations.SEARCH_ROUTE)
@@ -151,17 +157,16 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                     onResultClick = { id, type ->
                         val route =
                                 when (type) {
-                                    "Finance" -> "view_item/$id"
+                                    "Finance" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_FINANCIAL, id)
                                     "Identity" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_IDENTITY, id)
                                     "Passport" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_PASSPORT, id)
                                     "Green Card" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_GREEN_CARD, id)
                                     "Aadhar" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_AADHAAR, id)
                                     "PAN", "PAN Card" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_PAN, id)
                                     "Insurance" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_INSURANCE, id)
-                                    "Gift Card" -> "view_gift_card/$id"
-                                    "Custom" -> "view_custom_card/$id"
-
-                                    "Rewards" -> "view_rewards/$id"
+                                    "Gift Card" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_GIFT_CARD, id)
+                                    "Custom" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_CUSTOM_CARD, id)
+                                    "Rewards" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_REWARDS, id)
                                     else -> null
                                 }
                         route?.let { navController.navigate(it) }
@@ -447,52 +452,6 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             )
         }
 
-        composable(
-                route = CardKeeperDestinations.VIEW_ITEM_ROUTE,
-                arguments = listOf(navArgument("accountId") { type = NavType.IntType })
-        ) { backStackEntry ->
-            val itemId = backStackEntry.arguments?.getInt("accountId") ?: 0
-            com.impactflowlabs.cardkeeper.ui.item.ViewItemRoute(
-                    itemId = itemId,
-                    navigateBack = { navController.popBackStack() },
-                    onEditClick = { id -> navController.navigate("add_item?category=0&itemId=$id") }
-            )
-        }
-        composable(
-                route = CardKeeperDestinations.VIEW_GIFT_CARD_ROUTE,
-                arguments = listOf(navArgument("giftCardId") { type = NavType.IntType })
-        ) { backStackEntry ->
-            val giftCardId = backStackEntry.arguments?.getInt("giftCardId") ?: 0
-            com.impactflowlabs.cardkeeper.ui.item.ViewGiftCardRoute(
-                    giftCardId = giftCardId,
-                    navigateBack = { navController.popBackStack() },
-                    onEdit = { id -> navController.navigate("add_item?category=6&itemId=$id") }
-            )
-        }
-        composable(
-                route = CardKeeperDestinations.VIEW_REWARDS_ROUTE,
-                arguments = listOf(navArgument("accountId") { type = NavType.IntType })
-        ) { backStackEntry ->
-            val accountId = backStackEntry.arguments?.getInt("accountId") ?: 0
-            com.impactflowlabs.cardkeeper.ui.item.ViewRewardsRoute(
-                    itemId = accountId,
-                    navigateBack = { navController.popBackStack() },
-                    onEditClick = { id -> navController.navigate("add_item?category=3&itemId=$id") }
-            )
-        }
-        composable(
-                route = CardKeeperDestinations.VIEW_CUSTOM_CARD_ROUTE,
-                arguments = listOf(navArgument("customCardId") { type = NavType.IntType })
-        ) { backStackEntry ->
-            val customCardId = backStackEntry.arguments?.getInt("customCardId") ?: 0
-            com.impactflowlabs.cardkeeper.ui.item.ViewCustomCardRoute(
-                    customCardId = customCardId,
-                    navigateBack = { navController.popBackStack() },
-                    onEdit = { id ->
-                        navController.navigate("add_item?category=9&itemId=$id&initialType=customcard")
-                    }
-            )
-        }
         composable(
                 route = CardKeeperDestinations.VIEW_DOCUMENT_ROUTE,
                 arguments = listOf(navArgument("recordId") { type = NavType.StringType })

@@ -31,15 +31,23 @@ class LegacyDocumentRecordConverterTest {
                 accountName = "Sapphire",
                 holderName = "Alex",
                 number = "4111111111111111",
-                cvv = "712"
+                cvv = "712",
+                cardPin = "4321",
+                bankWebUrl = "https://chase.com",
+                linkedPhoneNumber = "555-0100"
             ),
             ts
         )
         assertThat(cc.id).isEqualTo("legacy:financial:7")
         assertThat(cc.qualifiedTypeId).isEqualTo("global:credit_card")
         assertThat(cc.category).isEqualTo("finance")
+        assertThat(cc.fieldsMap()["issuer"]).isEqualTo("Chase")
+        assertThat(cc.fieldsMap()["cardholder_name"]).isEqualTo("Alex")
         assertThat(cc.fieldsMap()["card_number"]).isEqualTo("4111111111111111")
         assertThat(cc.fieldsMap()["cvv"]).isEqualTo("712")
+        assertThat(cc.fieldsMap()["pin"]).isEqualTo("4321")
+        assertThat(cc.fieldsMap()["bank_web_url"]).isEqualTo("https://chase.com")
+        assertThat(cc.fieldsMap()["linked_phone_number"]).isEqualTo("555-0100")
 
         val bank = LegacyDocumentRecordConverter.fromFinancialAccount(
             FinancialAccount(
@@ -54,6 +62,8 @@ class LegacyDocumentRecordConverterTest {
             ts
         )
         assertThat(bank.qualifiedTypeId).isEqualTo("global:cheque")
+        assertThat(bank.fieldsMap()["bank_name"]).isEqualTo("HDFC")
+        assertThat(bank.fieldsMap()["holder_name"]).isEqualTo("Alex")
         assertThat(bank.fieldsMap()["account_number"]).isEqualTo("1234567890")
         assertThat(bank.fieldsMap()["ifsc_code"]).isEqualTo("HDFC0001234")
     }
@@ -99,7 +109,10 @@ class LegacyDocumentRecordConverterTest {
             assertThat(rec.qualifiedTypeId).contains(":")
         }
         assertThat(records[7].barcodePayload).isEqualTo("QRDATA")
+        assertThat(records[7].barcodeFormat).isEqualTo(LegacyDocumentRecordConverter.QR_CODE_FORMAT)
         assertThat(records[8].barcodePayload).isEqualTo("B123")
+        assertThat(records[8].fieldsMap()["barcode_value"]).isEqualTo("B123")
         assertThat(records[9].category).isEqualTo("rewards")
+        assertThat(records[9].fieldsMap()["category"]).isEqualTo("Rewards")
     }
 }

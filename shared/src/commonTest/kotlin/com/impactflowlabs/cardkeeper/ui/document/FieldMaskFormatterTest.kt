@@ -100,4 +100,32 @@ class FieldMaskFormatterTest {
         val withUs = filterAddCardTemplates(registry, "travel", enabledPackIds = setOf("us"))
         assertEquals(listOf("global:passport", "us:green_card"), withUs.map { it.qualifiedTypeId })
     }
+
+    @Test
+    fun `isSensitiveExtraFieldKey flags pins, account numbers, and codes`() {
+        assertTrue(isSensitiveExtraFieldKey("pin"))
+        assertTrue(isSensitiveExtraFieldKey("card_pin"))
+        assertTrue(isSensitiveExtraFieldKey("ROUTING_NUMBER"))
+        assertTrue(isSensitiveExtraFieldKey("wire_number"))
+        assertFalse(isSensitiveExtraFieldKey("notes"))
+        assertFalse(isSensitiveExtraFieldKey("branch_address"))
+    }
+
+    @Test
+    fun `customCardDocumentType preserves valid category and marks card_number sensitive`() {
+        val docType = customCardDocumentType("Rewards")
+        assertEquals("custom:card", docType.qualifiedTypeId)
+        assertEquals("rewards", docType.definition.category)
+        assertTrue(docType.definition.fields.first { it.key == "card_number" }.sensitive)
+        assertEquals(
+            listOf("title", "card_number"),
+            docType.groupedFields().primary.map { it.key }
+        )
+    }
+
+    @Test
+    fun `customCardDocumentType rejects unknown category`() {
+        val failure = runCatching { customCardDocumentType("other") }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+    }
 }

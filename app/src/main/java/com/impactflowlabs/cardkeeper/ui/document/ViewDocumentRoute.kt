@@ -3,9 +3,15 @@ package com.impactflowlabs.cardkeeper.ui.document
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,10 +43,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -96,8 +107,11 @@ fun ViewDocumentRoute(
 
     val record = remember(repository, recordId, reloadTick) { repository?.getById(recordId) }
     val editRoute = remember(recordId) { LegacyRecordRouteResolver.editRouteFor(recordId) }
-    val resolvedType = remember(context, record?.packId, record?.qualifiedTypeId) {
+    val resolvedType = remember(context, record?.packId, record?.qualifiedTypeId, record?.category) {
         val target = record ?: return@remember null
+        if (target.qualifiedTypeId == "custom:card") {
+            return@remember runCatching { customCardDocumentType(target.category) }.getOrNull()
+        }
         runCatching {
             val indexRaw = context.assets.open("packs/pack-index.json").bufferedReader().use { it.readText() }
             val index = RegionPackParser.parseIndex(indexRaw)
@@ -117,8 +131,44 @@ fun ViewDocumentRoute(
             registry.getDocumentType(target.qualifiedTypeId)
         }.getOrNull()
     }
-    val exportImages = remember(record) {
-        record?.let(LegacyDocumentTypeMapper::exportImagePairs).orEmpty()
+    var extraImagePaths by remember(recordId) { mutableStateOf<List<String>>(emptyList()) }
+    var extraExportImages by remember(recordId) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var showFullscreenBarcode by remember(recordId) { mutableStateOf(false) }
+
+    LaunchedEffect(container, recordId, reloadTick) {
+        val appContainer = container ?: return@LaunchedEffect
+        val key = LegacyRecordRouteResolver.parse(recordId) ?: return@LaunchedEffect
+        val (pages, exports) = withContext(Dispatchers.IO) {
+            when (key.kind) {
+                LegacyRecordRouteResolver.KIND_CUSTOM_CARD -> {
+                    val card = appContainer.customCardRepository.getCustomCardById(key.id)
+                    val extras = card?.extraImagePaths.orEmpty().filter { it.isNotBlank() }
+                    extras to extras.mapIndexed { idx, path -> "Page ${idx + 1}" to path }
+                }
+                LegacyRecordRouteResolver.KIND_FINANCIAL -> {
+                    val logo = appContainer.financialRepository.getAccountById(key.id)?.logoImagePath
+                        ?.takeIf { it.isNotBlank() }
+                    emptyList<String>() to listOfNotNull(logo?.let { "Logo" to it })
+                }
+                LegacyRecordRouteResolver.KIND_GIFT_CARD -> {
+                    val logo = appContainer.giftCardRepository.getGiftCardById(key.id)?.logoImagePath
+                        ?.takeIf { it.isNotBlank() }
+                    emptyList<String>() to listOfNotNull(logo?.let { "Logo" to it })
+                }
+                LegacyRecordRouteResolver.KIND_REWARDS -> {
+                    val logo = appContainer.rewardCardRepository.getRewardCardById(key.id)?.logoImagePath
+                        ?.takeIf { it.isNotBlank() }
+                    emptyList<String>() to listOfNotNull(logo?.let { "Logo" to it })
+                }
+                else -> emptyList<String>() to emptyList()
+            }
+        }
+        extraImagePaths = pages
+        extraExportImages = exports
+    }
+
+    val exportImages = remember(record, extraExportImages) {
+        record?.let(LegacyDocumentTypeMapper::exportImagePairs).orEmpty() + extraExportImages
     }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
 
@@ -205,6 +255,7 @@ fun ViewDocumentRoute(
                 localeTag = localeTag,
                 frontImagePath = record.frontImageRef,
                 backImagePath = record.backImageRef,
+                extraImagePaths = extraImagePaths,
                 barcodeContent = barcodeBitmap?.let { bmp ->
                     {
                         Image(
@@ -216,16 +267,24 @@ fun ViewDocumentRoute(
                     }
                 },
                 onOpenFullscreenBarcode = if (barcodeBitmap != null) {
-                    {
-                        val window = (context as? Activity)?.window
-                        val attrs = window?.attributes
-                        if (attrs != null) {
-                            attrs.screenBrightness = 1.0f
-                            window.attributes = attrs
-                        }
-                    }
+                    { showFullscreenBarcode = true }
                 } else {
                     null
+                },
+                onDialNumber = { number ->
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
+                    } catch (e: Exception) {
+                        Toast.makeText(context, "Could not dial number", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onLaunchUrl = { url ->
+                    val normalizedUrl = if (url.startsWith("http://") || url.startsWith("https://")) url else "https://$url"
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(normalizedUrl)))
+                    } catch (e: Exception) {
+                        Toast.makeText(context, "Could not open URL", Toast.LENGTH_SHORT).show()
+                    }
                 },
                 onCopyField = { value, label, sensitive ->
                     SecureClipboardHelper.copy(
@@ -258,6 +317,59 @@ fun ViewDocumentRoute(
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp)
             )
+
+            if (showFullscreenBarcode && barcodeBitmap != null) {
+                DisposableEffect(Unit) {
+                    val window = (context as? Activity)?.window
+                    val previousBrightness = window?.attributes?.screenBrightness ?: -1f
+                    window?.attributes = window?.attributes?.apply { screenBrightness = 1.0f }
+                    onDispose {
+                        window?.attributes = window?.attributes?.apply { screenBrightness = previousBrightness }
+                    }
+                }
+                Dialog(
+                    onDismissRequest = { showFullscreenBarcode = false },
+                    properties = DialogProperties(usePlatformDefaultWidth = false)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black)
+                            .clickable { showFullscreenBarcode = false },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(16.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(300.dp)
+                                    .background(Color.White)
+                                    .padding(16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    bitmap = barcodeBitmap.asImageBitmap(),
+                                    contentDescription = "Full screen barcode",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            record.barcodePayload?.trim()?.takeIf { it.isNotEmpty() }?.let { payload ->
+                                Spacer(modifier = Modifier.height(24.dp))
+                                Text(
+                                    text = payload,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = Color.White,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -300,6 +412,30 @@ private suspend fun deleteLegacyBackingRecord(container: AppContainer, recordId:
                 container.insuranceCardRepository.delete(it)
             }
             container.organizationRepository.deleteAssignment("insurance", key.id)
+        }
+        LegacyRecordRouteResolver.KIND_FINANCIAL -> {
+            container.financialRepository.getAccountById(key.id)?.let {
+                container.financialRepository.deleteAccount(it)
+            }
+            container.organizationRepository.deleteAssignment("financial", key.id)
+        }
+        LegacyRecordRouteResolver.KIND_GIFT_CARD -> {
+            container.giftCardRepository.getGiftCardById(key.id)?.let {
+                container.giftCardRepository.deleteGiftCard(it)
+            }
+            container.organizationRepository.deleteAssignment("giftcard", key.id)
+        }
+        LegacyRecordRouteResolver.KIND_REWARDS -> {
+            container.rewardCardRepository.getRewardCardById(key.id)?.let {
+                container.rewardCardRepository.deleteRewardCard(it)
+            }
+            container.organizationRepository.deleteAssignment("rewards", key.id)
+        }
+        LegacyRecordRouteResolver.KIND_CUSTOM_CARD -> {
+            container.customCardRepository.getCustomCardById(key.id)?.let {
+                container.customCardRepository.deleteCustomCard(it)
+            }
+            container.organizationRepository.deleteAssignment("customcard", key.id)
         }
     }
 }

@@ -34,7 +34,7 @@ data class DocumentExpiryItem(
     val expiryDateStr: String,
     val daysRemaining: Int,
     val status: ExpiryStatus,
-    val navigationRoute: String // e.g. "view_document/legacy:passport:1" or "view_item/{id}"
+    val navigationRoute: String // e.g. "view_document/legacy:passport:1"
 )
 
 class ExpirationsViewModel(
@@ -83,7 +83,7 @@ class ExpirationsViewModel(
         val routes = com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver
         passports.forEach { addItem(it.id, "Passport (${it.countryCode})", it.passportNumber, it.dateOfExpiry, routes.viewRoute(routes.KIND_PASSPORT, it.id)) }
         identities.forEach { addItem(it.id, "Identity Document (${it.type})", it.docNumber, it.expiryDate, routes.viewRoute(routes.KIND_IDENTITY, it.id)) }
-        financials.forEach { addItem(it.id, "${it.institutionName} (${it.type})", it.number, it.expiryDate, "view_item/${it.id}") }
+        financials.forEach { addItem(it.id, "${it.institutionName} (${it.type})", it.number, it.expiryDate, routes.viewRoute(routes.KIND_FINANCIAL, it.id)) }
         greenCards.forEach { addItem(it.id, "Green Card", it.uscisNumber, it.expiryDate, routes.viewRoute(routes.KIND_GREEN_CARD, it.id)) }
         insurances.forEach { addItem(it.id, "Insurance (${it.providerName})", it.policyNumber, it.expiryDate, routes.viewRoute(routes.KIND_INSURANCE, it.id)) }
 

@@ -123,22 +123,34 @@ class AddItemViewModel(
                                         bankBrandColor = bankBrandColor,
                                         holderAddress = holderAddress?.ifBlank { null }
                                 )
-                        if (id > 0) {
+                        val saved = if (id > 0) {
                                 financialRepository.updateAccount(account)
+                                account
                         } else {
-                                financialRepository.insertAccount(account)
+                                val insertedId = financialRepository.insertAccount(account)
+                                account.copy(id = insertedId)
                         }
+                        documentRecordRepository?.upsert(
+                                com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                        .fromFinancialAccount(saved, nowEpochMs())
+                        )
                         scheduleExpirationCheck()
                 }
 
         suspend fun saveFinancialAccount(account: FinancialAccount, folderName: String? = null, tags: List<String> = emptyList()) {
-                        if (account.id > 0) {
+                        val saved = if (account.id > 0) {
                                 financialRepository.updateAccount(account)
                                 saveOrganization("financial", account.id, folderName, tags)
+                                account
                         } else {
                                 val insertedId = financialRepository.insertAccount(account)
                                 saveOrganization("financial", insertedId, folderName, tags)
+                                account.copy(id = insertedId)
                         }
+                        documentRecordRepository?.upsert(
+                                com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                        .fromFinancialAccount(saved, nowEpochMs())
+                        )
                         scheduleExpirationCheck()
                 }
 
@@ -308,13 +320,19 @@ class AddItemViewModel(
         }
 
         suspend fun saveGiftCard(giftCard: GiftCard, folderName: String? = null, tags: List<String> = emptyList()) {
-                        if (giftCard.id > 0) {
+                        val saved = if (giftCard.id > 0) {
                                 giftCardRepository.updateGiftCard(giftCard)
                                 saveOrganization("giftcard", giftCard.id, folderName, tags)
+                                giftCard
                         } else {
                                 val insertedId = giftCardRepository.insertGiftCard(giftCard)
                                 saveOrganization("giftcard", insertedId, folderName, tags)
+                                giftCard.copy(id = insertedId)
                         }
+                        documentRecordRepository?.upsert(
+                                com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                        .fromGiftCard(saved, nowEpochMs())
+                        )
                         scheduleExpirationCheck()
                 }
 
@@ -322,6 +340,7 @@ class AddItemViewModel(
                 viewModelScope.launch { 
                     giftCardRepository.deleteGiftCard(giftCard)
                     organizationRepository.deleteAssignment("giftcard", giftCard.id)
+                    deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_GIFT_CARD, giftCard.id)
                     scheduleExpirationCheck()
                 }
         }
@@ -353,13 +372,19 @@ class AddItemViewModel(
         }
 
         suspend fun saveRewardCard(rewardCard: RewardCard, folderName: String? = null, tags: List<String> = emptyList()) {
-                if (rewardCard.id > 0) {
+                val saved = if (rewardCard.id > 0) {
                         rewardCardRepository.updateRewardCard(rewardCard)
                         saveOrganization("rewards", rewardCard.id, folderName, tags)
+                        rewardCard
                 } else {
                         val insertedId = rewardCardRepository.insertRewardCard(rewardCard)
                         saveOrganization("rewards", insertedId, folderName, tags)
+                        rewardCard.copy(id = insertedId)
                 }
+                documentRecordRepository?.upsert(
+                        com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                .fromRewardCard(saved, nowEpochMs())
+                )
                 scheduleExpirationCheck()
         }
 
@@ -392,13 +417,19 @@ class AddItemViewModel(
         suspend fun getCustomCard(id: Int) = customCardRepository.getCustomCardById(id)
 
         suspend fun saveCustomCard(customCard: com.impactflowlabs.cardkeeper.data.entity.CustomCard, folderName: String? = null, tags: List<String> = emptyList()) {
-                if (customCard.id > 0) {
+                val saved = if (customCard.id > 0) {
                         customCardRepository.updateCustomCard(customCard)
                         saveOrganization("customcard", customCard.id, folderName, tags)
+                        customCard
                 } else {
                         val insertedId = customCardRepository.insertCustomCard(customCard)
                         saveOrganization("customcard", insertedId, folderName, tags)
+                        customCard.copy(id = insertedId)
                 }
+                documentRecordRepository?.upsert(
+                        com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                .fromCustomCard(saved, nowEpochMs())
+                )
                 scheduleExpirationCheck()
         }
 
@@ -406,6 +437,7 @@ class AddItemViewModel(
                 viewModelScope.launch {
                         customCardRepository.deleteCustomCard(customCard)
                         organizationRepository.deleteAssignment("customcard", customCard.id)
+                        deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_CUSTOM_CARD, customCard.id)
                         scheduleExpirationCheck()
                 }
         }

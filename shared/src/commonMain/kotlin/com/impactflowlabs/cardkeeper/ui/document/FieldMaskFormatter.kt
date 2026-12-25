@@ -1,6 +1,8 @@
 package com.impactflowlabs.cardkeeper.ui.document
 
+import com.impactflowlabs.cardkeeper.pack.ALLOWED_DOCUMENT_CATEGORIES
 import com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition
+import com.impactflowlabs.cardkeeper.pack.DocumentTypeDefinition
 import com.impactflowlabs.cardkeeper.pack.RegionPackRegistry
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 
@@ -109,6 +111,116 @@ fun ResolvedDocumentType.groupedFields(): GroupedDocumentFields {
     return GroupedDocumentFields(
         primary = ordered.filter { it.cardFaceSlot == "primary" },
         secondary = ordered.filter { it.cardFaceSlot != "primary" }
+    )
+}
+
+/**
+ * Returns `true` when an undeclared legacy extra field key holds sensitive data
+ * that must stay masked by default and follow biometric reveal rules.
+ */
+fun isSensitiveExtraFieldKey(key: String): Boolean {
+    val normalized = key.trim().lowercase()
+    return normalized in SENSITIVE_EXTRA_KEYS
+}
+
+private val SENSITIVE_EXTRA_KEYS = setOf(
+    "pin",
+    "card_pin",
+    "cvv",
+    "card_number",
+    "account_number",
+    "routing_number",
+    "wire_number",
+    "ifsc_code",
+    "swift_code",
+    "ssn",
+    "uid",
+    "pan_number",
+    "passcode",
+    "secret"
+)
+
+/**
+ * Builds a synthetic [ResolvedDocumentType] for legacy/generic `custom:card` records
+ * using one of the 4 fixed top-level categories without mutating bundled Region Pack manifests.
+ */
+fun customCardDocumentType(category: String): ResolvedDocumentType {
+    val normalizedCategory = category.trim().lowercase()
+    require(normalizedCategory in ALLOWED_DOCUMENT_CATEGORIES) {
+        "Invalid document category '$category'. Allowed: $ALLOWED_DOCUMENT_CATEGORIES"
+    }
+    val definition = DocumentTypeDefinition(
+        typeId = "card",
+        category = normalizedCategory,
+        displayName = "Custom Card",
+        cardColorToken = "slate",
+        captureModes = listOf("photo", "manual"),
+        supportedScans = listOf("photo", "barcode"),
+        fields = listOf(
+            DocumentFieldDefinition(
+                key = "title",
+                label = "Title",
+                required = true,
+                displayOrder = 1,
+                cardFaceSlot = "primary",
+                inputType = "text"
+            ),
+            DocumentFieldDefinition(
+                key = "card_number",
+                label = "Card / Document Number",
+                sensitive = true,
+                maskPattern = "•••• ####",
+                displayOrder = 2,
+                cardFaceSlot = "primary",
+                inputType = "masked_id",
+                quickCopy = true
+            ),
+            DocumentFieldDefinition(
+                key = "category",
+                label = "Category",
+                displayOrder = 3,
+                cardFaceSlot = "secondary",
+                inputType = "text"
+            ),
+            DocumentFieldDefinition(
+                key = "name",
+                label = "Name",
+                displayOrder = 4,
+                cardFaceSlot = "secondary",
+                inputType = "text"
+            ),
+            DocumentFieldDefinition(
+                key = "expiry_date",
+                label = "Expiry Date",
+                displayOrder = 5,
+                cardFaceSlot = "secondary",
+                inputType = "date"
+            ),
+            DocumentFieldDefinition(
+                key = "contact_number",
+                label = "Phone Number",
+                displayOrder = 6,
+                cardFaceSlot = "secondary",
+                inputType = "phone",
+                quickCopy = true
+            ),
+            DocumentFieldDefinition(
+                key = "notes",
+                label = "Notes",
+                displayOrder = 7,
+                cardFaceSlot = "secondary",
+                inputType = "text"
+            )
+        )
+    )
+    return ResolvedDocumentType(
+        packId = "global",
+        packVersion = "1.0.0",
+        qualifiedTypeId = "custom:card",
+        definition = definition,
+        effectiveCaptureModes = definition.captureModes,
+        effectiveSupportedScans = definition.supportedScans,
+        isDegraded = false
     )
 }
 
