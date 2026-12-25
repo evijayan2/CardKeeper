@@ -8,3 +8,9 @@
 
 # Bouncy Castle
 -dontwarn org.bouncycastle.**
+
+# ML Kit / Firebase ComponentRegistrar classes are instantiated reflectively
+# by MlKitComponentDiscoveryService using their no-arg constructor.
+-keep class * implements com.google.firebase.components.ComponentRegistrar {
+    <init>();
+}

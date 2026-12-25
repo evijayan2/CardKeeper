@@ -24,6 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanner
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
@@ -64,6 +67,7 @@ import com.impactflowlabs.cardkeeper.ui.item.forms.rememberPassportFormState
 import com.impactflowlabs.cardkeeper.ui.item.forms.rememberRewardsFormState
 import com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScanMode
 import com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScannerScreen
+import com.impactflowlabs.cardkeeper.ui.scanner.DocumentCameraCaptureScreen
 import com.impactflowlabs.cardkeeper.ui.viewmodel.AddItemViewModel
 import com.impactflowlabs.cardkeeper.ui.viewmodel.AppViewModelProvider
 import com.impactflowlabs.cardkeeper.util.saveImageToInternalStorage
@@ -187,7 +191,9 @@ fun AddItemRoute(
             .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
             .build()
     }
-    val scanner = remember { GmsDocumentScanning.getClient(scannerOptions) }
+    var documentScanner by remember {
+        mutableStateOf<GmsDocumentScanner?>(null)
+    }
     val paymentScanner = remember { PaymentCardScanner(context.applicationContext) }
     val rewardsScanner = remember { RewardsScanner() }
     val identityScanner = remember { IdentityScanner() }
@@ -214,6 +220,7 @@ fun AddItemRoute(
     var scanningBack by remember { mutableStateOf(false) }
     var scanningExtraPage by remember { mutableStateOf(false) }
     var showBarcodeScanner by remember { mutableStateOf(false) }
+    var showDocumentCamera by remember { mutableStateOf(false) }
     var barcodeScanMode by remember { mutableStateOf(BarcodeScanMode.ALL_FORMATS) }
 
     // Scan Processor
@@ -225,6 +232,31 @@ fun AddItemRoute(
             paymentScanner, rewardsScanner, identityScanner, driverLicenseScanner,
             chequeScanner, passportScanner, greenCardScanner, aadharScanner, panCardScanner, insuranceCardScanner
         )
+    }
+
+    val processCapturedBitmap: (android.graphics.Bitmap) -> Unit = { b ->
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val path = saveImageToInternalStorage(context, b, "scan_${System.currentTimeMillis()}")
+            if (scanningExtraPage && (selectedCategory == 2 || selectedCategory == 9)) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    if (selectedCategory == 2) {
+                        passportState.extraImagePaths = passportState.extraImagePaths + path
+                    } else {
+                        customCardState.extraImagePaths = customCardState.extraImagePaths + path
+                    }
+                    scanningExtraPage = false
+                }
+            } else {
+                scanProcessor.process(
+                    bitmap = b, path = path, category = selectedCategory, isBack = scanningBack,
+                    financialState = financialState, rewardsState = rewardsState, identityState = identityState,
+                    passportState = passportState, greenCardState = greenCardState,
+                    aadharCardState = aadharCardState, giftCardState = giftCardState,
+                    panCardState = panCardState, insuranceState = insuranceState,
+                    customCardState = customCardState
+                )
+            }
+        }
     }
 
     // Document Scanner Launcher
@@ -241,29 +273,7 @@ fun AddItemRoute(
                     }
                     val bitmap = BitmapFactory.decodeStream(inputStream, null, options)
                     inputStream?.close()
-
-                    bitmap?.let { b ->
-                        val path = saveImageToInternalStorage(context, b, "scan_${System.currentTimeMillis()}")
-                        if (scanningExtraPage && (selectedCategory == 2 || selectedCategory == 9)) {
-                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                if (selectedCategory == 2) {
-                                    passportState.extraImagePaths = passportState.extraImagePaths + path
-                                } else {
-                                    customCardState.extraImagePaths = customCardState.extraImagePaths + path
-                                }
-                                scanningExtraPage = false
-                            }
-                        } else {
-                            scanProcessor.process(
-                                bitmap = b, path = path, category = selectedCategory, isBack = scanningBack,
-                                financialState = financialState, rewardsState = rewardsState, identityState = identityState,
-                                passportState = passportState, greenCardState = greenCardState,
-                                aadharCardState = aadharCardState, giftCardState = giftCardState,
-                                panCardState = panCardState, insuranceState = insuranceState,
-                                customCardState = customCardState
-                            )
-                        }
-                    }
+                    bitmap?.let(processCapturedBitmap)
                 }
             }
         } else {
@@ -309,28 +319,7 @@ fun AddItemRoute(
                 val bitmap = BitmapFactory.decodeStream(inputStream, null, options)
                 inputStream?.close()
 
-                bitmap?.let { b ->
-                    val path = saveImageToInternalStorage(context, b, "scan_${System.currentTimeMillis()}")
-                    if (scanningExtraPage && (selectedCategory == 2 || selectedCategory == 9)) {
-                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                            if (selectedCategory == 2) {
-                                passportState.extraImagePaths = passportState.extraImagePaths + path
-                            } else {
-                                customCardState.extraImagePaths = customCardState.extraImagePaths + path
-                            }
-                            scanningExtraPage = false
-                        }
-                    } else {
-                        scanProcessor.process(
-                            bitmap = b, path = path, category = selectedCategory, isBack = scanningBack,
-                            financialState = financialState, rewardsState = rewardsState, identityState = identityState,
-                            passportState = passportState, greenCardState = greenCardState,
-                            aadharCardState = aadharCardState, giftCardState = giftCardState,
-                            panCardState = panCardState, insuranceState = insuranceState,
-                            customCardState = customCardState
-                        )
-                    }
-                }
+                bitmap?.let(processCapturedBitmap)
             }
         } ?: run {
             scanningExtraPage = false
@@ -364,33 +353,31 @@ fun AddItemRoute(
 
     val launchDocumentScanner: () -> Unit = {
         requestCameraAndExecute {
-            val act = activity
-            if (act != null) {
-                try {
-                    scanner.getStartScanIntent(act)
-                        .addOnSuccessListener { intentSender ->
-                            (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
-                            scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
-                        }
-                        .addOnFailureListener { e ->
-                            Log.w("AddItemRoute", "Document scanner unavailable on this device/emulator, opening image picker fallback: ${e.message}")
-                            scope.launch {
-                                snackbarHostState.showSnackbar("Document scanner unavailable on this emulator. Opening file picker...")
-                            }
-                            (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
-                            cardImagePickerLauncher.launch("image/*")
-                        }
-                } catch (e: Exception) {
-                    Log.w("AddItemRoute", "Error launching document scanner, opening image picker fallback: ${e.message}")
-                    scope.launch {
-                        snackbarHostState.showSnackbar("Document scanner unavailable on this emulator. Opening file picker...")
-                    }
-                    (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
-                    cardImagePickerLauncher.launch("image/*")
+            val playServicesAvailable =
+                GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) ==
+                    ConnectionResult.SUCCESS
+            if (!playServicesAvailable) {
+                Log.w("AddItemRoute", "Play Services unavailable, opening CameraX fallback")
+                showDocumentCamera = true
+                return@requestCameraAndExecute
+            }
+
+            try {
+                val scanner = documentScanner ?: GmsDocumentScanning.getClient(scannerOptions).also {
+                    documentScanner = it
                 }
-            } else {
-                (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
-                cardImagePickerLauncher.launch("image/*")
+                scanner.getStartScanIntent(activity)
+                    .addOnSuccessListener { intentSender ->
+                        (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
+                        scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+                    }
+                    .addOnFailureListener { e ->
+                        Log.w("AddItemRoute", "Document scanner unavailable, opening CameraX fallback: ${e.javaClass.simpleName}")
+                        showDocumentCamera = true
+                    }
+            } catch (e: Exception) {
+                Log.w("AddItemRoute", "Error launching document scanner, opening CameraX fallback: ${e.javaClass.simpleName}")
+                showDocumentCamera = true
             }
         }
     }
@@ -723,6 +710,30 @@ fun AddItemRoute(
             organizationTags = organizationTagsText,
             onOrganizationTagsChange = { organizationTagsText = it }
         )
+
+        if (showDocumentCamera) {
+            val cameraTitle = when {
+                scanningExtraPage -> "Position the page within the frame"
+                scanningBack -> "Position the back of the card in the frame"
+                else -> "Position the front of the card in the frame"
+            }
+            DocumentCameraCaptureScreen(
+                title = cameraTitle,
+                onImageCaptured = { bitmap ->
+                    showDocumentCamera = false
+                    processCapturedBitmap(bitmap)
+                },
+                onPickFromGallery = {
+                    showDocumentCamera = false
+                    (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
+                    cardImagePickerLauncher.launch("image/*")
+                },
+                onDismiss = {
+                    showDocumentCamera = false
+                    scanningExtraPage = false
+                }
+            )
+        }
 
         if (showBarcodeScanner) {
             BarcodeScannerScreen(
