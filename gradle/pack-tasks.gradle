@@ -34,6 +34,7 @@ def replaceSha256ForFile = { String text, String fileValue, String newHash ->
 def allowedCategories = ['finance', 'identity', 'travel', 'rewards'] as Set
 def allowedSlots = ['primary', 'secondary'] as Set
 def allowedInputTypes = ['text', 'date', 'phone', 'masked_id'] as Set
+def allowedFieldScanActions = ['barcode', 'qr', 'pdf417'] as Set
 def allowedScans = ['photo', 'qr', 'barcode', 'pdf417'] as Set
 def allowedOps = ['crop', 'threshold', 'ocr', 'position_filter', 'regex', 'bin_lookup', 'validate', 'reject_if'] as Set
 def allowedRegions = ['anywhere', 'upper_portion', 'lower_portion'] as Set
@@ -251,6 +252,12 @@ def validateDocument = { String docCtx, Map doc, Set<String> seenTypeIds, List<S
             def inputType = field.inputType?.toString() ?: 'text'
             if (!(inputType in allowedInputTypes)) {
                 errors << "${fCtx}: invalid inputType '${inputType}' for '${key}'. Allowed: ${allowedInputTypes}"
+            }
+            if (field.scanAction != null) {
+                def scanAction = field.scanAction.toString()
+                if (!(scanAction in allowedFieldScanActions)) {
+                    errors << "${fCtx}: invalid scanAction '${scanAction}' for '${key}'. Allowed: ${allowedFieldScanActions}"
+                }
             }
         }
     }

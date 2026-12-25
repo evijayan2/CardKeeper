@@ -30,6 +30,7 @@
       "displayOrder": 2,
       "cardFaceSlot": "primary",
       "inputType": "masked_id",
+      "scanAction": "barcode",
       "quickCopy": true
     },
     {

@@ -44,10 +44,13 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+import com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.pack.loadBundledPackRegistry
 import com.impactflowlabs.cardkeeper.scanning.DynamicDocumentScanner
 import com.impactflowlabs.cardkeeper.ui.common.parseOrganizationTagsInput
+import com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScanMode
+import com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScannerScreen
 import com.impactflowlabs.cardkeeper.ui.scanner.DocumentCameraCaptureScreen
 import com.impactflowlabs.cardkeeper.util.saveImageToInternalStorage
 import kotlinx.coroutines.Dispatchers
@@ -98,6 +101,8 @@ fun DynamicAddDocumentRoute(
     }
     var frontImagePath by remember(existingRecord?.id) { mutableStateOf(existingRecord?.frontImageRef) }
     var backImagePath by remember(existingRecord?.id) { mutableStateOf(existingRecord?.backImageRef) }
+    var barcodePayload by remember(existingRecord?.id) { mutableStateOf(existingRecord?.barcodePayload) }
+    var barcodeFormat by remember(existingRecord?.id) { mutableStateOf(existingRecord?.barcodeFormat) }
     var organizationFolder by remember(existingRecord?.id) {
         mutableStateOf(existingRecord?.folderName.orEmpty())
     }
@@ -112,6 +117,8 @@ fun DynamicAddDocumentRoute(
     var isScanning by remember { mutableStateOf(false) }
     var scanningBack by remember { mutableStateOf(false) }
     var showDocumentCamera by remember { mutableStateOf(false) }
+    var activeScanField by remember { mutableStateOf<DocumentFieldDefinition?>(null) }
+    var activeBarcodeFieldKey by remember(existingRecord?.id) { mutableStateOf<String?>(null) }
     var documentScanner by remember { mutableStateOf<GmsDocumentScanner?>(null) }
 
     val dynamicScanner = remember(context) { DynamicDocumentScanner(context.applicationContext) }
@@ -277,6 +284,8 @@ fun DynamicAddDocumentRoute(
             fieldsJson = DocumentRecord.encodeFields(fieldValues),
             frontImageRef = frontImagePath,
             backImageRef = backImagePath,
+            barcodePayload = barcodePayload,
+            barcodeFormat = barcodeFormat,
             folderName = normalizedFolder,
             tagsJson = encodedTags,
             createdAt = existingRecord?.createdAt ?: now,
@@ -329,9 +338,15 @@ fun DynamicAddDocumentRoute(
                     docType = docType,
                     fieldValues = fieldValues,
                     onFieldChange = { key, value ->
+                        val previousValue = fieldValues[key]
                         fieldValues = fieldValues + (key to value)
                         if (key in validationErrors && value.isNotBlank()) {
                             validationErrors = validationErrors - key
+                        }
+                        val isScannableField = docType.definition.fields.any { it.key == key && it.scanAction != null }
+                        if (isScannableField && (activeBarcodeFieldKey == key || barcodePayload == null || barcodePayload == previousValue)) {
+                            barcodePayload = value.trim().takeIf { it.isNotEmpty() }
+                            activeBarcodeFieldKey = key
                         }
                     },
                     onScanFront = { launchScan(false) },
@@ -352,9 +367,28 @@ fun DynamicAddDocumentRoute(
                     onOrganizationFolderChange = { organizationFolder = it },
                     organizationTags = organizationTagsText,
                     onOrganizationTagsChange = { organizationTagsText = it },
+                    onScanField = { field -> activeScanField = field },
                     modifier = Modifier.padding(padding)
                 )
             }
+        }
+
+        activeScanField?.let { field ->
+            BarcodeScannerScreen(
+                mode = resolveBarcodeScanMode(field.scanAction),
+                onBarcodeScanned = { scannedData, format, _ ->
+                    activeScanField = null
+                    val payload = scannedData.trim()
+                    if (payload.isNotEmpty()) {
+                        fieldValues = fieldValues + (field.key to payload)
+                        validationErrors = validationErrors - field.key
+                        barcodePayload = payload
+                        barcodeFormat = format.toString()
+                        activeBarcodeFieldKey = field.key
+                    }
+                },
+                onDismiss = { activeScanField = null }
+            )
         }
 
         if (showDocumentCamera) {
@@ -371,6 +405,12 @@ fun DynamicAddDocumentRoute(
             )
         }
     }
+}
+
+internal fun resolveBarcodeScanMode(scanAction: String?): BarcodeScanMode = when (scanAction) {
+    "qr" -> BarcodeScanMode.QR_CODE
+    "pdf417" -> BarcodeScanMode.PDF417
+    else -> BarcodeScanMode.ALL_FORMATS
 }
 
 private fun buildDisplayTitle(

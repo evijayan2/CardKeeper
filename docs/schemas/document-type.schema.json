@@ -202,6 +202,17 @@
           ],
           "default": "text"
         },
+        "scanAction": {
+          "type": ["string", "null"],
+          "enum": [
+            "barcode",
+            "qr",
+            "pdf417",
+            null
+          ],
+          "default": null,
+          "description": "Optional field-level scanner button mode (barcode, qr, or pdf417)."
+        },
         "quickCopy": {
           "type": "boolean",
           "default": false

@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -66,7 +67,8 @@ fun DynamicDocumentForm(
     organizationFolder: String = "",
     onOrganizationFolderChange: (String) -> Unit = {},
     organizationTags: String = "",
-    onOrganizationTagsChange: (String) -> Unit = {}
+    onOrganizationTagsChange: (String) -> Unit = {},
+    onScanField: ((DocumentFieldDefinition) -> Unit)? = null
 ) {
     val orderedFields = remember(docType) { docType.orderedFields() }
     val regionTag = remember(docType.countryCode, docType.packId) {
@@ -155,6 +157,9 @@ fun DynamicDocumentForm(
                                 visibleSensitiveKeys + field.key
                             }
                         },
+                        onScanField = onScanField?.takeIf { field.scanAction != null }?.let { handler ->
+                            { handler(field) }
+                        },
                         onValueChange = { onFieldChange(field.key, it) }
                     )
                 }
@@ -193,6 +198,7 @@ private fun DynamicFormFieldInput(
     errorText: String?,
     isRevealed: Boolean,
     onToggleReveal: () -> Unit,
+    onScanField: (() -> Unit)? = null,
     onValueChange: (String) -> Unit
 ) {
     val labelText = buildString {
@@ -209,6 +215,11 @@ private fun DynamicFormFieldInput(
         PasswordVisualTransformation()
     } else {
         VisualTransformation.None
+    }
+    val scanDescription = when (field.scanAction) {
+        "qr" -> "Scan QR code"
+        "pdf417" -> "Scan PDF417 barcode"
+        else -> "Scan barcode"
     }
 
     OutlinedTextField(
@@ -229,17 +240,46 @@ private fun DynamicFormFieldInput(
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         visualTransformation = visualTransformation,
-        trailingIcon = if (field.sensitive) {
-            {
-                IconButton(onClick = onToggleReveal) {
-                    Icon(
-                        imageVector = if (isRevealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                        contentDescription = if (isRevealed) "Hide value" else "Show value"
-                    )
+        trailingIcon = when {
+            field.sensitive && onScanField != null -> {
+                {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onToggleReveal) {
+                            Icon(
+                                imageVector = if (isRevealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = if (isRevealed) "Hide value" else "Show value"
+                            )
+                        }
+                        IconButton(onClick = onScanField) {
+                            Icon(
+                                imageVector = Icons.Filled.PhotoCamera,
+                                contentDescription = scanDescription
+                            )
+                        }
+                    }
                 }
             }
-        } else {
-            null
+            field.sensitive -> {
+                {
+                    IconButton(onClick = onToggleReveal) {
+                        Icon(
+                            imageVector = if (isRevealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                            contentDescription = if (isRevealed) "Hide value" else "Show value"
+                        )
+                    }
+                }
+            }
+            onScanField != null -> {
+                {
+                    IconButton(onClick = onScanField) {
+                        Icon(
+                            imageVector = Icons.Filled.PhotoCamera,
+                            contentDescription = scanDescription
+                        )
+                    }
+                }
+            }
+            else -> null
         },
         modifier = Modifier.fillMaxWidth()
     )

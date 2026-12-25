@@ -273,4 +273,44 @@ class RegionPackTest {
         assertEquals(CURRENT_SCHEMA_VERSION, spec.schemaVersion)
         assertTrue(spec.extractions.containsKey("card_number"))
     }
+
+    @Test
+    fun `field scanAction defaults to null, accepts allowed modes, and rejects invalid values`() {
+        val defaultDoc = RegionPackParser.parseDocumentType(
+            "global",
+            """
+            {
+              "typeId": "rewards_sample",
+              "category": "rewards",
+              "displayName": "Rewards Sample",
+              "fields": [
+                { "key": "name", "label": "Program Name" },
+                { "key": "barcode_value", "label": "Member Number", "scanAction": "barcode" },
+                { "key": "qr_value", "label": "QR Code", "scanAction": "qr" },
+                { "key": "license_data", "label": "PDF417", "scanAction": "pdf417" }
+              ]
+            }
+            """.trimIndent()
+        )
+        assertNull(defaultDoc.fields[0].scanAction)
+        assertEquals("barcode", defaultDoc.fields[1].scanAction)
+        assertEquals("qr", defaultDoc.fields[2].scanAction)
+        assertEquals("pdf417", defaultDoc.fields[3].scanAction)
+
+        assertFailsWith<PackValidationException> {
+            RegionPackParser.parseDocumentType(
+                "global",
+                """
+                {
+                  "typeId": "bad_scan",
+                  "category": "rewards",
+                  "displayName": "Bad Scan",
+                  "fields": [
+                    { "key": "barcode_value", "label": "Code", "scanAction": "nfc" }
+                  ]
+                }
+                """.trimIndent()
+            )
+        }
+    }
 }

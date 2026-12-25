@@ -38,4 +38,14 @@ class ViewItemScreenKtTest {
         assertThat(mapToZXingFormat(Barcode.FORMAT_AZTEC)).isEqualTo(BarcodeFormat.AZTEC)
         assertThat(mapToZXingFormat(Barcode.FORMAT_UNKNOWN)).isEqualTo(BarcodeFormat.CODE_128)
     }
+
+    @Test
+    fun `barcodeDimensionsForFormat uses square dimensions for 2D square codes`() {
+        assertThat(barcodeDimensionsForFormat(BarcodeFormat.QR_CODE)).isEqualTo(512 to 512)
+        assertThat(barcodeDimensionsForFormat(BarcodeFormat.AZTEC)).isEqualTo(512 to 512)
+        assertThat(barcodeDimensionsForFormat(BarcodeFormat.DATA_MATRIX)).isEqualTo(512 to 512)
+        assertThat(barcodeDimensionsForFormat(BarcodeFormat.CODE_128)).isEqualTo(600 to 300)
+        assertThat(barcodeDimensionsForFormat(BarcodeFormat.EAN_13)).isEqualTo(600 to 300)
+        assertThat(barcodeDimensionsForFormat(BarcodeFormat.PDF_417)).isEqualTo(600 to 300)
+    }
 }

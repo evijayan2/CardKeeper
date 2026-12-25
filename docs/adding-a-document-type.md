@@ -68,6 +68,7 @@ Minimal manual/barcode template:
   - Mark private identifiers `"sensitive": true` and set `"maskPattern"` (e.g., `"***-**-####"`).
   - `cardFaceSlot`: `"primary"` or `"secondary"`.
   - `inputType`: `"text"`, `"date"`, `"phone"`, or `"masked_id"`.
+  - `scanAction` (optional): `"barcode"`, `"qr"`, or `"pdf417"` to show a field-level scanner icon button in the dynamic form.
 - **`supportedScans`**: `"photo"`, `"qr"`, `"barcode"`, `"pdf417"`.
 - **`extractions`** (optional, for `mlkit_text` OCR):
   - Supported `op` values: `crop`, `threshold`, `ocr`, `position_filter`, `regex`, `bin_lookup`, `validate`, `reject_if`.

@@ -18,6 +18,9 @@ val ALLOWED_CARD_FACE_SLOTS: Set<String> = setOf("primary", "secondary")
 /** Supported declarative input types for dynamic form rendering. */
 val ALLOWED_INPUT_TYPES: Set<String> = setOf("text", "date", "phone", "masked_id")
 
+/** Supported optional field-level scanner actions for dynamic form rendering. */
+val ALLOWED_FIELD_SCAN_ACTIONS: Set<String> = setOf("barcode", "qr", "pdf417")
+
 /** Exception thrown when a Region Pack manifest fails structural or policy validation. */
 class PackValidationException(
     message: String,
@@ -133,6 +136,7 @@ data class DocumentFieldDefinition(
     val displayOrder: Int = 0,
     val cardFaceSlot: String = "secondary",
     val inputType: String = "text",
+    val scanAction: String? = null,
     val quickCopy: Boolean = false
 ) {
     /** Returns the localized field label for [localeTag] with fallback. */
@@ -280,6 +284,11 @@ object RegionPackParser {
             if (field.inputType !in ALLOWED_INPUT_TYPES) {
                 throw PackValidationException(
                     "Invalid inputType '${field.inputType}' for field '${field.key}' in '$packId:${doc.typeId}'."
+                )
+            }
+            if (field.scanAction != null && field.scanAction !in ALLOWED_FIELD_SCAN_ACTIONS) {
+                throw PackValidationException(
+                    "Invalid scanAction '${field.scanAction}' for field '${field.key}' in '$packId:${doc.typeId}'."
                 )
             }
         }

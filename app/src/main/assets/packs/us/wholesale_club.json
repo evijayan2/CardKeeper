@@ -28,6 +28,7 @@
       "displayOrder": 2,
       "cardFaceSlot": "primary",
       "inputType": "text",
+      "scanAction": "barcode",
       "quickCopy": true
     }
   ]

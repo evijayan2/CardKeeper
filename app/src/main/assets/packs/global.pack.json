@@ -20,11 +20,11 @@
     },
     {
       "file": "global/rewards_card.json",
-      "sha256": "sha256-0ff572219e4dcfb70532d6b362589fffe1703fdfa0536701c09531471e4cb763"
+      "sha256": "sha256-2df762780da2d257284645519b52c3575fb16956d3cffe91f2254a4f4ed1d436"
     },
     {
       "file": "global/gift_card.json",
-      "sha256": "sha256-186df4cf31a27c0b29c53abef80e12aa0f102442f9723f8ac1ceaf52ac9469fc"
+      "sha256": "sha256-e545eef1ddfa3e983c23d5218253e9cf62592cce3f7d10bb0a0b01aea4f56592"
     },
     {
       "file": "global/cheque.json",

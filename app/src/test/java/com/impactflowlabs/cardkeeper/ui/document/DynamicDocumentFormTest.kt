@@ -86,4 +86,38 @@ class DynamicDocumentFormTest {
         )
         assertThat(frontOnlyDoc.hasBackSide).isFalse()
     }
+
+    @Test
+    fun `resolveBarcodeScanMode maps scanAction to expected scanner mode`() {
+        assertThat(resolveBarcodeScanMode("qr"))
+            .isEqualTo(com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScanMode.QR_CODE)
+        assertThat(resolveBarcodeScanMode("pdf417"))
+            .isEqualTo(com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScanMode.PDF417)
+        assertThat(resolveBarcodeScanMode("barcode"))
+            .isEqualTo(com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScanMode.ALL_FORMATS)
+        assertThat(resolveBarcodeScanMode(null))
+            .isEqualTo(com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScanMode.ALL_FORMATS)
+    }
+
+    @Test
+    fun `bundled rewards types declare field-level barcode scanAction`() {
+        val packsDir = java.io.File("src/main/assets/packs")
+        val rewards = com.impactflowlabs.cardkeeper.pack.RegionPackParser.parseDocumentType(
+            "global",
+            java.io.File(packsDir, "global/rewards_card.json").readText(Charsets.UTF_8)
+        )
+        val wholesale = com.impactflowlabs.cardkeeper.pack.RegionPackParser.parseDocumentType(
+            "us",
+            java.io.File(packsDir, "us/wholesale_club.json").readText(Charsets.UTF_8)
+        )
+        val gift = com.impactflowlabs.cardkeeper.pack.RegionPackParser.parseDocumentType(
+            "global",
+            java.io.File(packsDir, "global/gift_card.json").readText(Charsets.UTF_8)
+        )
+
+        assertThat(rewards.fields.first { it.key == "barcode_value" }.scanAction).isEqualTo("barcode")
+        assertThat(wholesale.fields.first { it.key == "barcode_value" }.scanAction).isEqualTo("barcode")
+        assertThat(gift.fields.first { it.key == "card_number" }.scanAction).isEqualTo("barcode")
+        assertThat(gift.fields.first { it.key == "card_number" }.sensitive).isTrue()
+    }
 }
