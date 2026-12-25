@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,9 +27,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,8 +41,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentTypeMapper
+import com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver
+import com.impactflowlabs.cardkeeper.di.AppContainer
 import com.impactflowlabs.cardkeeper.pack.RegionPackLoader
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.pipeline.CURRENT_SCHEMA_VERSION
@@ -46,26 +55,47 @@ import com.impactflowlabs.cardkeeper.ui.item.generateBarcodeBitmap
 import com.impactflowlabs.cardkeeper.util.BiometricAuthHelper
 import com.impactflowlabs.cardkeeper.util.ItemShareUtils
 import com.impactflowlabs.cardkeeper.util.SecureClipboardHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
  * Unified schema-driven detail route (`view_document/{recordId}`) backed by
  * [DynamicDocumentDetailView] and `DocumentRecordRepository` (`KARDS-217`).
+ * Supports Edit navigation, legacy-table delete sync, front/back images, QR/barcodes,
+ * PDF sharing, and biometric reveal.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ViewDocumentRoute(
     recordId: String,
-    navigateBack: () -> Unit
+    navigateBack: () -> Unit,
+    onEditRoute: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
     val localeTag = remember { Locale.getDefault().toLanguageTag() }
-    val repository = remember(context) {
-        runCatching {
-            (context.applicationContext as CardKeeperApplication).container.documentRecordRepository
-        }.getOrNull()
+    val container = remember(context) {
+        runCatching { (context.applicationContext as CardKeeperApplication).container }.getOrNull()
     }
-    val record = remember(repository, recordId) { repository?.getById(recordId) }
+    val repository = container?.documentRecordRepository
+    var reloadTick by remember { mutableIntStateOf(0) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                reloadTick += 1
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val record = remember(repository, recordId, reloadTick) { repository?.getById(recordId) }
+    val editRoute = remember(recordId) { LegacyRecordRouteResolver.editRouteFor(recordId) }
     val resolvedType = remember(context, record?.packId, record?.qualifiedTypeId) {
         val target = record ?: return@remember null
         runCatching {
@@ -100,9 +130,14 @@ fun ViewDocumentRoute(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        repository.deleteById(record.id)
                         showDeleteConfirmation = false
-                        navigateBack()
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                repository.deleteById(record.id)
+                                deleteLegacyBackingRecord(container, record.id)
+                            }
+                            navigateBack()
+                        }
                     }
                 ) { Text("Delete") }
             },
@@ -131,6 +166,11 @@ fun ViewDocumentRoute(
                             )
                         }) {
                             Icon(Icons.Default.Share, contentDescription = "Share as PDF")
+                        }
+                    }
+                    if (record != null && editRoute != null && onEditRoute != null) {
+                        IconButton(onClick = { onEditRoute(editRoute) }) {
+                            Icon(Icons.Filled.Edit, contentDescription = "Edit")
                         }
                     }
                     if (record != null && repository != null) {
@@ -163,6 +203,8 @@ fun ViewDocumentRoute(
                 docType = resolvedType,
                 fieldValues = fields,
                 localeTag = localeTag,
+                frontImagePath = record.frontImageRef,
+                backImagePath = record.backImageRef,
                 barcodeContent = barcodeBitmap?.let { bmp ->
                     {
                         Image(
@@ -216,6 +258,48 @@ fun ViewDocumentRoute(
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp)
             )
+        }
+    }
+}
+
+private suspend fun deleteLegacyBackingRecord(container: AppContainer, recordId: String) {
+    val key = LegacyRecordRouteResolver.parse(recordId) ?: return
+    when (key.kind) {
+        LegacyRecordRouteResolver.KIND_IDENTITY -> {
+            container.identityRepository.getDocumentById(key.id)?.let {
+                container.identityRepository.deleteDocument(it)
+            }
+            container.organizationRepository.deleteAssignment("identity", key.id)
+        }
+        LegacyRecordRouteResolver.KIND_PASSPORT -> {
+            container.passportRepository.getPassport(key.id).firstOrNull()?.let {
+                container.passportRepository.delete(it)
+            }
+            container.organizationRepository.deleteAssignment("passport", key.id)
+        }
+        LegacyRecordRouteResolver.KIND_GREEN_CARD -> {
+            container.greenCardRepository.getGreenCard(key.id).firstOrNull()?.let {
+                container.greenCardRepository.delete(it)
+            }
+            container.organizationRepository.deleteAssignment("greencard", key.id)
+        }
+        LegacyRecordRouteResolver.KIND_AADHAAR -> {
+            container.aadharCardRepository.getAadharCard(key.id).firstOrNull()?.let {
+                container.aadharCardRepository.delete(it)
+            }
+            container.organizationRepository.deleteAssignment("aadhar", key.id)
+        }
+        LegacyRecordRouteResolver.KIND_PAN -> {
+            container.panCardRepository.getPanCard(key.id).firstOrNull()?.let {
+                container.panCardRepository.delete(it)
+            }
+            container.organizationRepository.deleteAssignment("pancard", key.id)
+        }
+        LegacyRecordRouteResolver.KIND_INSURANCE -> {
+            container.insuranceCardRepository.getInsuranceCard(key.id).firstOrNull()?.let {
+                container.insuranceCardRepository.delete(it)
+            }
+            container.organizationRepository.deleteAssignment("insurance", key.id)
         }
     }
 }

@@ -1,12 +1,12 @@
 package com.impactflowlabs.cardkeeper.ui.home
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,7 +29,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -72,6 +72,7 @@ fun HomeScreen(
     onCopyContent: (String) -> Unit,
     initialTab: Int? = null,
     enabledPackIds: Set<String>? = null,
+    packCountriesByPackId: Map<String, String> = emptyMap(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val bankAccounts by viewModel.bankAccounts.collectAsState()
@@ -86,6 +87,7 @@ fun HomeScreen(
     val customCards by viewModel.customCards.collectAsState()
     val expiringSoonItems by viewModel.expiringSoonItems.collectAsState()
     val organizationAssignments by viewModel.organizationAssignments.collectAsState()
+    var selectedRegionCode by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedFolder by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
     var isBannerDismissed by remember(expiringSoonItems) { mutableStateOf(false) }
@@ -99,31 +101,67 @@ fun HomeScreen(
     }
 
     val tabs = listOf("Finance", "Identity", "Travel", "Rewards")
+    val availableRegions = remember(
+        identityState,
+        greenCardState,
+        aadharCardState,
+        panCardState,
+        insuranceCards,
+        passportState,
+        packCountriesByPackId
+    ) {
+        collectAvailableRegionTags(
+            identityDocuments = identityState,
+            greenCards = greenCardState,
+            aadharCards = aadharCardState,
+            panCards = panCardState,
+            insuranceCards = insuranceCards,
+            passports = passportState,
+            packCountriesByPackId = packCountriesByPackId
+        )
+    }
     val availableFolders = organizationAssignments.mapNotNull { it.folderName }.distinct().sorted()
     val availableTags = organizationAssignments.flatMap { it.tags }.distinct().sorted()
-    val hasActiveOrganizationFilter = selectedFolder != null || selectedTag != null
+    val hasActiveOrganizationFilter =
+        selectedRegionCode != null || selectedFolder != null || selectedTag != null
 
-    LaunchedEffect(availableFolders, availableTags) {
+    LaunchedEffect(availableRegions, availableFolders, availableTags) {
+        if (selectedRegionCode != null && availableRegions.none { it.code == selectedRegionCode }) {
+            selectedRegionCode = null
+        }
         if (selectedFolder !in availableFolders) selectedFolder = null
         if (selectedTag !in availableTags) selectedTag = null
     }
 
-    fun matches(itemType: String, itemId: Int): Boolean {
+    fun matches(itemType: String, itemId: Int, region: String? = null): Boolean {
         val assignment = organizationAssignments.firstOrNull {
             it.itemType == itemType && it.itemId == itemId
         }
+        val regionMatches = matchesRegionFilter(selectedRegionCode, region)
         val folderMatches = selectedFolder == null || assignment?.folderName == selectedFolder
         val tagMatches = selectedTag == null || assignment?.tags?.contains(selectedTag) == true
-        return folderMatches && tagMatches
+        return regionMatches && folderMatches && tagMatches
     }
 
     val filteredBankAccounts = bankAccounts.filter { matches("financial", it.id) }
-    val filteredIdentity = identityState.filter { matches("identity", it.id) }
-    val filteredGreenCards = greenCardState.filter { matches("greencard", it.id) }
-    val filteredAadharCards = aadharCardState.filter { matches("aadhar", it.id) }
-    val filteredPanCards = panCardState.filter { matches("pancard", it.id) }
-    val filteredInsuranceCards = insuranceCards.filter { matches("insurance", it.id) }
-    val filteredPassports = passportState.filter { matches("passport", it.id) }
+    val filteredIdentity = identityState.filter { matches("identity", it.id, it.country) }
+    val greenCardRegion = remember(packCountriesByPackId) {
+        com.impactflowlabs.cardkeeper.ui.common.resolveRegionForLegacyType("GREEN_CARD", packCountriesByPackId)
+    }
+    val aadharRegion = remember(packCountriesByPackId) {
+        com.impactflowlabs.cardkeeper.ui.common.resolveRegionForLegacyType("AADHAR", packCountriesByPackId)
+    }
+    val panRegion = remember(packCountriesByPackId) {
+        com.impactflowlabs.cardkeeper.ui.common.resolveRegionForLegacyType("PAN", packCountriesByPackId)
+    }
+    val insuranceRegion = remember(packCountriesByPackId) {
+        com.impactflowlabs.cardkeeper.ui.common.resolveRegionForLegacyType("INSURANCE", packCountriesByPackId)
+    }
+    val filteredGreenCards = greenCardState.filter { matches("greencard", it.id, greenCardRegion) }
+    val filteredAadharCards = aadharCardState.filter { matches("aadhar", it.id, aadharRegion) }
+    val filteredPanCards = panCardState.filter { matches("pancard", it.id, panRegion) }
+    val filteredInsuranceCards = insuranceCards.filter { matches("insurance", it.id, insuranceRegion) }
+    val filteredPassports = passportState.filter { matches("passport", it.id, it.countryCode) }
     val filteredRewards = rewardsCards.filter { matches("rewards", it.id) }
     val filteredGiftCards = giftCards.filter { matches("giftcard", it.id) }
     val filteredCustomCards = customCards.filter { matches("customcard", it.id) }
@@ -202,17 +240,31 @@ fun HomeScreen(
                 }
             }
 
-            if (availableFolders.isNotEmpty() || availableTags.isNotEmpty()) {
+            if (availableRegions.isNotEmpty() || availableFolders.isNotEmpty() || availableTags.isNotEmpty()) {
                 Row(
                     modifier = Modifier
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     FilterChip(
-                        selected = selectedFolder == null && selectedTag == null,
-                        onClick = { selectedFolder = null; selectedTag = null },
+                        selected = !hasActiveOrganizationFilter,
+                        onClick = {
+                            selectedRegionCode = null
+                            selectedFolder = null
+                            selectedTag = null
+                        },
                         label = { Text("All") }
                     )
+                    availableRegions.forEach { region ->
+                        FilterChip(
+                            selected = selectedRegionCode == region.code,
+                            onClick = {
+                                selectedRegionCode = if (selectedRegionCode == region.code) null else region.code
+                            },
+                            label = { Text(region.label) },
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
                     availableFolders.forEach { folder ->
                         FilterChip(
                             selected = selectedFolder == folder,
@@ -304,7 +356,8 @@ fun HomeScreen(
                             onPanCardClick = navigateToPanCardView,
                             onInsuranceCardClick = navigateToInsuranceView,
                             customCards = customForIdentity,
-                            onCustomCardClick = navigateToCustomCardView
+                            onCustomCardClick = navigateToCustomCardView,
+                            packCountriesByPackId = packCountriesByPackId
                         )
                     }
                 }

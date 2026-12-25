@@ -56,6 +56,7 @@ fun FallbackPasswordDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                val textFieldColors = settingsTextFieldColors()
                 OutlinedTextField(
                     value = password,
                     onValueChange = {
@@ -73,6 +74,7 @@ fun FallbackPasswordDialog(
                             )
                         }
                     },
+                    colors = textFieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -84,6 +86,7 @@ fun FallbackPasswordDialog(
                     label = { Text("Confirm Password") },
                     singleLine = true,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    colors = textFieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
                 errorMessage?.let { msg ->

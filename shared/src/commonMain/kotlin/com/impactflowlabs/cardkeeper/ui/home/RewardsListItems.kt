@@ -7,12 +7,16 @@ import androidx.compose.runtime.Composable
 import com.impactflowlabs.cardkeeper.data.entity.GiftCard
 import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
 import com.impactflowlabs.cardkeeper.data.entity.RewardCard
+import com.impactflowlabs.cardkeeper.ui.common.RegionTag
 import com.impactflowlabs.cardkeeper.ui.common.VaultListItem
 import com.impactflowlabs.cardkeeper.ui.common.formatVaultLastFour
-import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
 
 @Composable
-fun InsuranceCardItem(card: InsuranceCard, onItemClick: (Int) -> Unit) {
+fun InsuranceCardItem(
+    card: InsuranceCard,
+    onItemClick: (Int) -> Unit,
+    regionTag: RegionTag? = null
+) {
     val maskedPolicy = formatVaultLastFour(card.policyNumber)
     val subtitle = listOfNotNull(
         card.type.name.lowercase().replaceFirstChar { it.uppercase() },
@@ -26,7 +30,7 @@ fun InsuranceCardItem(card: InsuranceCard, onItemClick: (Int) -> Unit) {
         fallbackIcon = Icons.Filled.MedicalServices,
         iconContentDescription = "${card.providerName} ${card.type.name} insurance card",
         imagePath = card.frontImagePath,
-        regionTag = resolveRegionTag("us"),
+        regionTag = regionTag,
         onClick = { onItemClick(card.id) },
         trailingBadge = { ExpirationBadge(expiryDateStr = card.expiryDate) }
     )

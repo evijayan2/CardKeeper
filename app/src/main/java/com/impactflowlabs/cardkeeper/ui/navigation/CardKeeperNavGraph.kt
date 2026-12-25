@@ -15,8 +15,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver
 import com.impactflowlabs.cardkeeper.ui.item.AddItemRoute
-import com.impactflowlabs.cardkeeper.ui.item.ViewIdentityRoute
 import kotlinx.coroutines.launch
 
 object CardKeeperDestinations {
@@ -25,11 +25,6 @@ object CardKeeperDestinations {
             "add_item?category={category}&itemId={itemId}&initialType={initialType}" // Support
     // params
     const val VIEW_ITEM_ROUTE = "view_item/{accountId}"
-    const val VIEW_IDENTITY_ROUTE = "view_identity/{documentId}"
-    const val VIEW_PASSPORT_ROUTE = "view_passport/{passportId}"
-    const val VIEW_GREEN_CARD_ROUTE = "view_greencard/{gcId}"
-    const val VIEW_AADHAR_ROUTE = "view_aadhar/{aadharId}"
-    const val VIEW_PAN_CARD_ROUTE = "view_pancard/{panCardId}"
     const val VIEW_GIFT_CARD_ROUTE = "view_gift_card/{giftCardId}"
     const val VIEW_CUSTOM_CARD_ROUTE = "view_custom_card/{customCardId}"
     const val VIEW_REWARDS_ROUTE = "view_rewards/{accountId}"
@@ -58,6 +53,7 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val homeViewModel: com.impactflowlabs.cardkeeper.ui.viewmodel.HomeViewModel = androidx.lifecycle.viewmodel.compose.viewModel(factory = com.impactflowlabs.cardkeeper.ui.viewmodel.AppViewModelProvider.Factory)
             val context = androidx.compose.ui.platform.LocalContext.current
             val enabledPackIds = com.impactflowlabs.cardkeeper.pack.rememberEnabledRegionPackIds(context)
+            val packCountriesByPackId = com.impactflowlabs.cardkeeper.pack.rememberPackCountriesByPackId(context)
             val snackbarHostState = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
             val scope = androidx.compose.runtime.rememberCoroutineScope()
 
@@ -84,6 +80,7 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         viewModel = homeViewModel,
                         initialTab = if (targetTab >= 0) targetTab else null,
                         enabledPackIds = enabledPackIds,
+                        packCountriesByPackId = packCountriesByPackId,
                         snackbarHostState = snackbarHostState,
                         onCopyContent = { text ->
                             com.impactflowlabs.cardkeeper.util.SecureClipboardHelper.copy(
@@ -98,19 +95,29 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         },
                         navigateToItemView = { itemId -> navController.navigate("view_item/$itemId") },
                         navigateToIdentityView = { docId ->
-                            navController.navigate("view_identity/$docId")
+                            navController.navigate(
+                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_IDENTITY, docId)
+                            )
                         },
                         navigateToPassportView = { passportId ->
-                            navController.navigate("view_passport/$passportId")
+                            navController.navigate(
+                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_PASSPORT, passportId)
+                            )
                         },
                         navigateToGreenCardView = { gcId ->
-                            navController.navigate("view_greencard/$gcId")
+                            navController.navigate(
+                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_GREEN_CARD, gcId)
+                            )
                         },
                         navigateToAadharView = { aadharId ->
-                            navController.navigate("view_aadhar/$aadharId")
+                            navController.navigate(
+                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_AADHAAR, aadharId)
+                            )
                         },
                         navigateToPanCardView = { panCardId ->
-                            navController.navigate("view_pancard/$panCardId")
+                            navController.navigate(
+                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_PAN, panCardId)
+                            )
                         },
                         navigateToGiftCardView = { giftCardId ->
                             navController.navigate("view_gift_card/$giftCardId")
@@ -119,7 +126,9 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                             navController.navigate("view_rewards/$accountId")
                         },
                         navigateToInsuranceView = { cardId ->
-                            navController.navigate("view_insurance/$cardId")
+                            navController.navigate(
+                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_INSURANCE, cardId)
+                            )
                         },
                         navigateToCustomCardView = { customCardId ->
                             navController.navigate("view_custom_card/$customCardId")
@@ -143,12 +152,12 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         val route =
                                 when (type) {
                                     "Finance" -> "view_item/$id"
-                                    "Identity" -> "view_identity/$id"
-                                    "Passport" -> "view_passport/$id"
-                                    "Green Card" -> "view_greencard/$id"
-                                    "Aadhar" -> "view_aadhar/$id"
-                                    "PAN" -> "view_pancard/$id"
-                                    "PAN Card" -> "view_pancard/$id"
+                                    "Identity" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_IDENTITY, id)
+                                    "Passport" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_PASSPORT, id)
+                                    "Green Card" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_GREEN_CARD, id)
+                                    "Aadhar" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_AADHAAR, id)
+                                    "PAN", "PAN Card" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_PAN, id)
+                                    "Insurance" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_INSURANCE, id)
                                     "Gift Card" -> "view_gift_card/$id"
                                     "Custom" -> "view_custom_card/$id"
 
@@ -165,8 +174,11 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val context = LocalContext.current
             val scope = androidx.compose.runtime.rememberCoroutineScope()
             
-            // State to hold password temporarily during file picker interaction
+            // State to hold password temporarily during export file picker interaction
             val currentPassword = remember { mutableStateOf<String?>(null) }
+            // State to hold selected backup file while prompting for import password
+            val pendingImportUri = remember { mutableStateOf<android.net.Uri?>(null) }
+            val importErrorMessage = remember { mutableStateOf<String?>(null) }
             val pendingRegionPacksToEnable = remember { mutableStateOf<List<String>>(emptyList()) }
             val packPrefs = remember(context) {
                 com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences(context)
@@ -175,19 +187,21 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val exportLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.CreateDocument("application/zip")
             ) { uri ->
-                uri?.let { outputUri ->
-                    currentPassword.value?.let { password ->
-                         scope.launch {
-                             Toast.makeText(context, "Backing up...", Toast.LENGTH_SHORT).show()
-                             val app = context.applicationContext as CardKeeperApplication
-                             val result = app.container.backupManager.exportData(password, outputUri)
-                             if (result.isSuccess) {
-                                 Toast.makeText(context, "Backup Successful!", Toast.LENGTH_LONG).show()
-                             } else {
-                                 Toast.makeText(context, "Backup Failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
-                             }
-                             currentPassword.value = null // Clear password
-                         }
+                if (uri == null) {
+                    currentPassword.value = null
+                    return@rememberLauncherForActivityResult
+                }
+                currentPassword.value?.let { password ->
+                    scope.launch {
+                        Toast.makeText(context, "Backing up...", Toast.LENGTH_SHORT).show()
+                        val app = context.applicationContext as CardKeeperApplication
+                        val result = app.container.backupManager.exportData(password, uri)
+                        if (result.isSuccess) {
+                            Toast.makeText(context, "Backup Successful!", Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(context, "Backup Failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                        }
+                        currentPassword.value = null // Clear password
                     }
                 }
             }
@@ -195,14 +209,30 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val importLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.OpenDocument()
             ) { uri ->
-                uri?.let { inputUri ->
-                    currentPassword.value?.let { password ->
+                if (uri != null) {
+                    importErrorMessage.value = null
+                    pendingImportUri.value = uri
+                }
+            }
+
+            pendingImportUri.value?.let { inputUri ->
+                com.impactflowlabs.cardkeeper.ui.settings.PasswordDialog(
+                    isExport = false,
+                    externalError = importErrorMessage.value,
+                    onDismiss = {
+                        pendingImportUri.value = null
+                        importErrorMessage.value = null
+                    },
+                    onConfirm = { password ->
+                        importErrorMessage.value = null
                         scope.launch {
                             Toast.makeText(context, "Restoring...", Toast.LENGTH_SHORT).show()
                             val app = context.applicationContext as CardKeeperApplication
                             val result = app.container.backupManager.importData(password, inputUri)
                             result.fold(
                                 onSuccess = { importedRegionPackIds ->
+                                    pendingImportUri.value = null
+                                    importErrorMessage.value = null
                                     Toast.makeText(context, "Restore Successful!", Toast.LENGTH_LONG).show()
                                     val disabledPacks = (importedRegionPackIds - packPrefs.getEnabledPackIds()).sorted()
                                     if (disabledPacks.isNotEmpty()) {
@@ -210,13 +240,14 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                                     }
                                 },
                                 onFailure = { error ->
-                                    Toast.makeText(context, "Restore Failed: ${error.message}", Toast.LENGTH_LONG).show()
+                                    val msg = error.message ?: "Restore failed"
+                                    importErrorMessage.value = msg
+                                    Toast.makeText(context, "Restore Failed: $msg", Toast.LENGTH_LONG).show()
                                 }
                             )
-                            currentPassword.value = null
                         }
                     }
-                }
+                )
             }
 
             if (pendingRegionPacksToEnable.value.isNotEmpty()) {
@@ -271,8 +302,7 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                     val timestamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.getDefault()).format(java.util.Date())
                     exportLauncher.launch("kards_backup_$timestamp.zip")
                 },
-                onImport = { password ->
-                    currentPassword.value = password
+                onPickImportFile = {
                     val app = context.applicationContext as CardKeeperApplication
                     app.isExternalActionActive = true
                     importLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
@@ -418,17 +448,6 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
         }
 
         composable(
-                route = CardKeeperDestinations.VIEW_IDENTITY_ROUTE,
-                arguments = listOf(navArgument("documentId") { type = NavType.IntType })
-        ) { backStackEntry ->
-            val documentId = backStackEntry.arguments?.getInt("documentId") ?: 0
-            ViewIdentityRoute(
-                    documentId = documentId,
-                    navigateBack = { navController.popBackStack() },
-                    onEditClick = { id -> navController.navigate("add_item?category=1&itemId=$id") }
-            )
-        }
-        composable(
                 route = CardKeeperDestinations.VIEW_ITEM_ROUTE,
                 arguments = listOf(navArgument("accountId") { type = NavType.IntType })
         ) { backStackEntry ->
@@ -437,50 +456,6 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                     itemId = itemId,
                     navigateBack = { navController.popBackStack() },
                     onEditClick = { id -> navController.navigate("add_item?category=0&itemId=$id") }
-            )
-        }
-        composable(
-                route = CardKeeperDestinations.VIEW_PASSPORT_ROUTE,
-                arguments = listOf(navArgument("passportId") { type = NavType.IntType })
-        ) { backStackEntry ->
-            val passportId = backStackEntry.arguments?.getInt("passportId") ?: 0
-            com.impactflowlabs.cardkeeper.ui.item.ViewPassportRoute(
-                    passportId = passportId,
-                    navigateBack = { navController.popBackStack() },
-                    onEditClick = { id -> navController.navigate("add_item?category=2&itemId=$id") }
-            )
-        }
-        composable(
-                route = CardKeeperDestinations.VIEW_GREEN_CARD_ROUTE,
-                arguments = listOf(navArgument("gcId") { type = NavType.IntType })
-        ) { backStackEntry ->
-            val gcId = backStackEntry.arguments?.getInt("gcId") ?: 0
-            com.impactflowlabs.cardkeeper.ui.item.ViewGreenCardRoute(
-                    greenCardId = gcId,
-                    navigateBack = { navController.popBackStack() },
-                    onEditClick = { id -> navController.navigate("add_item?category=4&itemId=$id") }
-            )
-        }
-        composable(
-                route = CardKeeperDestinations.VIEW_AADHAR_ROUTE,
-                arguments = listOf(navArgument("aadharId") { type = NavType.IntType })
-        ) { backStackEntry ->
-            val aadharId = backStackEntry.arguments?.getInt("aadharId") ?: 0
-            com.impactflowlabs.cardkeeper.ui.item.ViewAadharCardRoute(
-                    aadharCardId = aadharId,
-                    navigateBack = { navController.popBackStack() },
-                    onEditClick = { id -> navController.navigate("add_item?category=5&itemId=$id") }
-            )
-        }
-        composable(
-                route = CardKeeperDestinations.VIEW_PAN_CARD_ROUTE,
-                arguments = listOf(navArgument("panCardId") { type = NavType.IntType })
-        ) { backStackEntry ->
-            val panCardId = backStackEntry.arguments?.getInt("panCardId") ?: 0
-            com.impactflowlabs.cardkeeper.ui.item.ViewPanCardRoute(
-                    panCardId = panCardId,
-                    navigateBack = { navController.popBackStack() },
-                    onEditClick = { id -> navController.navigate("add_item?category=7&itemId=$id") }
             )
         }
         composable(
@@ -506,17 +481,6 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             )
         }
         composable(
-                route = "view_insurance/{cardId}",
-                arguments = listOf(navArgument("cardId") { type = NavType.IntType })
-        ) { backStackEntry ->
-            val cardId = backStackEntry.arguments?.getInt("cardId") ?: 0
-            com.impactflowlabs.cardkeeper.ui.item.ViewInsuranceCardRoute(
-                    cardId = cardId,
-                    navigateBack = { navController.popBackStack() },
-                    onEdit = { id -> navController.navigate("add_item?category=8&itemId=$id") }
-            )
-        }
-        composable(
                 route = CardKeeperDestinations.VIEW_CUSTOM_CARD_ROUTE,
                 arguments = listOf(navArgument("customCardId") { type = NavType.IntType })
         ) { backStackEntry ->
@@ -536,7 +500,8 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val recordId = backStackEntry.arguments?.getString("recordId").orEmpty()
             com.impactflowlabs.cardkeeper.ui.document.ViewDocumentRoute(
                     recordId = recordId,
-                    navigateBack = { navController.popBackStack() }
+                    navigateBack = { navController.popBackStack() },
+                    onEditRoute = { route -> navController.navigate(route) }
             )
         }
     }

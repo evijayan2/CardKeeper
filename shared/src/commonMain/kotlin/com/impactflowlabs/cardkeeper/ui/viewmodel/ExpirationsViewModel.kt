@@ -34,7 +34,7 @@ data class DocumentExpiryItem(
     val expiryDateStr: String,
     val daysRemaining: Int,
     val status: ExpiryStatus,
-    val navigationRoute: String // e.g. "view_passport/{id}" or "view_item/{id}"
+    val navigationRoute: String // e.g. "view_document/legacy:passport:1" or "view_item/{id}"
 )
 
 class ExpirationsViewModel(
@@ -66,7 +66,7 @@ class ExpirationsViewModel(
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
         val list = mutableListOf<DocumentExpiryItem>()
 
-        fun addItem(id: Int, title: String, subtitle: String, rawDate: String?, routePrefix: String) {
+        fun addItem(id: Int, title: String, subtitle: String, rawDate: String?, navigationRoute: String) {
             val parsed = parseExpiryDate(rawDate) ?: return
             val daysRemaining = today.daysUntil(parsed)
             val status = when {
@@ -76,15 +76,16 @@ class ExpirationsViewModel(
                 else -> null // Omit valid documents far in the future (>90 days)
             }
             if (status != null) {
-                list.add(DocumentExpiryItem(id, title, subtitle, rawDate.orEmpty(), daysRemaining, status, "$routePrefix/$id"))
+                list.add(DocumentExpiryItem(id, title, subtitle, rawDate.orEmpty(), daysRemaining, status, navigationRoute))
             }
         }
 
-        passports.forEach { addItem(it.id, "Passport (${it.countryCode})", it.passportNumber, it.dateOfExpiry, "view_passport") }
-        identities.forEach { addItem(it.id, "Identity Document (${it.type})", it.docNumber, it.expiryDate, "view_identity") }
-        financials.forEach { addItem(it.id, "${it.institutionName} (${it.type})", it.number, it.expiryDate, "view_item") }
-        greenCards.forEach { addItem(it.id, "Green Card", it.uscisNumber, it.expiryDate, "view_greencard") }
-        insurances.forEach { addItem(it.id, "Insurance (${it.providerName})", it.policyNumber, it.expiryDate, "view_insurance") }
+        val routes = com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver
+        passports.forEach { addItem(it.id, "Passport (${it.countryCode})", it.passportNumber, it.dateOfExpiry, routes.viewRoute(routes.KIND_PASSPORT, it.id)) }
+        identities.forEach { addItem(it.id, "Identity Document (${it.type})", it.docNumber, it.expiryDate, routes.viewRoute(routes.KIND_IDENTITY, it.id)) }
+        financials.forEach { addItem(it.id, "${it.institutionName} (${it.type})", it.number, it.expiryDate, "view_item/${it.id}") }
+        greenCards.forEach { addItem(it.id, "Green Card", it.uscisNumber, it.expiryDate, routes.viewRoute(routes.KIND_GREEN_CARD, it.id)) }
+        insurances.forEach { addItem(it.id, "Insurance (${it.providerName})", it.policyNumber, it.expiryDate, routes.viewRoute(routes.KIND_INSURANCE, it.id)) }
 
         list.sortedBy { it.daysRemaining }
     }.stateIn(

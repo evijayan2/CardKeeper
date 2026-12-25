@@ -36,6 +36,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
+import com.impactflowlabs.cardkeeper.ui.common.CardImagePair
+import com.impactflowlabs.cardkeeper.ui.common.FullScreenImageViewer
+import com.impactflowlabs.cardkeeper.ui.common.RegionTagBadge
+import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
+import com.impactflowlabs.cardkeeper.ui.common.shouldShowCardImagePair
 
 /**
  * Resolves declarative `cardColorToken` values from Region Packs to Compose colors.
@@ -57,9 +62,15 @@ fun resolveCardColorToken(token: String?, fallback: Color): Color = when (token?
     else -> fallback
 }
 
+private fun formatExtraFieldLabel(key: String): String =
+    key.split('_')
+        .filter { it.isNotBlank() }
+        .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
+
 /**
  * Schema-driven Compose detail renderer honoring `displayOrder`, `cardFaceSlot`,
- * `maskPattern`, `quickCopy`, `cardColorToken`, and category-aware biometric gating.
+ * `maskPattern`, `quickCopy`, `cardColorToken`, pack/record region badge,
+ * optional front/back images, barcode/QR display, extra fields, and biometric gating.
  */
 @Composable
 fun DynamicDocumentDetailView(
@@ -70,14 +81,52 @@ fun DynamicDocumentDetailView(
     onRequestBiometricReveal: ((onSuccess: () -> Unit) -> Unit)? = null,
     onOpenFullscreenBarcode: (() -> Unit)? = null,
     barcodeContent: (@Composable () -> Unit)? = null,
+    frontImagePath: String? = null,
+    backImagePath: String? = null,
     modifier: Modifier = Modifier
 ) {
     val grouped = remember(docType) { docType.groupedFields() }
+    val declaredKeys = remember(docType) { docType.definition.fields.map { it.key }.toSet() }
+    val extraFields = remember(declaredKeys, fieldValues) {
+        fieldValues.entries
+            .filter { (key, value) -> key !in declaredKeys && value.isNotBlank() }
+            .sortedBy { it.key }
+            .map { (key, value) ->
+                DocumentFieldDefinition(
+                    key = key,
+                    label = formatExtraFieldLabel(key),
+                    sensitive = false,
+                    cardFaceSlot = "secondary"
+                ) to value
+            }
+    }
     val cardColor = resolveCardColorToken(
         docType.definition.cardColorToken,
         MaterialTheme.colorScheme.primaryContainer
     )
     var revealedKeys by remember { mutableStateOf(setOf<String>()) }
+    var fullScreenImage by remember { mutableStateOf<String?>(null) }
+
+    val explicitCountry = fieldValues["country"]?.takeIf { it.isNotBlank() }
+        ?: fieldValues["country_code"]?.takeIf { it.isNotBlank() }
+    val regionTag = remember(explicitCountry, docType.countryCode, docType.packId) {
+        resolveRegionTag(explicitCountry ?: docType.countryCode.ifBlank { docType.packId })
+    }
+
+    val handleToggleReveal: (DocumentFieldDefinition) -> Unit = { field ->
+        if (field.key in revealedKeys) {
+            revealedKeys = revealedKeys - field.key
+        } else if (
+            CategorySecurityPolicy.requiresBiometricForReveal(
+                docType.definition.category,
+                field.sensitive
+            ) && onRequestBiometricReveal != null
+        ) {
+            onRequestBiometricReveal { revealedKeys = revealedKeys + field.key }
+        } else {
+            revealedKeys = revealedKeys + field.key
+        }
+    }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Primary card face
@@ -87,15 +136,12 @@ fun DynamicDocumentDetailView(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val regionTag = remember(docType.packId) {
-                    com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag(docType.packId)
-                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (regionTag != null) {
-                        com.impactflowlabs.cardkeeper.ui.common.RegionTagBadge(
+                        RegionTagBadge(
                             regionTag = regionTag,
                             containerColor = Color.White.copy(alpha = 0.2f),
                             contentColor = Color.White
@@ -117,20 +163,7 @@ fun DynamicDocumentDetailView(
                             category = docType.definition.category,
                             localeTag = localeTag,
                             revealed = field.key in revealedKeys,
-                            onToggleReveal = {
-                                if (field.key in revealedKeys) {
-                                    revealedKeys = revealedKeys - field.key
-                                } else if (
-                                    CategorySecurityPolicy.requiresBiometricForReveal(
-                                        docType.definition.category,
-                                        field.sensitive
-                                    ) && onRequestBiometricReveal != null
-                                ) {
-                                    onRequestBiometricReveal { revealedKeys = revealedKeys + field.key }
-                                } else {
-                                    revealedKeys = revealedKeys + field.key
-                                }
-                            },
+                            onToggleReveal = { handleToggleReveal(field) },
                             onCopy = {
                                 onCopyField(rawValue, field.localizedLabel(localeTag), field.sensitive)
                             },
@@ -141,12 +174,29 @@ fun DynamicDocumentDetailView(
             }
         }
 
-        // One-tap checkout barcode for Rewards category
-        if (barcodeContent != null && CategorySecurityPolicy.supportsAutoMaxBrightnessBarcode(docType.definition.category)) {
+        // Front / back encrypted card images
+        if (shouldShowCardImagePair(frontImagePath, backImagePath)) {
+            CardImagePair(
+                frontImagePath = frontImagePath,
+                backImagePath = backImagePath,
+                onImageClick = { path -> fullScreenImage = path }
+            )
+        }
+
+        // Barcode / QR code block (supports auto-max-brightness tap on Rewards cards)
+        if (barcodeContent != null) {
+            val isAutoMaxBrightness =
+                CategorySecurityPolicy.supportsAutoMaxBrightnessBarcode(docType.definition.category)
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onOpenFullscreenBarcode?.invoke() },
+                    .let { mod ->
+                        if (isAutoMaxBrightness && onOpenFullscreenBarcode != null) {
+                            mod.clickable { onOpenFullscreenBarcode() }
+                        } else {
+                            mod
+                        }
+                    },
                 colors = CardDefaults.cardColors(containerColor = Color.White)
             ) {
                 Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -155,8 +205,9 @@ fun DynamicDocumentDetailView(
             }
         }
 
-        // Secondary details
-        if (grouped.secondary.any { !fieldValues[it.key].isNullOrBlank() }) {
+        // Secondary details (declared schema fields + any extra legacy fields)
+        val hasSecondarySchemaFields = grouped.secondary.any { !fieldValues[it.key].isNullOrBlank() }
+        if (hasSecondarySchemaFields || extraFields.isNotEmpty()) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     grouped.secondary.forEach { field ->
@@ -168,20 +219,7 @@ fun DynamicDocumentDetailView(
                                 category = docType.definition.category,
                                 localeTag = localeTag,
                                 revealed = field.key in revealedKeys,
-                                onToggleReveal = {
-                                    if (field.key in revealedKeys) {
-                                        revealedKeys = revealedKeys - field.key
-                                    } else if (
-                                        CategorySecurityPolicy.requiresBiometricForReveal(
-                                            docType.definition.category,
-                                            field.sensitive
-                                        ) && onRequestBiometricReveal != null
-                                    ) {
-                                        onRequestBiometricReveal { revealedKeys = revealedKeys + field.key }
-                                    } else {
-                                        revealedKeys = revealedKeys + field.key
-                                    }
-                                },
+                                onToggleReveal = { handleToggleReveal(field) },
                                 onCopy = {
                                     onCopyField(rawValue, field.localizedLabel(localeTag), field.sensitive)
                                 },
@@ -189,9 +227,31 @@ fun DynamicDocumentDetailView(
                             )
                         }
                     }
+                    extraFields.forEach { (field, rawValue) ->
+                        DynamicFieldRow(
+                            field = field,
+                            rawValue = rawValue,
+                            category = docType.definition.category,
+                            localeTag = localeTag,
+                            revealed = true,
+                            onToggleReveal = {},
+                            onCopy = {
+                                onCopyField(rawValue, field.label, false)
+                            },
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
             }
         }
+    }
+
+    fullScreenImage?.let { initial ->
+        FullScreenImageViewer(
+            images = listOfNotNull(frontImagePath, backImagePath),
+            initialImage = initial,
+            onDismiss = { fullScreenImage = null }
+        )
     }
 }
 

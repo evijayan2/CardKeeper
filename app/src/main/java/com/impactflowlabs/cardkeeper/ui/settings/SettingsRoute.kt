@@ -24,6 +24,7 @@ fun SettingsRoute(
     viewModel: SettingsViewModel = viewModel(factory = AppViewModelProvider.Factory),
     onExport: (String) -> Unit = {},
     onImport: (String) -> Unit = {},
+    onPickImportFile: (() -> Unit)? = null,
     onOpenExpirations: () -> Unit = {},
     onOpenRegionPacks: () -> Unit = {}
 ) {
@@ -52,6 +53,7 @@ fun SettingsRoute(
         appVersion = appVersion,
         onExport = onExport,
         onImport = onImport,
+        onPickImportFile = onPickImportFile,
         onOpenExpirations = onOpenExpirations,
         onOpenRegionPacks = onOpenRegionPacks,
         onOpenFallbackPassword = { showFallbackPasswordDialog = true },

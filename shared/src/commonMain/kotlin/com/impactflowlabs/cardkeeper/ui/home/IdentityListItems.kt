@@ -7,12 +7,17 @@ import androidx.compose.runtime.Composable
 import com.impactflowlabs.cardkeeper.data.entity.DocumentType
 import com.impactflowlabs.cardkeeper.data.entity.GreenCard
 import com.impactflowlabs.cardkeeper.data.entity.IdentityDocument
+import com.impactflowlabs.cardkeeper.ui.common.RegionTag
 import com.impactflowlabs.cardkeeper.ui.common.VaultListItem
 import com.impactflowlabs.cardkeeper.ui.common.formatVaultLastFour
 import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
 
 @Composable
-fun GreenCardItem(gc: GreenCard, onItemClick: (Int) -> Unit) {
+fun GreenCardItem(
+    gc: GreenCard,
+    onItemClick: (Int) -> Unit,
+    regionTag: RegionTag? = null
+) {
     val fullName = listOf(gc.givenName, gc.surname).filter { it.isNotBlank() }.joinToString(" ")
     val maskedUscis = formatVaultLastFour(gc.uscisNumber)
     val subtitle = listOfNotNull(
@@ -27,7 +32,7 @@ fun GreenCardItem(gc: GreenCard, onItemClick: (Int) -> Unit) {
         fallbackIcon = Icons.Filled.Badge,
         iconContentDescription = "Permanent Resident Green Card",
         imagePath = gc.frontImagePath,
-        regionTag = resolveRegionTag("us"),
+        regionTag = regionTag,
         onClick = { onItemClick(gc.id) },
         trailingBadge = { ExpirationBadge(expiryDateStr = gc.expiryDate) }
     )

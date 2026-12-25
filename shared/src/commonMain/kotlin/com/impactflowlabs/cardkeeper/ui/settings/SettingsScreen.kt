@@ -28,11 +28,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -56,6 +58,7 @@ fun SettingsScreen(
     onNotificationToggle: ((Boolean) -> Unit)? = null,
     onExport: ((String) -> Unit)? = null,
     onImport: ((String) -> Unit)? = null,
+    onPickImportFile: (() -> Unit)? = null,
     onOpenExpirations: (() -> Unit)? = null,
     onOpenRegionPacks: (() -> Unit)? = null,
     onOpenFallbackPassword: (() -> Unit)? = null,
@@ -264,6 +267,7 @@ fun SettingsScreen(
                      Spacer(modifier = Modifier.height(16.dp))
                      Text("Reminder schedule (days before)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                      Spacer(modifier = Modifier.height(8.dp))
+                     val textFieldColors = settingsTextFieldColors()
                      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                          OutlinedTextField(
                              value = reminder1Days.toString(),
@@ -271,7 +275,8 @@ fun SettingsScreen(
                              label = { Text("1st") },
                              modifier = Modifier.weight(1f),
                              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                             singleLine = true
+                             singleLine = true,
+                             colors = textFieldColors
                          )
                          OutlinedTextField(
                              value = reminder2Days.toString(),
@@ -279,7 +284,8 @@ fun SettingsScreen(
                              label = { Text("2nd") },
                              modifier = Modifier.weight(1f),
                              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                             singleLine = true
+                             singleLine = true,
+                             colors = textFieldColors
                          )
                          OutlinedTextField(
                              value = reminder3Days.toString(),
@@ -287,7 +293,8 @@ fun SettingsScreen(
                              label = { Text("3rd") },
                              modifier = Modifier.weight(1f),
                              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                             singleLine = true
+                             singleLine = true,
+                             colors = textFieldColors
                          )
                      }
                 }
@@ -308,8 +315,12 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
-                        isExportOperation.value = false
-                        showPasswordDialog.value = true
+                        if (onPickImportFile != null) {
+                            onPickImportFile()
+                        } else {
+                            isExportOperation.value = false
+                            showPasswordDialog.value = true
+                        }
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(14.dp)
@@ -383,7 +394,8 @@ fun AboutDialog(
 fun PasswordDialog(
     isExport: Boolean,
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
+    onConfirm: (String) -> Unit,
+    externalError: String? = null
 ) {
     val password = remember { mutableStateOf("") }
     val confirmPassword = remember { mutableStateOf("") }
@@ -401,25 +413,36 @@ fun PasswordDialog(
                         "Enter the password to decrypt the backup file."
                 )
                 Spacer(modifier = Modifier.height(4.dp))
+                val textFieldColors = settingsTextFieldColors()
                 OutlinedTextField(
                     value = password.value,
-                    onValueChange = { password.value = it },
+                    onValueChange = {
+                        password.value = it
+                        error.value = null
+                    },
                     label = { Text("Password") },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    singleLine = true
+                    singleLine = true,
+                    colors = textFieldColors,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 if (isExport) {
                     OutlinedTextField(
                         value = confirmPassword.value,
-                        onValueChange = { confirmPassword.value = it },
+                        onValueChange = {
+                            confirmPassword.value = it
+                            error.value = null
+                        },
                         label = { Text("Confirm Password") },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        singleLine = true
+                        singleLine = true,
+                        colors = textFieldColors,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-                error.value?.let {
+                (error.value ?: externalError)?.let {
                     Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -448,6 +471,25 @@ fun PasswordDialog(
         }
     )
 }
+
+/**
+ * High-contrast colors for outlined text fields inside Settings cards and dialogs,
+ * compensating for hairline theme `outline` colors in light and dark modes.
+ */
+@Composable
+fun settingsTextFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+    focusedContainerColor = MaterialTheme.colorScheme.surface,
+    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+    focusedBorderColor = MaterialTheme.colorScheme.primary,
+    unfocusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    focusedLabelColor = MaterialTheme.colorScheme.primary,
+    unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    cursorColor = MaterialTheme.colorScheme.primary,
+    errorBorderColor = MaterialTheme.colorScheme.error,
+    errorLabelColor = MaterialTheme.colorScheme.error
+)
 
 @Composable
 fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {

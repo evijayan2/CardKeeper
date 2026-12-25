@@ -152,16 +152,30 @@ fun IdentityList(
     onPanCardClick: (Int) -> Unit,
     onInsuranceCardClick: (Int) -> Unit,
     customCards: List<CustomCard> = emptyList(),
-    onCustomCardClick: (Int) -> Unit = {}
+    onCustomCardClick: (Int) -> Unit = {},
+    packCountriesByPackId: Map<String, String> = emptyMap()
 ) {
+    val greenCardTag = remember(packCountriesByPackId) {
+        com.impactflowlabs.cardkeeper.ui.common.resolveRegionTagForLegacyType("GREEN_CARD", packCountriesByPackId)
+    }
+    val aadharTag = remember(packCountriesByPackId) {
+        com.impactflowlabs.cardkeeper.ui.common.resolveRegionTagForLegacyType("AADHAR", packCountriesByPackId)
+    }
+    val panTag = remember(packCountriesByPackId) {
+        com.impactflowlabs.cardkeeper.ui.common.resolveRegionTagForLegacyType("PAN", packCountriesByPackId)
+    }
+    val insuranceTag = remember(packCountriesByPackId) {
+        com.impactflowlabs.cardkeeper.ui.common.resolveRegionTagForLegacyType("INSURANCE", packCountriesByPackId)
+    }
+
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(identityList, key = { "id_${it.id}" }) { doc -> IdentityItem(doc, onIdentityClick) }
-        items(greenCardList, key = { "gc_${it.id}" }) { gc -> GreenCardItem(gc, onGreenCardClick) }
-        items(aadharCardList, key = { "ad_${it.id}" }) { aadhar -> AadharCardItem(aadhar, onAadharClick) }
-        items(panCardList, key = { "pan_${it.id}" }) { pan -> PanCardItem(pan, onPanCardClick) }
+        items(greenCardList, key = { "gc_${it.id}" }) { gc -> GreenCardItem(gc, onGreenCardClick, greenCardTag) }
+        items(aadharCardList, key = { "ad_${it.id}" }) { aadhar -> AadharCardItem(aadhar, onAadharClick, aadharTag) }
+        items(panCardList, key = { "pan_${it.id}" }) { pan -> PanCardItem(pan, onPanCardClick, panTag) }
         if (insuranceCardList.isNotEmpty()) {
             item {
                 Text(
@@ -171,7 +185,7 @@ fun IdentityList(
                 )
             }
             items(insuranceCardList, key = { "ins_${it.id}" }) { card ->
-                InsuranceCardItem(card, onInsuranceCardClick)
+                InsuranceCardItem(card, onInsuranceCardClick, insuranceTag)
             }
         }
         if (customCards.isNotEmpty()) {

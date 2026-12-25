@@ -72,7 +72,7 @@ object LegacyDocumentRecordConverter {
                 "uid" to card.uid,
                 "vid" to card.vid,
                 "dob" to card.dob,
-                "gender" to card.gender,
+                "sex" to card.gender,
                 "address" to card.address,
                 "pincode" to card.pincode,
                 "reference_id" to card.referenceId,

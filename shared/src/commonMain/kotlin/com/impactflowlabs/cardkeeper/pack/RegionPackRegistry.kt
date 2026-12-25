@@ -6,7 +6,6 @@ import com.impactflowlabs.cardkeeper.pipeline.PipelineJsonParser
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 /**
  * Resolved runtime view of a [DocumentTypeDefinition] after namespacing and capability checks.
@@ -19,7 +18,8 @@ data class ResolvedDocumentType(
     val effectiveCaptureModes: List<String>,
     val effectiveSupportedScans: List<String>,
     val isDegraded: Boolean,
-    val degradationReason: String? = null
+    val degradationReason: String? = null,
+    val countryCode: String = ""
 ) {
     /** Returns the localized display name for [localeTag] with fallback. */
     fun localizedDisplayName(localeTag: String): String = definition.localizedDisplayName(localeTag)
@@ -182,7 +182,8 @@ class RegionPackLoader(
             effectiveCaptureModes = if (isDegraded) FALLBACK_CAPTURE_MODES else doc.captureModes,
             effectiveSupportedScans = if (isDegraded) listOf("photo") else doc.supportedScans,
             isDegraded = isDegraded,
-            degradationReason = degradationReason
+            degradationReason = degradationReason,
+            countryCode = manifest.countryCode
         )
     }
 }

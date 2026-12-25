@@ -7,6 +7,8 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -140,6 +144,8 @@ fun RegionPacksRoute(
 
     var enabledPackIds by remember { mutableStateOf(manager.enabledPackIds()) }
     var pendingDisable by remember { mutableStateOf<DisablePackDecision.RequiresConfirmation?>(null) }
+    var isPackHealthExpanded by remember { mutableStateOf(false) }
+    var expandedHealthRegions by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     pendingDisable?.let { decision ->
         val displayName = packs.firstOrNull { it.packId == decision.packId }?.localizedDisplayName(localeTag)
@@ -235,82 +241,135 @@ fun RegionPacksRoute(
             }
 
             Card(modifier = Modifier.fillMaxWidth()) {
+                val enabledPacks = packs.filter { it.packId in enabledPackIds }
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "Pack Health",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    packs.filter { it.packId in enabledPackIds }.forEach { pack ->
-                        val declaredIds = packTypeIdsByPack[pack.packId].orEmpty()
-                        val recordedIds = healthTracker.entriesForPack(pack.packId).map { it.qualifiedTypeId }
-                        val allTypeIds = (declaredIds + recordedIds).distinct()
-                        val entries = allTypeIds.map { healthTracker.getEntry(it) }
-                        val aggregateStatus = aggregatePackHealthStatus(entries)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { isPackHealthExpanded = !isPackHealthExpanded },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Pack Health",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "${enabledPacks.size} ${if (enabledPacks.size == 1) "region" else "regions"}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Icon(
+                                imageVector = if (isPackHealthExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                contentDescription = if (isPackHealthExpanded) "Collapse Pack Health" else "Expand Pack Health",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
 
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = pack.localizedDisplayName(localeTag),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    text = aggregateStatus.displayLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = statusColor(aggregateStatus)
-                                )
-                            }
-                            entries.forEach { entry ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = formatQualifiedTypeLabel(entry.qualifiedTypeId),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    AnimatedVisibility(visible = isPackHealthExpanded) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            enabledPacks.forEach { pack ->
+                                val declaredIds = packTypeIdsByPack[pack.packId].orEmpty()
+                                val recordedIds = healthTracker.entriesForPack(pack.packId).map { it.qualifiedTypeId }
+                                val allTypeIds = (declaredIds + recordedIds).distinct()
+                                val entries = allTypeIds.map { healthTracker.getEntry(it) }
+                                val aggregateStatus = aggregatePackHealthStatus(entries)
+                                val isRegionExpanded = pack.packId in expandedHealthRegions
+
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                expandedHealthRegions = if (isRegionExpanded) {
+                                                    expandedHealthRegions - pack.packId
+                                                } else {
+                                                    expandedHealthRegions + pack.packId
+                                                }
+                                            }
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
                                         Text(
-                                            text = entry.status.displayLabel,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = statusColor(entry.status)
+                                            text = pack.localizedDisplayName(localeTag),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium
                                         )
-                                        if (entry.status == PackHealthStatus.NEEDS_UPDATE) {
-                                            TextButton(onClick = {
-                                                val url = buildLayoutChangeIssueUrl(
-                                                    packId = pack.packId,
-                                                    qualifiedTypeId = entry.qualifiedTypeId,
-                                                    packVersion = pack.version,
-                                                    failedStepNames = entry.lastFailedSteps
-                                                )
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                            }) {
-                                                Text("Report Layout Change")
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = aggregateStatus.displayLabel,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = statusColor(aggregateStatus)
+                                            )
+                                            Icon(
+                                                imageVector = if (isRegionExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                                contentDescription = if (isRegionExpanded) "Collapse ${pack.localizedDisplayName(localeTag)}" else "Expand ${pack.localizedDisplayName(localeTag)}",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    AnimatedVisibility(visible = isRegionExpanded) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            entries.forEach { entry ->
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(start = 12.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Text(
+                                                        text = formatQualifiedTypeLabel(entry.qualifiedTypeId),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Text(
+                                                            text = entry.status.displayLabel,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = statusColor(entry.status)
+                                                        )
+                                                        if (entry.status == PackHealthStatus.NEEDS_UPDATE) {
+                                                            TextButton(onClick = {
+                                                                val url = buildLayoutChangeIssueUrl(
+                                                                    packId = pack.packId,
+                                                                    qualifiedTypeId = entry.qualifiedTypeId,
+                                                                    packVersion = pack.version,
+                                                                    failedStepNames = entry.lastFailedSteps
+                                                                )
+                                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                                            }) {
+                                                                Text("Report Layout Change")
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Health tracking stays strictly local and contains zero personal data.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Health tracking stays strictly local and contains zero personal data.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
         }

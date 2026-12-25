@@ -46,7 +46,8 @@ object AppViewModelProvider {
                     app.container.insuranceCardRepository,
                     app.container.customCardRepository,
                     scheduler,
-                    app.container.organizationRepository
+                    app.container.organizationRepository,
+                    app.container.documentRecordRepository
             )
         }
         initializer { 
