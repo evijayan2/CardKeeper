@@ -1,7 +1,8 @@
 {
+  "$schema": "../../../../../docs/schemas/region-pack.schema.json",
   "packId": "us",
   "displayName": "United States Pack",
-  "version": "1.0.1",
+  "version": "1.0.0",
   "minSchemaVersion": 2,
   "requiredCapabilities": [],
   "countryCode": "US",
@@ -11,27 +12,27 @@
   "documentTypeFiles": [
     {
       "file": "us/drivers_license.json",
-      "sha256": "sha256-9ce6ea08ef5083cc700214342982212ca65e426d2de9fa3ce62c059528170a20"
+      "sha256": "sha256-4711dc7675aa5905e4beb9ef8683474bfff6edd9eff7edc6b43ea9e406868b09"
     },
     {
       "file": "us/green_card.json",
-      "sha256": "sha256-31cba39895cf4517188c6e1a47fd9d2524884d44465f0ab28cfa3dd940101f2f"
+      "sha256": "sha256-939a65b475bdcb5613e8ec2438ecf3a30e5d4e68032791ac9bf864f4bd31b22c"
     },
     {
       "file": "us/health_insurance.json",
-      "sha256": "sha256-96f44c2f404556b56844b81666972cdc079961ea944e19a3a2f21a4092beaba2"
+      "sha256": "sha256-815440457250345ea1e6ca0fcbffad0fbaded31d9a6c7221d93656277141251b"
     },
     {
       "file": "us/wholesale_club.json",
-      "sha256": "sha256-ac683c52eeb78ba95fb3c6ee49d29c3c160ed27c062b2c8d24a79a2b5a5a1cb9"
+      "sha256": "sha256-f010f1752325527d82f2b1fa76c7700bf97854203313873f53d4f82e9f4cdd2b"
     },
     {
       "file": "us/global_entry.json",
-      "sha256": "sha256-d8d4d6b8fc330f12a002699ee032ecf81c9b1faaa24e8c2467b9b5058d72d811"
+      "sha256": "sha256-7de5fdabefd66e98babc871bdf4602160b1a58897c8dec1d49e8acc92aa07b21"
     },
     {
       "file": "us/ssn.json",
-      "sha256": "sha256-8d9bf91c75e761e2b5a619fa82fdf3930b106ba0baee729b4a252bcf6d3e85b2"
+      "sha256": "sha256-b79d96b858626bbbf821191c8c366bf7ab1cfa930873bb76253ac10c98a1e28c"
     }
   ]
 }

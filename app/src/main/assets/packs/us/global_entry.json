@@ -1,4 +1,5 @@
 {
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
   "typeId": "global_entry",
   "category": "travel",
   "displayName": "Global Entry",

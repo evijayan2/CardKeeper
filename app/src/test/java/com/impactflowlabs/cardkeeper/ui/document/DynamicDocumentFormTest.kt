@@ -10,7 +10,7 @@ class DynamicDocumentFormTest {
 
     private val ssnType = ResolvedDocumentType(
         packId = "us",
-        packVersion = "1.0.1",
+        packVersion = "1.0.0",
         qualifiedTypeId = "us:ssn",
         definition = DocumentTypeDefinition(
             typeId = "ssn",

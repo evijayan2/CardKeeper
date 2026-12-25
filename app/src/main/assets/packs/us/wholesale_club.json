@@ -1,4 +1,5 @@
 {
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
   "typeId": "wholesale_club",
   "category": "rewards",
   "displayName": "Wholesale Club",

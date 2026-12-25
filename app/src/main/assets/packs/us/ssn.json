@@ -1,4 +1,5 @@
 {
+    "$schema": "../../../../../../docs/schemas/document-type.schema.json",
     "typeId": "ssn",
     "category": "identity",
     "displayName": "Social Security Number",

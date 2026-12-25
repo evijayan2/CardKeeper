@@ -1,4 +1,5 @@
 {
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
   "typeId": "drivers_license",
   "category": "identity",
   "displayName": "Driver's License",

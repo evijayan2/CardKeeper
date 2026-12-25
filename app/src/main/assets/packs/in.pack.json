@@ -1,4 +1,5 @@
 {
+  "$schema": "../../../../../docs/schemas/region-pack.schema.json",
   "packId": "in",
   "displayName": "India Pack",
   "version": "1.0.0",
@@ -18,19 +19,19 @@
   "documentTypeFiles": [
     {
       "file": "in/aadhaar.json",
-      "sha256": "sha256-0409becc2849a6f4a46e21ae86c35f4c97acca5b818c29f757de0a3594b6cf79"
+      "sha256": "sha256-825eab4cc7ae06baffa143745e2778215cc42e3fab54ce55a141871d85518338"
     },
     {
       "file": "in/pan.json",
-      "sha256": "sha256-998b138f4384b3017311cff954706f8da7f1dc7b564e959ac7be3908de1de6af"
+      "sha256": "sha256-36d91a0f72b46489aeafc5a916dc6af6b8864805a221cf6a5554b46adce0acc9"
     },
     {
       "file": "in/voter_id.json",
-      "sha256": "sha256-51063af4f978637e36b5218a08f1993623f9c7625a2f6a325872889dd9523a59"
+      "sha256": "sha256-55c424954819ab0b0dd57b3b431addd3c4ce7315655a7aaa168d5337fd2a426a"
     },
     {
       "file": "in/driving_license.json",
-      "sha256": "sha256-1f7b515c1cbef715dfc0f74154d355107816648d81f61454b3f093cb34812a15"
+      "sha256": "sha256-fb72d7acbba6ff0075d40d1dfebf8b4d170f3f0ee4711d5901a46222da033f76"
     }
   ]
 }

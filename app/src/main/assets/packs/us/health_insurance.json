@@ -1,4 +1,5 @@
 {
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
   "typeId": "health_insurance",
   "category": "finance",
   "displayName": "Health Insurance",

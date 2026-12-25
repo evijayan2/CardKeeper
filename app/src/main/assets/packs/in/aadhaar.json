@@ -1,4 +1,5 @@
 {
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
   "typeId": "aadhaar",
   "category": "identity",
   "displayName": "Aadhaar Card",

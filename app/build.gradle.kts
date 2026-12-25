@@ -212,3 +212,5 @@ tasks.named("preBuild") {
 tasks.withType<Test> {
     useJUnitPlatform()
 }
+
+apply(from = rootProject.file("gradle/pack-tasks.gradle"))

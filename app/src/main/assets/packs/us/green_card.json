@@ -1,4 +1,5 @@
 {
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
   "typeId": "green_card",
   "category": "travel",
   "displayName": "Green Card (PR)",

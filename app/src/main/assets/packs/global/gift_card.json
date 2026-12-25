@@ -1,4 +1,5 @@
 {
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
   "typeId": "gift_card",
   "category": "rewards",
   "displayName": "Gift Card",

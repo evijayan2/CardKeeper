@@ -1,4 +1,5 @@
 {
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
   "typeId": "voter_id",
   "category": "identity",
   "displayName": "Voter ID (EPIC)",

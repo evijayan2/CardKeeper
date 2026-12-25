@@ -1,4 +1,5 @@
 {
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
   "typeId": "cheque",
   "category": "finance",
   "displayName": "Cheque",

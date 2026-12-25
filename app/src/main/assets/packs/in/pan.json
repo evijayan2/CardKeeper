@@ -1,4 +1,5 @@
 {
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
   "typeId": "pan",
   "category": "identity",
   "displayName": "PAN Card",

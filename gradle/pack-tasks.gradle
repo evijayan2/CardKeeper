@@ -1,0 +1,510 @@
+import groovy.json.JsonSlurper
+
+import java.security.MessageDigest
+import java.util.regex.Pattern
+
+// Region Pack validation & detached SHA-256 checksum tasks (cross-platform, zero extra deps).
+// Mirrors rules in RegionPackSchema.kt, PipelineSchema.kt, PipelineValidators.kt, and PositionFilterOp.kt.
+
+def sha256Prefixed = { File f ->
+    def digest = MessageDigest.getInstance('SHA-256')
+    f.withInputStream { input ->
+        byte[] buf = new byte[8192]
+        int n
+        while ((n = input.read(buf)) != -1) {
+            digest.update(buf, 0, n)
+        }
+    }
+    'sha256-' + digest.digest().encodeHex().toString()
+}
+
+def replaceSha256ForFile = { String text, String fileValue, String newHash ->
+    def quoted = Pattern.quote(fileValue)
+    def pattern = Pattern.compile(
+        '("file"\\s*:\\s*"' + quoted + '"\\s*,\\s*"sha256"\\s*:\\s*")sha256-[0-9a-f]{64}(")',
+        Pattern.DOTALL
+    )
+    def matcher = pattern.matcher(text)
+    if (!matcher.find()) {
+        return null
+    }
+    matcher.replaceFirst('$1' + newHash + '$2')
+}
+
+def allowedCategories = ['finance', 'identity', 'travel', 'rewards'] as Set
+def allowedSlots = ['primary', 'secondary'] as Set
+def allowedInputTypes = ['text', 'date', 'phone', 'masked_id'] as Set
+def allowedScans = ['photo', 'qr', 'barcode', 'pdf417'] as Set
+def allowedOps = ['crop', 'threshold', 'ocr', 'position_filter', 'regex', 'bin_lookup', 'validate', 'reject_if'] as Set
+def allowedRegions = ['anywhere', 'upper_portion', 'lower_portion'] as Set
+def allowedOcrScopes = ['full', 'working'] as Set
+def allowedValidateRules = ['luhn', 'aba_routing', 'regex', 'length_by_type', 'text_constraints'] as Set
+def allowedRejectRules = ['equals_suffix', 'equals_field', 'matches_any', 'substring_of', 'contained_in'] as Set
+def semverPattern = ~/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
+def typeIdPattern = ~/^[a-z][a-z0-9_]*$/
+def packIdPattern = ~/^[a-z][a-z0-9_-]*$/
+def sha256Pattern = ~/^sha256-[0-9a-f]{64}$/
+def countryPattern = ~/^[A-Z]{2}$/
+
+def compileRegex = { String pat, String context, List<String> errors ->
+    try {
+        Pattern.compile(pat)
+    } catch (Exception e) {
+        errors << "${context}: invalid regex '${pat}' (${e.message})"
+    }
+}
+
+def validateSteps = { String context, List steps, Set<String> allExtractionKeys, String currentField,
+                        Set<String> depsOut, List<String> errors ->
+    steps.eachWithIndex { step, idx ->
+        def stepCtx = "${context}[${idx}]"
+        if (!(step instanceof Map)) {
+            errors << "${stepCtx}: step must be an object"
+            return
+        }
+        def op = step.op
+        if (!op || !(op in allowedOps)) {
+            errors << "${stepCtx}: unknown op '${op}'. Allowed: ${allowedOps}"
+            return
+        }
+        switch (op) {
+            case 'crop':
+                if (!step.anchor?.toString()?.trim()) {
+                    errors << "${stepCtx} (crop): requires non-empty 'anchor'"
+                }
+                if (step.expandRightFactor != null && (step.expandRightFactor as double) <= 0) {
+                    errors << "${stepCtx} (crop): 'expandRightFactor' must be > 0"
+                }
+                break
+            case 'threshold':
+                if (step.value != null && ((step.value as int) < 0 || (step.value as int) > 255)) {
+                    errors << "${stepCtx} (threshold): 'value' must be in 0..255"
+                }
+                break
+            case 'ocr':
+                if (step.engine != null && step.engine != 'mlkit_text') {
+                    errors << "${stepCtx} (ocr): unsupported engine '${step.engine}'"
+                }
+                if (step.scope != null && !(step.scope in allowedOcrScopes)) {
+                    errors << "${stepCtx} (ocr): invalid scope '${step.scope}'. Allowed: ${allowedOcrScopes}"
+                }
+                break
+            case 'position_filter':
+                if (step.region != null && !(step.region.toString().toLowerCase() in allowedRegions)) {
+                    errors << "${stepCtx} (position_filter): invalid region '${step.region}'. Allowed: ${allowedRegions}"
+                }
+                break
+            case 'regex':
+                def hasSingle = step.pattern != null && step.pattern.toString().trim()
+                def hasList = step.patterns instanceof List && !step.patterns.isEmpty()
+                if (!hasSingle && !hasList) {
+                    errors << "${stepCtx} (regex): requires 'pattern' or non-empty 'patterns'"
+                }
+                if (step.pattern != null) {
+                    compileRegex(step.pattern.toString(), "${stepCtx} (regex.pattern)", errors)
+                }
+                if (step.patterns instanceof List) {
+                    step.patterns.each { p ->
+                        compileRegex(p.toString(), "${stepCtx} (regex.patterns)", errors)
+                    }
+                }
+                if (step.strip != null) {
+                    compileRegex(step.strip.toString(), "${stepCtx} (regex.strip)", errors)
+                }
+                break
+            case 'bin_lookup':
+                if (!step.refField?.toString()?.trim()) {
+                    errors << "${stepCtx} (bin_lookup): requires 'refField'"
+                } else {
+                    def ref = step.refField.toString()
+                    if (ref == currentField) errors << "${stepCtx} (bin_lookup): field cannot reference itself"
+                    else if (ref in allExtractionKeys) depsOut << ref
+                    else errors << "${stepCtx} (bin_lookup): refField '${ref}' not found in extractions"
+                }
+                if (!(step.ranges instanceof Map) || step.ranges.isEmpty()) {
+                    errors << "${stepCtx} (bin_lookup): requires non-empty 'ranges' map"
+                }
+                break
+            case 'validate':
+                def rule = step.rule?.toString()?.toLowerCase()
+                if (!rule || !(rule in allowedValidateRules)) {
+                    errors << "${stepCtx} (validate): invalid rule '${step.rule}'. Allowed: ${allowedValidateRules}"
+                }
+                if (rule == 'regex') {
+                    if (!step.pattern?.toString()?.trim()) {
+                        errors << "${stepCtx} (validate.regex): requires 'pattern'"
+                    } else {
+                        compileRegex(step.pattern.toString(), "${stepCtx} (validate.pattern)", errors)
+                    }
+                }
+                if (step.refField != null) {
+                    def ref = step.refField.toString()
+                    if (ref == currentField) errors << "${stepCtx} (validate): field cannot reference itself"
+                    else if (ref in allExtractionKeys) depsOut << ref
+                    else errors << "${stepCtx} (validate): refField '${ref}' not found in extractions"
+                }
+                break
+            case 'reject_if':
+                def rule = step.rule?.toString()?.toLowerCase()
+                if (!rule || !(rule in allowedRejectRules)) {
+                    errors << "${stepCtx} (reject_if): invalid rule '${step.rule}'. Allowed: ${allowedRejectRules}"
+                }
+                if (rule == 'matches_any' && step.patterns instanceof List) {
+                    step.patterns.each { p ->
+                        compileRegex(p.toString(), "${stepCtx} (reject_if.patterns)", errors)
+                    }
+                }
+                if (step.refField != null) {
+                    def ref = step.refField.toString()
+                    if (ref == currentField) errors << "${stepCtx} (reject_if): field cannot reference itself"
+                    else if (ref in allExtractionKeys) depsOut << ref
+                    else errors << "${stepCtx} (reject_if): refField '${ref}' not found in extractions"
+                }
+                break
+        }
+    }
+}
+
+def hasCycle = { Map<String, Set<String>> graph ->
+    // 0 = unvisited, 1 = visiting, 2 = visited
+    def state = [:]
+    def visit
+    visit = { String node ->
+        state[node] = 1
+        for (String dep : (graph[node] ?: [])) {
+            def s = state[dep] ?: 0
+            if (s == 1) return true
+            if (s == 0 && visit(dep)) return true
+        }
+        state[node] = 2
+        false
+    }
+    for (String node : graph.keySet()) {
+        if ((state[node] ?: 0) == 0 && visit(node)) return true
+    }
+    false
+}
+
+def validateDocument = { String docCtx, Map doc, Set<String> seenTypeIds, List<String> errors, List<String> warnings ->
+    def typeId = doc.typeId?.toString() ?: ''
+    if (!typeId || !typeIdPattern.matcher(typeId).matches()) {
+        errors << "${docCtx}: invalid typeId '${typeId}' (expected ^[a-z][a-z0-9_]*\$)"
+    } else if (!seenTypeIds.add(typeId)) {
+        errors << "${docCtx}: duplicate typeId '${typeId}'"
+    }
+
+    if (!(doc.category?.toString() in allowedCategories)) {
+        errors << "${docCtx}: invalid category '${doc.category}'. Allowed: ${allowedCategories}"
+    }
+    def displayName = doc.displayName?.toString() ?: ''
+    if (!displayName.trim()) {
+        errors << "${docCtx}: missing displayName"
+    } else if (displayName != displayName.trim()) {
+        errors << "${docCtx}: displayName '${displayName}' has leading/trailing whitespace"
+    }
+
+    if (doc.supportedScans != null) {
+        if (!(doc.supportedScans instanceof List) || doc.supportedScans.isEmpty()) {
+            errors << "${docCtx}: supportedScans must be a non-empty array"
+        } else {
+            doc.supportedScans.each { scan ->
+                if (!(scan?.toString() in allowedScans)) {
+                    errors << "${docCtx}: unsupported scan '${scan}'. Allowed: ${allowedScans}"
+                }
+            }
+        }
+    }
+
+    if (doc.extractionSchemaVersion != null) {
+        def v = doc.extractionSchemaVersion as int
+        if (v < 1 || v > 2) {
+            errors << "${docCtx}: unsupported extractionSchemaVersion=${v} (supported: 1..2)"
+        }
+    }
+
+    def fieldKeys = [] as Set
+    if (!(doc.fields instanceof List) || doc.fields.isEmpty()) {
+        errors << "${docCtx}: requires non-empty 'fields' array"
+    } else {
+        doc.fields.eachWithIndex { field, fIdx ->
+            def fCtx = "${docCtx}.fields[${fIdx}]"
+            if (!(field instanceof Map)) {
+                errors << "${fCtx}: field must be an object"
+                return
+            }
+            def key = field.key?.toString() ?: ''
+            if (!key || !typeIdPattern.matcher(key).matches()) {
+                errors << "${fCtx}: invalid field key '${key}' (expected ^[a-z][a-z0-9_]*\$)"
+            } else if (!fieldKeys.add(key)) {
+                errors << "${fCtx}: duplicate field key '${key}'"
+            }
+            def label = field.label?.toString() ?: ''
+            if (!label.trim()) {
+                errors << "${fCtx}: missing label for field '${key}'"
+            } else if (label != label.trim()) {
+                errors << "${fCtx}: label '${label}' has leading/trailing whitespace"
+            }
+            def slot = field.cardFaceSlot?.toString() ?: 'secondary'
+            if (!(slot in allowedSlots)) {
+                errors << "${fCtx}: invalid cardFaceSlot '${slot}' for '${key}'. Allowed: ${allowedSlots}"
+            }
+            def inputType = field.inputType?.toString() ?: 'text'
+            if (!(inputType in allowedInputTypes)) {
+                errors << "${fCtx}: invalid inputType '${inputType}' for '${key}'. Allowed: ${allowedInputTypes}"
+            }
+        }
+    }
+
+    if (doc.extractions != null) {
+        if (!(doc.extractions instanceof Map)) {
+            errors << "${docCtx}: 'extractions' must be an object"
+        } else {
+            def allKeys = doc.extractions.keySet().collect { it.toString() } as Set
+            def depGraph = [:]
+            doc.extractions.each { extKey, pipeline ->
+                def extKeyStr = extKey.toString()
+                if (!(extKeyStr in fieldKeys)) {
+                    warnings << "${docCtx}: extraction '${extKeyStr}' is not declared in fields (OK if intermediate/mapped)"
+                }
+                def pCtx = "${docCtx}.extractions.${extKeyStr}"
+                if (!(pipeline instanceof Map)) {
+                    errors << "${pCtx}: pipeline must be an object"
+                    return
+                }
+                if (pipeline.maxRetries != null && ((pipeline.maxRetries as int) < 0 || (pipeline.maxRetries as int) > 1)) {
+                    errors << "${pCtx}: maxRetries must be 0 or 1"
+                }
+                def deps = [] as Set
+                if (!(pipeline.steps instanceof List) || pipeline.steps.isEmpty()) {
+                    errors << "${pCtx}: requires non-empty 'steps' array"
+                } else {
+                    validateSteps("${pCtx}.steps", pipeline.steps, allKeys, extKeyStr, deps, errors)
+                }
+                if (pipeline.fallback != null) {
+                    if (!(pipeline.fallback instanceof Map)) {
+                        errors << "${pCtx}.fallback: must be an object"
+                    } else {
+                        def onFail = pipeline.fallback.onStepFail?.toString()
+                        if (!onFail || !(onFail in allowedOps)) {
+                            errors << "${pCtx}.fallback: invalid onStepFail '${onFail}'. Allowed: ${allowedOps}"
+                        }
+                        def hasOverride = pipeline.fallback.override instanceof Map
+                        def hasFallbackSteps = pipeline.fallback.fallbackSteps instanceof List && !pipeline.fallback.fallbackSteps.isEmpty()
+                        if (!hasOverride && !hasFallbackSteps) {
+                            errors << "${pCtx}.fallback: requires either 'override' or non-empty 'fallbackSteps'"
+                        }
+                        if (hasFallbackSteps) {
+                            validateSteps("${pCtx}.fallback.fallbackSteps", pipeline.fallback.fallbackSteps, allKeys, extKeyStr, deps, errors)
+                        }
+                    }
+                }
+                depGraph[extKeyStr] = deps
+            }
+            if (hasCycle(depGraph)) {
+                errors << "${docCtx}: circular refField dependency detected in extractions"
+            }
+        }
+    }
+}
+
+tasks.register('updatePackChecksums') {
+    group = 'kards packs'
+    description = 'Recomputes detached SHA-256 checksums in <pack>.pack.json and pack-index.json.'
+
+    def packsDir = file('src/main/assets/packs')
+    doLast {
+        def indexFile = new File(packsDir, 'pack-index.json')
+        if (!indexFile.exists()) {
+            throw new GradleException("Missing ${indexFile}")
+        }
+        def slurper = new JsonSlurper()
+        def indexText = indexFile.getText('UTF-8')
+        def index = slurper.parseText(indexText)
+        int updated = 0
+
+        index.packs.each { entry ->
+            def manifestFile = new File(packsDir, entry.file.toString())
+            if (!manifestFile.exists()) {
+                throw new GradleException("Missing pack manifest: ${manifestFile}")
+            }
+            def manifestText = manifestFile.getText('UTF-8')
+            def manifest = slurper.parseText(manifestText)
+            boolean manifestChanged = false
+
+            (manifest.documentTypeFiles ?: []).each { ref ->
+                def docFile = new File(packsDir, ref.file.toString())
+                if (!docFile.exists()) {
+                    throw new GradleException("Missing document type file: ${docFile}")
+                }
+                def actualHash = sha256Prefixed(docFile)
+                if (actualHash != ref.sha256) {
+                    def replaced = replaceSha256ForFile(manifestText, ref.file.toString(), actualHash)
+                    if (replaced == null) {
+                        throw new GradleException("Could not update sha256 for '${ref.file}' in ${manifestFile.name}; ensure \"file\" precedes \"sha256\".")
+                    }
+                    manifestText = replaced
+                    manifestChanged = true
+                    updated++
+                    println "Updated ${manifestFile.name}: ${ref.file} -> ${actualHash}"
+                }
+            }
+
+            if (manifestChanged) {
+                manifestFile.setText(manifestText, 'UTF-8')
+            }
+
+            def manifestHash = sha256Prefixed(manifestFile)
+            if (manifestHash != entry.sha256) {
+                def replaced = replaceSha256ForFile(indexText, entry.file.toString(), manifestHash)
+                if (replaced == null) {
+                    throw new GradleException("Could not update sha256 for '${entry.file}' in pack-index.json; ensure \"file\" precedes \"sha256\".")
+                }
+                indexText = replaced
+                updated++
+                println "Updated pack-index.json: ${entry.file} -> ${manifestHash}"
+            }
+        }
+
+        if (updated > 0) {
+            indexFile.setText(indexText, 'UTF-8')
+            println "Done. Updated ${updated} checksum(s)."
+        } else {
+            println 'All pack checksums are already up to date.'
+        }
+    }
+}
+
+tasks.register('validatePacks') {
+    group = 'kards packs'
+    description = 'Validates Region Pack manifests, document type JSONs, regexes, refField dependencies, and SHA-256 checksums.'
+
+    def packsDir = file('src/main/assets/packs')
+    doLast {
+        def errors = []
+        def warnings = []
+        def slurper = new JsonSlurper()
+        def indexFile = new File(packsDir, 'pack-index.json')
+        if (!indexFile.exists()) {
+            throw new GradleException("Missing ${indexFile}")
+        }
+
+        def index
+        try {
+            index = slurper.parse(indexFile, 'UTF-8')
+        } catch (Exception e) {
+            throw new GradleException("Invalid JSON in pack-index.json: ${e.message}")
+        }
+
+        def seenPackIds = [] as Set
+        def referencedDocFiles = [] as Set
+        int docCount = 0
+
+        (index.packs ?: []).eachWithIndex { entry, pIdx ->
+            def pCtx = "pack-index.json[packs[${pIdx}]]"
+            def packId = entry.packId?.toString() ?: ''
+            if (!packId || !packIdPattern.matcher(packId).matches()) {
+                errors << "${pCtx}: invalid packId '${packId}'"
+            } else if (!seenPackIds.add(packId)) {
+                errors << "${pCtx}: duplicate packId '${packId}'"
+            }
+            if (!entry.displayName?.toString()?.trim()) errors << "${pCtx}: missing displayName"
+            if (!entry.version || !semverPattern.matcher(entry.version.toString()).matches()) {
+                errors << "${pCtx}: invalid semver version '${entry.version}'"
+            }
+            if (!entry.countryCode || !countryPattern.matcher(entry.countryCode.toString()).matches()) {
+                errors << "${pCtx}: invalid countryCode '${entry.countryCode}'"
+            }
+            if (!entry.sha256 || !sha256Pattern.matcher(entry.sha256.toString()).matches()) {
+                errors << "${pCtx}: invalid sha256 format '${entry.sha256}'"
+            }
+
+            def manifestFile = new File(packsDir, entry.file.toString())
+            if (!manifestFile.exists()) {
+                errors << "${pCtx}: missing manifest file '${entry.file}'"
+                return
+            }
+
+            def actualManifestHash = sha256Prefixed(manifestFile)
+            if (actualManifestHash != entry.sha256) {
+                errors << "${entry.file}: SHA-256 mismatch (expected ${entry.sha256}, actual ${actualManifestHash}). Run ':app:updatePackChecksums'."
+            }
+
+            def manifest
+            try {
+                manifest = slurper.parse(manifestFile, 'UTF-8')
+            } catch (Exception e) {
+                errors << "${entry.file}: invalid JSON (${e.message})"
+                return
+            }
+
+            if (manifest.packId != packId) {
+                errors << "${entry.file}: packId '${manifest.packId}' does not match index '${packId}'"
+            }
+            if (!manifest.version || !semverPattern.matcher(manifest.version.toString()).matches()) {
+                errors << "${entry.file}: invalid semver version '${manifest.version}'"
+            } else if (manifest.version != entry.version) {
+                errors << "${entry.file}: version '${manifest.version}' does not match pack-index.json '${entry.version}'"
+            }
+            if (!manifest.countryCode || !countryPattern.matcher(manifest.countryCode.toString()).matches()) {
+                errors << "${entry.file}: invalid countryCode '${manifest.countryCode}'"
+            }
+            if (manifest.minSchemaVersion != null && (manifest.minSchemaVersion as int) < 1) {
+                errors << "${entry.file}: minSchemaVersion must be >= 1"
+            }
+
+            def seenTypeIds = [] as Set
+            def seenDocPaths = [] as Set
+
+            (manifest.documentTypes ?: []).eachWithIndex { inlineDoc, dIdx ->
+                docCount++
+                validateDocument("${entry.file}[documentTypes[${dIdx}]]", inlineDoc, seenTypeIds, errors, warnings)
+            }
+
+            (manifest.documentTypeFiles ?: []).each { ref ->
+                def relPath = ref.file?.toString() ?: ''
+                if (!relPath || relPath.contains('..') || relPath.startsWith('/')) {
+                    errors << "${entry.file}: unsafe documentTypeFiles path '${relPath}'"
+                    return
+                }
+                if (!seenDocPaths.add(relPath)) {
+                    errors << "${entry.file}: duplicate documentTypeFiles entry '${relPath}'"
+                    return
+                }
+                referencedDocFiles << relPath
+                def docFile = new File(packsDir, relPath)
+                if (!docFile.exists()) {
+                    errors << "${entry.file}: missing document type file '${relPath}'"
+                    return
+                }
+                def actualDocHash = sha256Prefixed(docFile)
+                if (actualDocHash != ref.sha256) {
+                    errors << "${relPath}: SHA-256 mismatch (expected ${ref.sha256}, actual ${actualDocHash}). Run ':app:updatePackChecksums'."
+                }
+                try {
+                    def doc = slurper.parse(docFile, 'UTF-8')
+                    docCount++
+                    validateDocument(relPath, doc, seenTypeIds, errors, warnings)
+                } catch (Exception e) {
+                    errors << "${relPath}: invalid JSON (${e.message})"
+                }
+            }
+        }
+
+        // Warn on orphaned JSON files inside packs/<packId>/ not referenced in any manifest.
+        packsDir.eachDir { subDir ->
+            subDir.eachFileMatch(~/.*\.json/) { f ->
+                def rel = "${subDir.name}/${f.name}".toString()
+                if (!(rel in referencedDocFiles)) {
+                    warnings << "Orphaned document type file '${rel}' is not listed in any pack manifest."
+                }
+            }
+        }
+
+        warnings.each { println "WARN: ${it}" }
+        if (!errors.isEmpty()) {
+            def report = errors.collect { "  - ${it}" }.join('\n')
+            throw new GradleException("Region pack validation failed (${errors.size()} error(s)):\n${report}")
+        }
+        println "Validated ${seenPackIds.size()} pack(s) and ${docCount} document type(s) successfully (${warnings.size()} warning(s))."
+    }
+}

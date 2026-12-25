@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cardkeeper.impactflowlabs.com/schemas/region-pack.schema.json",
+  "title": "Kards Region Pack Manifest (v2.1)",
+  "description": "Schema for <packId>.pack.json files under app/src/main/assets/packs/.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "packId",
+    "displayName",
+    "version",
+    "countryCode"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional JSON Schema reference for editor validation."
+    },
+    "packId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$",
+      "description": "Unique lowercase pack slug (e.g., 'global', 'in', 'us'). Must not contain ':'."
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$",
+      "description": "Semantic version string (e.g., '1.0.0')."
+    },
+    "minSchemaVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1
+    },
+    "requiredCapabilities": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "default": []
+    },
+    "countryCode": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$",
+      "description": "ISO 3166-1 alpha-2 country code (or 'XX' for global)."
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 2
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "default": [
+        "en"
+      ]
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": {}
+    },
+    "documentTypes": {
+      "type": "array",
+      "items": {
+        "$ref": "./document-type.schema.json"
+      },
+      "default": []
+    },
+    "documentTypeFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "sha256"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "pattern": "^(?!/)(?!.*\\.\\.)[a-z0-9_-]+/[a-z0-9_-]+\\.json$",
+            "description": "Relative path under assets/packs/ (e.g., 'us/ssn.json')."
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^sha256-[0-9a-f]{64}$",
+            "description": "Detached lowercase SHA-256 digest of the file bytes prefixed with 'sha256-'."
+          }
+        }
+      },
+      "default": []
+    }
+  }
+}

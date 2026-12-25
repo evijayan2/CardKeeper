@@ -1,4 +1,5 @@
 {
+  "$schema": "../../../../../docs/schemas/pack-index.schema.json",
   "indexVersion": 1,
   "packs": [
     {
@@ -6,7 +7,7 @@
       "displayName": "Global Essentials",
       "version": "1.0.0",
       "file": "global.pack.json",
-      "sha256": "sha256-22135a41291139612d15cc958c51c071bc1afb26c9ca0047e927aec0d98cf389",
+      "sha256": "sha256-e7f085a69af0f93e3a8ba9d1d2791cfa6851a5bf9febad223008ddc237c2d728",
       "countryCode": "XX",
       "languages": [
         "en"
@@ -21,7 +22,7 @@
       "displayName": "India Pack",
       "version": "1.0.0",
       "file": "in.pack.json",
-      "sha256": "sha256-d86c1c715b8837ec005382481f1928861eacdc7fa8a5c6d9d017753e78db8e1e",
+      "sha256": "sha256-69d5cce66293a39a78a4c33dbb9ab3fc9476ac9eea5f00d9f1423f65059d58a9",
       "countryCode": "IN",
       "languages": [
         "en",
@@ -40,9 +41,9 @@
     {
       "packId": "us",
       "displayName": "United States Pack",
-      "version": "1.0.1",
+      "version": "1.0.0",
       "file": "us.pack.json",
-      "sha256": "sha256-a8e70c0bb9fd45c12e735ba6727d45277e51b636dbe20c6ceae2cf64ed0d1fd6",
+      "sha256": "sha256-bce2b066471d059bc24fce6b68c6216d761ab54535bb0f4503d65e72caa13dd4",
       "countryCode": "US",
       "languages": [
         "en"
