@@ -21,10 +21,10 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Loyalty
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Button
@@ -42,16 +42,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentTypeMapper
+import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 
 /**
  * Represents a selectable document/card tile inside [AddItemSheet].
+ * When [qualifiedTypeId] is non-null, selecting the tile opens the schema-driven
+ * dynamic form/scanner instead of a legacy hardcoded form.
  */
 data class AddSheetItem(
     val label: String,
     val category: Int,
     val type: String,
     val icon: ImageVector,
-    val requiredPacks: Set<String> = setOf("global")
+    val requiredPacks: Set<String> = setOf("global"),
+    val qualifiedTypeId: String? = null
 )
 
 /**
@@ -65,8 +70,14 @@ data class AddSheetGroup(
 /**
  * Returns grouped category sections for [enabledPackIds] (with `"global"` always active).
  * Pass `null` to return all supported document and card types regardless of enabled packs.
+ * Any [ResolvedDocumentType] in [packDocumentTypes] not already represented by a legacy tile
+ * is automatically appended under its matching top-level category group.
  */
-fun addSheetGroups(enabledPackIds: Set<String>? = null): List<AddSheetGroup> {
+fun addSheetGroups(
+    enabledPackIds: Set<String>? = null,
+    packDocumentTypes: List<ResolvedDocumentType> = emptyList(),
+    localeTag: String = "en"
+): List<AddSheetGroup> {
     val allGroups = listOf(
         AddSheetGroup(
             title = "Finance",
@@ -170,12 +181,53 @@ fun addSheetGroups(enabledPackIds: Set<String>? = null): List<AddSheetGroup> {
             )
         )
     )
-    if (enabledPackIds == null) return allGroups
-    val activePacks = enabledPackIds + "global"
-    return allGroups.mapNotNull { group ->
-        val filtered = group.items.filter { item -> item.requiredPacks.any { it in activePacks } }
-        if (filtered.isEmpty()) null else group.copy(items = filtered)
+    val activePacks = enabledPackIds?.plus("global")
+    val coveredQualifiedIds = buildSet {
+        allGroups.flatMap { it.items }.forEach { item ->
+            LegacyDocumentTypeMapper.toQualifiedTypeId(item.type)?.let(::add)
+        }
+        // India's split driving_license schema shares the existing "Driver License" tile.
+        add("in:driving_license")
     }
+    val dynamicByGroupTitle = packDocumentTypes
+        .filter { resolved ->
+            resolved.qualifiedTypeId !in coveredQualifiedIds &&
+                (activePacks == null || resolved.packId in activePacks)
+        }
+        .map { resolved -> resolved.toDynamicAddSheetItem(localeTag) }
+        .groupBy { (_, groupTitle) -> groupTitle }
+        .mapValues { (_, entries) -> entries.map { it.first } }
+
+    return allGroups.mapNotNull { group ->
+        val legacyItems = if (activePacks == null) {
+            group.items
+        } else {
+            group.items.filter { item -> item.requiredPacks.any { it in activePacks } }
+        }
+        val combined = legacyItems + dynamicByGroupTitle[group.title].orEmpty()
+        if (combined.isEmpty()) null else group.copy(items = combined)
+    }
+}
+
+private fun ResolvedDocumentType.toDynamicAddSheetItem(
+    localeTag: String
+): Pair<AddSheetItem, String> {
+    val (groupTitle, categoryIndex, icon) = when (definition.category) {
+        "finance" -> Triple("Finance", 0, Icons.Filled.CreditCard)
+        "identity" -> Triple("Identity", 1, Icons.Filled.Badge)
+        "travel" -> Triple("Travel", 2, Icons.Filled.Book)
+        "rewards" -> Triple("Gift & Rewards", 3, Icons.Filled.CardGiftcard)
+        else -> Triple("Custom Card", 9, Icons.Filled.Description)
+    }
+    val item = AddSheetItem(
+        label = localizedDisplayName(localeTag),
+        category = categoryIndex,
+        type = qualifiedTypeId,
+        icon = icon,
+        requiredPacks = setOf(packId),
+        qualifiedTypeId = qualifiedTypeId
+    )
+    return item to groupTitle
 }
 
 /**
@@ -190,6 +242,8 @@ fun AddItemSheet(
     onSelectItem: (AddSheetItem) -> Unit,
     modifier: Modifier = Modifier,
     enabledPackIds: Set<String>? = null,
+    packDocumentTypes: List<ResolvedDocumentType> = emptyList(),
+    localeTag: String = "en",
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 ) {
     ModalBottomSheet(
@@ -229,7 +283,7 @@ fun AddItemSheet(
                 )
             }
 
-            addSheetGroups(enabledPackIds).forEach { group ->
+            addSheetGroups(enabledPackIds, packDocumentTypes, localeTag).forEach { group ->
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = group.title,

@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -86,7 +86,7 @@ private fun CardImageSlot(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(110.dp)
+                .aspectRatio(1.586f)
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .clip(shape)
                 .border(1.dp, MaterialTheme.colorScheme.outline, shape)
@@ -99,7 +99,7 @@ private fun CardImageSlot(
                     .build(),
                 contentDescription = "$label card image",
                 modifier = Modifier.matchParentSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Fit
             )
         }
         Text(

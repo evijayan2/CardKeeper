@@ -1,7 +1,7 @@
 {
   "packId": "us",
   "displayName": "United States Pack",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minSchemaVersion": 2,
   "requiredCapabilities": [],
   "countryCode": "US",
@@ -28,6 +28,10 @@
     {
       "file": "us/global_entry.json",
       "sha256": "sha256-d8d4d6b8fc330f12a002699ee032ecf81c9b1faaa24e8c2467b9b5058d72d811"
+    },
+    {
+      "file": "us/ssn.json",
+      "sha256": "sha256-8d9bf91c75e761e2b5a619fa82fdf3930b106ba0baee729b4a252bcf6d3e85b2"
     }
   ]
 }

@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.data.entity.CustomCardCategories
+import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.ui.common.AddItemSheet
 import com.impactflowlabs.cardkeeper.ui.common.EmptyTabState
 import com.impactflowlabs.cardkeeper.ui.common.ExpiringSoonBanner
@@ -50,6 +51,7 @@ import com.impactflowlabs.cardkeeper.ui.viewmodel.ExpiringCategory
 import com.impactflowlabs.cardkeeper.ui.viewmodel.HomeViewModel
 import kards.shared.generated.resources.Res
 import kards.shared.generated.resources.ic_app_logo_1
+import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.painterResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,11 +70,15 @@ fun HomeScreen(
     navigateToCustomCardView: (Int) -> Unit = {},
     navigateToSearch: () -> Unit = {},
     navigateToSettings: () -> Unit = {},
+    navigateToDocumentEntry: (qualifiedTypeId: String) -> Unit = {},
+    navigateToDocumentView: (recordId: String) -> Unit = {},
     viewModel: HomeViewModel,
     onCopyContent: (String) -> Unit,
     initialTab: Int? = null,
     enabledPackIds: Set<String>? = null,
     packCountriesByPackId: Map<String, String> = emptyMap(),
+    packDocumentTypes: List<ResolvedDocumentType> = emptyList(),
+    localeTag: String = "en",
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val bankAccounts by viewModel.bankAccounts.collectAsState()
@@ -85,8 +91,12 @@ fun HomeScreen(
     val insuranceCards by viewModel.insuranceCards.collectAsState()
     val giftCards by viewModel.giftCards.collectAsState()
     val customCards by viewModel.customCards.collectAsState()
+    val dynamicDocuments by viewModel.dynamicDocuments.collectAsState()
     val expiringSoonItems by viewModel.expiringSoonItems.collectAsState()
     val organizationAssignments by viewModel.organizationAssignments.collectAsState()
+    val packDocumentTypesById = remember(packDocumentTypes) {
+        packDocumentTypes.associateBy { it.qualifiedTypeId }
+    }
     var selectedRegionCode by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedFolder by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
@@ -108,6 +118,7 @@ fun HomeScreen(
         panCardState,
         insuranceCards,
         passportState,
+        dynamicDocuments,
         packCountriesByPackId
     ) {
         collectAvailableRegionTags(
@@ -117,11 +128,27 @@ fun HomeScreen(
             panCards = panCardState,
             insuranceCards = insuranceCards,
             passports = passportState,
+            dynamicDocuments = dynamicDocuments,
             packCountriesByPackId = packCountriesByPackId
         )
     }
-    val availableFolders = organizationAssignments.mapNotNull { it.folderName }.distinct().sorted()
-    val availableTags = organizationAssignments.flatMap { it.tags }.distinct().sorted()
+    val dynamicTagsById = remember(dynamicDocuments) {
+        dynamicDocuments.associate { doc ->
+            val tags = doc.tagsJson
+                ?.takeIf { it.isNotBlank() }
+                ?.let { raw -> runCatching { Json.decodeFromString<List<String>>(raw) }.getOrNull() }
+                .orEmpty()
+            doc.id to tags
+        }
+    }
+    val availableFolders = (
+        organizationAssignments.mapNotNull { it.folderName } +
+            dynamicDocuments.mapNotNull { it.folderName?.takeIf(String::isNotBlank) }
+        ).distinct().sorted()
+    val availableTags = (
+        organizationAssignments.flatMap { it.tags } +
+            dynamicTagsById.values.flatten().filter(String::isNotBlank)
+        ).distinct().sorted()
     val hasActiveOrganizationFilter =
         selectedRegionCode != null || selectedFolder != null || selectedTag != null
 
@@ -179,6 +206,20 @@ fun HomeScreen(
     val customForRewards = filteredCustomCards.filter {
         CustomCardCategories.normalize(it.category) == CustomCardCategories.REWARDS
     }
+    val filteredDynamicDocuments = dynamicDocuments.filter { doc ->
+        val regionMatches = matchesRegionFilter(
+            selectedRegionCode,
+            packCountriesByPackId[doc.packId] ?: doc.packId
+        )
+        val folderMatches = selectedFolder == null || doc.folderName == selectedFolder
+        val tags = dynamicTagsById[doc.id].orEmpty()
+        val tagMatches = selectedTag == null || selectedTag in tags
+        regionMatches && folderMatches && tagMatches
+    }
+    val dynamicForFinance = filteredDynamicDocuments.filter { it.category == "finance" }
+    val dynamicForIdentity = filteredDynamicDocuments.filter { it.category == "identity" }
+    val dynamicForTravel = filteredDynamicDocuments.filter { it.category == "travel" }
+    val dynamicForRewards = filteredDynamicDocuments.filter { it.category == "rewards" }
 
     Scaffold(
         topBar = {
@@ -306,7 +347,7 @@ fun HomeScreen(
 
             when (selectedTab) {
                 0 -> {
-                    if (filteredBankAccounts.isEmpty() && customForFinance.isEmpty()) {
+                    if (filteredBankAccounts.isEmpty() && dynamicForFinance.isEmpty() && customForFinance.isEmpty()) {
                         EmptyTabState(
                             icon = Icons.Filled.CreditCard,
                             message = if (hasActiveOrganizationFilter) {
@@ -322,7 +363,11 @@ fun HomeScreen(
                             onItemClick = navigateToItemView,
                             onCopyContent = onCopyContent,
                             customCards = customForFinance,
-                            onCustomCardClick = navigateToCustomCardView
+                            onCustomCardClick = navigateToCustomCardView,
+                            dynamicDocuments = dynamicForFinance,
+                            onDynamicDocumentClick = navigateToDocumentView,
+                            packDocumentTypesById = packDocumentTypesById,
+                            packCountriesByPackId = packCountriesByPackId
                         )
                     }
                 }
@@ -332,6 +377,7 @@ fun HomeScreen(
                         filteredAadharCards.isEmpty() &&
                         filteredPanCards.isEmpty() &&
                         filteredInsuranceCards.isEmpty() &&
+                        dynamicForIdentity.isEmpty() &&
                         customForIdentity.isEmpty()
                     if (isIdentityEmpty) {
                         EmptyTabState(
@@ -357,12 +403,15 @@ fun HomeScreen(
                             onInsuranceCardClick = navigateToInsuranceView,
                             customCards = customForIdentity,
                             onCustomCardClick = navigateToCustomCardView,
-                            packCountriesByPackId = packCountriesByPackId
+                            packCountriesByPackId = packCountriesByPackId,
+                            dynamicDocuments = dynamicForIdentity,
+                            onDynamicDocumentClick = navigateToDocumentView,
+                            packDocumentTypesById = packDocumentTypesById
                         )
                     }
                 }
                 2 -> {
-                    if (filteredPassports.isEmpty() && customForPassport.isEmpty()) {
+                    if (filteredPassports.isEmpty() && dynamicForTravel.isEmpty() && customForPassport.isEmpty()) {
                         EmptyTabState(
                             icon = Icons.Filled.Book,
                             message = if (hasActiveOrganizationFilter) {
@@ -377,12 +426,16 @@ fun HomeScreen(
                             list = filteredPassports,
                             onItemClick = navigateToPassportView,
                             customCards = customForPassport,
-                            onCustomCardClick = navigateToCustomCardView
+                            onCustomCardClick = navigateToCustomCardView,
+                            dynamicDocuments = dynamicForTravel,
+                            onDynamicDocumentClick = navigateToDocumentView,
+                            packDocumentTypesById = packDocumentTypesById,
+                            packCountriesByPackId = packCountriesByPackId
                         )
                     }
                 }
                 3 -> {
-                    if (filteredRewards.isEmpty() && filteredGiftCards.isEmpty() && customForRewards.isEmpty()) {
+                    if (filteredRewards.isEmpty() && filteredGiftCards.isEmpty() && dynamicForRewards.isEmpty() && customForRewards.isEmpty()) {
                         EmptyTabState(
                             icon = Icons.Filled.CardGiftcard,
                             message = if (hasActiveOrganizationFilter) {
@@ -399,7 +452,11 @@ fun HomeScreen(
                             onRewardClick = navigateToRewardsView,
                             onGiftCardClick = navigateToGiftCardView,
                             customCards = customForRewards,
-                            onCustomCardClick = navigateToCustomCardView
+                            onCustomCardClick = navigateToCustomCardView,
+                            dynamicDocuments = dynamicForRewards,
+                            onDynamicDocumentClick = navigateToDocumentView,
+                            packDocumentTypesById = packDocumentTypesById,
+                            packCountriesByPackId = packCountriesByPackId
                         )
                     }
                 }
@@ -416,9 +473,16 @@ fun HomeScreen(
             },
             onSelectItem = { item ->
                 showAddSheet = false
-                navigateToItemEntry(item.category, item.type)
+                val qId = item.qualifiedTypeId
+                if (qId != null) {
+                    navigateToDocumentEntry(qId)
+                } else {
+                    navigateToItemEntry(item.category, item.type)
+                }
             },
-            enabledPackIds = enabledPackIds
+            enabledPackIds = enabledPackIds,
+            packDocumentTypes = packDocumentTypes,
+            localeTag = localeTag
         )
     }
 }

@@ -1,0 +1,236 @@
+{
+    "typeId": "ssn",
+    "category": "identity",
+    "displayName": "Social Security Number",
+    "cardColorToken": "sky_blue",
+    "captureModes": [
+        "mlkit_text",
+        "photo",
+        "manual"
+    ],
+    "supportedScans": [
+        "photo"
+    ],
+    "hasBackSide": false,
+    "fields": [
+        {
+            "key": "ssn_number",
+            "label": "Social Security Number",
+            "sensitive": true,
+            "maskPattern": "***-**-####",
+            "required": true,
+            "displayOrder": 1,
+            "cardFaceSlot": "primary",
+            "inputType": "masked_id",
+            "quickCopy": true
+        },
+        {
+            "key": "firstname",
+            "label": "First Name",
+            "displayOrder": 2,
+            "cardFaceSlot": "primary",
+            "inputType": "text"
+        },
+        {
+            "key": "lastname",
+            "label": "Last Name",
+            "displayOrder": 3,
+            "cardFaceSlot": "primary",
+            "inputType": "text"
+        },
+        {
+            "key": "date_of_issue",
+            "label": "Date of Issue",
+            "displayOrder": 4,
+            "cardFaceSlot": "primary",
+            "inputType": "date"
+        }
+    ],
+    "extractions": {
+        "ssn_number": {
+            "steps": [
+                {
+                    "op": "ocr",
+                    "engine": "mlkit_text",
+                    "scope": "full"
+                },
+                {
+                    "op": "regex",
+                    "patterns": [
+                        "\\b(?!000|666|9\\d{2})\\d{3}[- ]?(?!00)\\d{2}[- ]?(?!0000)\\d{4}\\b"
+                    ],
+                    "captureGroup": 0,
+                    "strip": "[- ]",
+                    "minDigits": 9,
+                    "maxDigits": 9
+                },
+                {
+                    "op": "reject_if",
+                    "rule": "matches_any",
+                    "patterns": [
+                        "^0{9}$",
+                        "^123456789$",
+                        "^(\\d)\\1{8}$"
+                    ]
+                },
+                {
+                    "op": "validate",
+                    "rule": "regex",
+                    "pattern": "^(?!000|666|9\\d{2})\\d{3}(?!00)\\d{2}(?!0000)\\d{4}$"
+                }
+            ]
+        },
+        "firstname": {
+            "steps": [
+                {
+                    "op": "ocr",
+                    "engine": "mlkit_text",
+                    "scope": "full"
+                },
+                {
+                    "op": "regex",
+                    "caseInsensitive": true,
+                    "captureGroup": 1,
+                    "patterns": [
+                        "\\b(?:ESTABLISHED\\s+)?FOR\\s*\\n\\s*([A-Za-z][A-Za-z .'-]{1,40})",
+                        "\\b\\d{3}[- ]?\\d{2}[- ]?\\d{4}\\s*\\n[^\\n]*(?:ESTABLISHED|FOR)[^\\n]*\\n\\s*([A-Za-z][A-Za-z .'-]{1,40})",
+                        "\\b\\d{3}[- ]?\\d{2}[- ]?\\d{4}\\s*\\n(?![^\\n]*(?:ESTABLISHED|NUMBER|SOCIAL|SECURITY|THIS|FOR))([A-Za-z][A-Za-z .'-]{1,40})"
+                    ]
+                },
+                {
+                    "op": "validate",
+                    "rule": "text_constraints",
+                    "minLength": 2,
+                    "maxLength": 40,
+                    "noDigits": true
+                },
+                {
+                    "op": "reject_if",
+                    "rule": "matches_any",
+                    "caseInsensitive": true,
+                    "patterns": [
+                        "\\bsocial\\b",
+                        "\\bsecurity\\b",
+                        "\\bnumber\\b",
+                        "\\bestablished\\b",
+                        "\\bsignature\\b",
+                        "\\bvalid\\b",
+                        "\\bdhs\\b",
+                        "\\bwork\\b",
+                        "\\bthis\\b",
+                        "\\bhas\\b",
+                        "\\bbeen\\b",
+                        "\\bfor\\b"
+                    ]
+                }
+            ]
+        },
+        "lastname": {
+            "steps": [
+                {
+                    "op": "ocr",
+                    "engine": "mlkit_text",
+                    "scope": "full"
+                },
+                {
+                    "op": "regex",
+                    "caseInsensitive": true,
+                    "captureGroup": 1,
+                    "patterns": [
+                        "\\b(?:ESTABLISHED\\s+)?FOR\\s*\\n\\s*[^\\n]+\\s*\\n\\s*([A-Za-z][A-Za-z .'-]{1,40})",
+                        "\\b\\d{3}[- ]?\\d{2}[- ]?\\d{4}\\s*\\n[^\\n]*(?:ESTABLISHED|FOR)[^\\n]*\\n\\s*[^\\n]+\\s*\\n\\s*([A-Za-z][A-Za-z .'-]{1,40})",
+                        "\\b\\d{3}[- ]?\\d{2}[- ]?\\d{4}\\s*\\n(?![^\\n]*(?:ESTABLISHED|NUMBER|SOCIAL|SECURITY|THIS|FOR))[^\\n]+\\s*\\n\\s*([A-Za-z][A-Za-z .'-]{1,40})"
+                    ]
+                },
+                {
+                    "op": "validate",
+                    "rule": "text_constraints",
+                    "minLength": 2,
+                    "maxLength": 40,
+                    "noDigits": true
+                },
+                {
+                    "op": "reject_if",
+                    "rule": "equals_field",
+                    "refField": "firstname"
+                },
+                {
+                    "op": "reject_if",
+                    "rule": "matches_any",
+                    "caseInsensitive": true,
+                    "patterns": [
+                        "\\bsocial\\b",
+                        "\\bsecurity\\b",
+                        "\\bnumber\\b",
+                        "\\bestablished\\b",
+                        "\\bsignature\\b",
+                        "\\bvalid\\b",
+                        "\\bdhs\\b",
+                        "\\bwork\\b",
+                        "\\bthis\\b",
+                        "\\bhas\\b",
+                        "\\bbeen\\b",
+                        "\\bfor\\b"
+                    ]
+                }
+            ]
+        },
+        "date_of_issue": {
+            "steps": [
+                {
+                    "op": "ocr",
+                    "engine": "mlkit_text",
+                    "scope": "full"
+                },
+                {
+                    "op": "regex",
+                    "caseInsensitive": true,
+                    "captureGroup": 1,
+                    "patterns": [
+                        "\\bSIGNATURE\\b(?:[^\\n]*\\n){0,2}[^\\d\\n]{0,24}\\b((?:0?[1-9]|1[0-2])\\s*[/\\-.|]\\s*(?:0?[1-9]|[12][0-9]|3[01])\\s*[/\\-.|]\\s*(?:19|20)\\d{2})\\b",
+                        "(?:DATE(?:\\s+OF\\s+ISSUE)?|ISSUED?)[: \\t]*\\b((?:0?[1-9]|1[0-2])\\s*[/\\-.|]\\s*(?:0?[1-9]|[12][0-9]|3[01])\\s*[/\\-.|]\\s*(?:19|20)\\d{2})\\b",
+                        "\\b((?:0?[1-9]|1[0-2])\\s*[/\\-.|]\\s*(?:0?[1-9]|[12][0-9]|3[01])\\s*[/\\-.|]\\s*(?:(?:19|20)\\d{2}|\\d{2}))\\b"
+                    ]
+                },
+                {
+                    "op": "validate",
+                    "rule": "regex",
+                    "pattern": "^(?:0?[1-9]|1[0-2])\\s*[/\\-.|]\\s*(?:0?[1-9]|[12][0-9]|3[01])\\s*[/\\-.|]\\s*(?:(?:19|20)\\d{2}|\\d{2})$"
+                }
+            ],
+            "fallback": {
+                "onStepFail": "validate",
+                "fallbackSteps": [
+                    {
+                        "op": "crop",
+                        "anchor": "SIGNATURE",
+                        "paddingPx": 64,
+                        "expandRightFactor": 3.5
+                    },
+                    {
+                        "op": "threshold",
+                        "value": 160
+                    },
+                    {
+                        "op": "ocr",
+                        "engine": "mlkit_text",
+                        "scope": "working"
+                    },
+                    {
+                        "op": "regex",
+                        "caseInsensitive": true,
+                        "captureGroup": 1,
+                        "patterns": [
+                            "\\b((?:0?[1-9]|1[0-2])\\s*[/\\-.|]\\s*(?:0?[1-9]|[12][0-9]|3[01])\\s*[/\\-.|]\\s*(?:(?:19|20)\\d{2}|\\d{2}))\\b"
+                        ]
+                    },
+                    {
+                        "op": "validate",
+                        "rule": "regex",
+                        "pattern": "^(?:0?[1-9]|1[0-2])\\s*[/\\-.|]\\s*(?:0?[1-9]|[12][0-9]|3[01])\\s*[/\\-.|]\\s*(?:(?:19|20)\\d{2}|\\d{2})$"
+                    }
+                ]
+            }
+        }
+    }
+}

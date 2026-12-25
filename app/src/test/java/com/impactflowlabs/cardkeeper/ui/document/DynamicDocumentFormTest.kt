@@ -1,0 +1,89 @@
+package com.impactflowlabs.cardkeeper.ui.document
+
+import com.google.common.truth.Truth.assertThat
+import com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition
+import com.impactflowlabs.cardkeeper.pack.DocumentTypeDefinition
+import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
+import org.junit.jupiter.api.Test
+
+class DynamicDocumentFormTest {
+
+    private val ssnType = ResolvedDocumentType(
+        packId = "us",
+        packVersion = "1.0.1",
+        qualifiedTypeId = "us:ssn",
+        definition = DocumentTypeDefinition(
+            typeId = "ssn",
+            category = "identity",
+            displayName = "Social Security Number",
+            fields = listOf(
+                DocumentFieldDefinition(
+                    key = "ssn_number",
+                    label = "Social Security Number",
+                    sensitive = true,
+                    required = true,
+                    displayOrder = 1,
+                    cardFaceSlot = "primary",
+                    inputType = "masked_id"
+                ),
+                DocumentFieldDefinition(
+                    key = "firstname",
+                    label = "First Name",
+                    displayOrder = 2,
+                    cardFaceSlot = "primary",
+                    inputType = "text"
+                )
+            )
+        ),
+        effectiveCaptureModes = listOf("mlkit_text", "photo", "manual"),
+        effectiveSupportedScans = listOf("photo"),
+        isDegraded = false,
+        countryCode = "US"
+    )
+
+    @Test
+    fun `validateDynamicDocumentFields flags blank required fields only`() {
+        val missingErrors = validateDynamicDocumentFields(ssnType, mapOf("firstname" to "Alex"))
+        assertThat(missingErrors).containsKey("ssn_number")
+        assertThat(missingErrors).doesNotContainKey("firstname")
+
+        val validErrors = validateDynamicDocumentFields(
+            ssnType,
+            mapOf("ssn_number" to "123456789")
+        )
+        assertThat(validErrors).isEmpty()
+    }
+
+    @Test
+    fun `homeTabIndexForCategory maps all 4 fixed categories`() {
+        assertThat(homeTabIndexForCategory("finance")).isEqualTo(0)
+        assertThat(homeTabIndexForCategory("identity")).isEqualTo(1)
+        assertThat(homeTabIndexForCategory("travel")).isEqualTo(2)
+        assertThat(homeTabIndexForCategory("rewards")).isEqualTo(3)
+    }
+
+    @Test
+    fun `parseOrganizationTagsInput trims deduplicates and skips blanks`() {
+        assertThat(
+            com.impactflowlabs.cardkeeper.ui.common.parseOrganizationTagsInput(" family, , taxes ,family,  ")
+        ).containsExactly("family", "taxes").inOrder()
+        assertThat(
+            com.impactflowlabs.cardkeeper.ui.common.parseOrganizationTagsInput("  ,  ")
+        ).isEmpty()
+    }
+
+    @Test
+    fun `hasBackSide defaults to true and parses false from JSON`() {
+        val defaultDoc = com.impactflowlabs.cardkeeper.pack.RegionPackParser.parseDocumentType(
+            "us",
+            """{"typeId":"sample","category":"identity","displayName":"Sample"}"""
+        )
+        assertThat(defaultDoc.hasBackSide).isTrue()
+
+        val frontOnlyDoc = com.impactflowlabs.cardkeeper.pack.RegionPackParser.parseDocumentType(
+            "us",
+            """{"typeId":"sample","category":"identity","displayName":"Sample","hasBackSide":false}"""
+        )
+        assertThat(frontOnlyDoc.hasBackSide).isFalse()
+    }
+}

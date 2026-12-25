@@ -40,9 +40,9 @@
     {
       "packId": "us",
       "displayName": "United States Pack",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "file": "us.pack.json",
-      "sha256": "sha256-21d54912ae9c84684e311f828f0a4c728db28b907e2bbab7530bd44676067f53",
+      "sha256": "sha256-a8e70c0bb9fd45c12e735ba6727d45277e51b636dbe20c6ceae2cf64ed0d1fd6",
       "countryCode": "US",
       "languages": [
         "en"

@@ -123,4 +123,57 @@ class AddItemSheetTest {
             "CUSTOM_CARD"
         )
     }
+
+    @Test
+    fun `addSheetGroups appends non-legacy region pack types without duplicating legacy tiles`() {
+        val packTypes = listOf(
+            resolvedType("global", "credit_card", "finance", "Credit Card"),
+            resolvedType("in", "driving_license", "identity", "Driving License"),
+            resolvedType("us", "ssn", "identity", "Social Security Number"),
+            resolvedType("us", "global_entry", "travel", "Global Entry"),
+            resolvedType("us", "wholesale_club", "rewards", "Wholesale Club"),
+            resolvedType("de", "personalausweis", "identity", "Personalausweis")
+        )
+
+        val usGroups = addSheetGroups(setOf("global", "us"), packDocumentTypes = packTypes)
+        val identityItems = usGroups.first { it.title == "Identity" }.items
+        assertThat(identityItems.map { it.label }).containsExactly(
+            "Driver License",
+            "Social Security Number"
+        )
+        assertThat(identityItems.first { it.label == "Social Security Number" }.qualifiedTypeId)
+            .isEqualTo("us:ssn")
+
+        val travelItems = usGroups.first { it.title == "Travel" }.items
+        assertThat(travelItems.map { it.qualifiedTypeId }).contains("us:global_entry")
+
+        val rewardsItems = usGroups.first { it.title == "Gift & Rewards" }.items
+        assertThat(rewardsItems.map { it.qualifiedTypeId }).contains("us:wholesale_club")
+
+        // Disabled packs and duplicate legacy types must stay hidden
+        val allTypes = usGroups.flatMap { it.items }.mapNotNull { it.qualifiedTypeId }
+        assertThat(allTypes).doesNotContain("global:credit_card")
+        assertThat(allTypes).doesNotContain("in:driving_license")
+        assertThat(allTypes).doesNotContain("de:personalausweis")
+    }
+
+    private fun resolvedType(
+        packId: String,
+        typeId: String,
+        category: String,
+        displayName: String
+    ) = com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType(
+        packId = packId,
+        packVersion = "1.0.0",
+        qualifiedTypeId = "$packId:$typeId",
+        definition = com.impactflowlabs.cardkeeper.pack.DocumentTypeDefinition(
+            typeId = typeId,
+            category = category,
+            displayName = displayName
+        ),
+        effectiveCaptureModes = listOf("photo", "manual"),
+        effectiveSupportedScans = listOf("photo"),
+        isDegraded = false,
+        countryCode = packId.uppercase()
+    )
 }

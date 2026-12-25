@@ -6,6 +6,7 @@ import com.impactflowlabs.cardkeeper.data.entity.IdentityDocument
 import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
 import com.impactflowlabs.cardkeeper.data.entity.PanCard
 import com.impactflowlabs.cardkeeper.data.entity.Passport
+import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.ui.common.RegionTag
 import com.impactflowlabs.cardkeeper.ui.common.resolveRegionForLegacyType
 import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
@@ -21,6 +22,7 @@ fun collectAvailableRegionTags(
     panCards: List<PanCard> = emptyList(),
     insuranceCards: List<InsuranceCard> = emptyList(),
     passports: List<Passport> = emptyList(),
+    dynamicDocuments: List<DocumentRecord> = emptyList(),
     packCountriesByPackId: Map<String, String> = emptyMap()
 ): List<RegionTag> {
     val tags = linkedMapOf<String, RegionTag>()
@@ -35,6 +37,7 @@ fun collectAvailableRegionTags(
     if (panCards.isNotEmpty()) add(resolveRegionForLegacyType("PAN", packCountriesByPackId))
     if (insuranceCards.isNotEmpty()) add(resolveRegionForLegacyType("INSURANCE", packCountriesByPackId))
     passports.forEach { add(it.countryCode) }
+    dynamicDocuments.forEach { add(packCountriesByPackId[it.packId] ?: it.packId) }
 
     return tags.values.sortedBy { it.code }
 }

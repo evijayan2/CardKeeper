@@ -12,17 +12,19 @@ import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
 import com.impactflowlabs.cardkeeper.data.entity.PanCard
 import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.data.entity.RewardCard
+import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.data.repository.AadharCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.CustomCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository
 import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
 import com.impactflowlabs.cardkeeper.data.repository.GiftCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.GreenCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.IdentityRepository
 import com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.OrganizationRepository
 import com.impactflowlabs.cardkeeper.data.repository.PanCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.PassportRepository
 import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
-import com.impactflowlabs.cardkeeper.data.repository.OrganizationRepository
 import com.impactflowlabs.cardkeeper.util.DateNormalizer
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -167,7 +169,8 @@ class HomeViewModel(
         rewardCardRepository: RewardCardRepository,
         insuranceCardRepository: InsuranceCardRepository,
         organizationRepository: OrganizationRepository,
-        customCardRepository: CustomCardRepository? = null
+        customCardRepository: CustomCardRepository? = null,
+        documentRecordRepository: DocumentRecordRepository? = null
 ) : ViewModel() {
 
         val organizationAssignments = organizationRepository.allAssignments.stateIn(
@@ -247,6 +250,12 @@ class HomeViewModel(
 
     val customCards: StateFlow<List<CustomCard>> =
             (customCardRepository?.getAllCustomCards() ?: flowOf(emptyList()))
+                    .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Non-legacy schema-driven documents created via Region Pack dynamic forms. */
+    val dynamicDocuments: StateFlow<List<DocumentRecord>> =
+            (documentRecordRepository?.observeAll() ?: flowOf(emptyList()))
+                    .map { records -> records.filterNot { it.id.startsWith("legacy:") } }
                     .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val expiringSoonItems: StateFlow<List<ExpiringItem>> =

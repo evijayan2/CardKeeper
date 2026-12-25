@@ -1,0 +1,268 @@
+package com.impactflowlabs.cardkeeper.ui.document
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition
+import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
+import com.impactflowlabs.cardkeeper.ui.common.CardImagePair
+import com.impactflowlabs.cardkeeper.ui.common.CardKeeperScanButtons
+import com.impactflowlabs.cardkeeper.ui.common.FullScreenImageViewer
+import com.impactflowlabs.cardkeeper.ui.common.OrganizationSectionCard
+import com.impactflowlabs.cardkeeper.ui.common.RegionTagBadge
+import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
+import com.impactflowlabs.cardkeeper.ui.common.shouldShowCardImagePair
+
+/**
+ * Pure Compose schema-driven Add/Edit form rendered directly from a Region Pack's
+ * [ResolvedDocumentType]. Supports front/back scanning, sensitive field masking,
+ * required field validation, and zero hardcoded per-card UI branches.
+ */
+@Composable
+fun DynamicDocumentForm(
+    docType: ResolvedDocumentType,
+    fieldValues: Map<String, String>,
+    onFieldChange: (key: String, value: String) -> Unit,
+    onScanFront: () -> Unit,
+    onScanBack: () -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier,
+    localeTag: String = "en",
+    frontImagePath: String? = null,
+    backImagePath: String? = null,
+    isScanning: Boolean = false,
+    isEditing: Boolean = false,
+    validationErrors: Map<String, String> = emptyMap(),
+    saveButtonLabel: String = "Save Document",
+    organizationFolder: String = "",
+    onOrganizationFolderChange: (String) -> Unit = {},
+    organizationTags: String = "",
+    onOrganizationTagsChange: (String) -> Unit = {}
+) {
+    val orderedFields = remember(docType) { docType.orderedFields() }
+    val regionTag = remember(docType.countryCode, docType.packId) {
+        resolveRegionTag(docType.countryCode.ifBlank { docType.packId })
+    }
+    var visibleSensitiveKeys by remember { mutableStateOf(setOf<String>()) }
+    var fullScreenImage by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = if (isEditing) "Update your details" else "Add securely to your vault",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            if (regionTag != null) {
+                RegionTagBadge(regionTag = regionTag)
+            }
+        }
+
+        // Keep Organization above the form card to match the existing Add/Edit UX.
+        OrganizationSectionCard(
+            folder = organizationFolder,
+            onFolderChange = onOrganizationFolderChange,
+            tagsText = organizationTags,
+            onTagsTextChange = onOrganizationTagsChange
+        )
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CardKeeperScanButtons(
+                    hasFrontImage = !frontImagePath.isNullOrBlank(),
+                    onScanFront = { if (!isScanning) onScanFront() },
+                    hasBackImage = !backImagePath.isNullOrBlank(),
+                    onScanBack = { if (!isScanning) onScanBack() },
+                    showBack = docType.definition.hasBackSide
+                )
+
+                if (isScanning) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text(
+                            text = "Extracting fields on device...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                if (shouldShowCardImagePair(frontImagePath, backImagePath)) {
+                    CardImagePair(
+                        frontImagePath = frontImagePath,
+                        backImagePath = backImagePath,
+                        onImageClick = { path -> fullScreenImage = path }
+                    )
+                }
+
+                orderedFields.forEach { field ->
+                    DynamicFormFieldInput(
+                        field = field,
+                        value = fieldValues[field.key].orEmpty(),
+                        localeTag = localeTag,
+                        errorText = validationErrors[field.key],
+                        isRevealed = field.key in visibleSensitiveKeys,
+                        onToggleReveal = {
+                            visibleSensitiveKeys = if (field.key in visibleSensitiveKeys) {
+                                visibleSensitiveKeys - field.key
+                            } else {
+                                visibleSensitiveKeys + field.key
+                            }
+                        },
+                        onValueChange = { onFieldChange(field.key, it) }
+                    )
+                }
+
+                Button(
+                    onClick = onSave,
+                    enabled = !isScanning,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                        .sizeIn(minHeight = 48.dp)
+                ) {
+                    Text(saveButtonLabel)
+                }
+            }
+        }
+    }
+
+    fullScreenImage?.let { path ->
+        FullScreenImageViewer(
+            images = listOfNotNull(
+                frontImagePath?.takeIf { it.isNotBlank() },
+                backImagePath?.takeIf { it.isNotBlank() }
+            ),
+            initialImage = path,
+            onDismiss = { fullScreenImage = null }
+        )
+    }
+}
+
+@Composable
+private fun DynamicFormFieldInput(
+    field: DocumentFieldDefinition,
+    value: String,
+    localeTag: String,
+    errorText: String?,
+    isRevealed: Boolean,
+    onToggleReveal: () -> Unit,
+    onValueChange: (String) -> Unit
+) {
+    val labelText = buildString {
+        append(field.localizedLabel(localeTag))
+        if (field.required) append(" *")
+    }
+    val keyboardType = when (field.inputType) {
+        "phone" -> KeyboardType.Phone
+        "date" -> KeyboardType.Text
+        "masked_id" -> KeyboardType.Text
+        else -> KeyboardType.Text
+    }
+    val visualTransformation = if (field.sensitive && !isRevealed) {
+        PasswordVisualTransformation()
+    } else {
+        VisualTransformation.None
+    }
+
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(labelText) },
+        placeholder = if (field.inputType == "date") {
+            { Text("YYYY-MM-DD") }
+        } else {
+            null
+        },
+        isError = !errorText.isNullOrBlank(),
+        supportingText = if (!errorText.isNullOrBlank()) {
+            { Text(errorText) }
+        } else {
+            null
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        visualTransformation = visualTransformation,
+        trailingIcon = if (field.sensitive) {
+            {
+                IconButton(onClick = onToggleReveal) {
+                    Icon(
+                        imageVector = if (isRevealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        contentDescription = if (isRevealed) "Hide value" else "Show value"
+                    )
+                }
+            }
+        } else {
+            null
+        },
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+/** Validates required fields from [docType] and returns a map of `fieldKey -> errorMessage`. */
+fun validateDynamicDocumentFields(
+    docType: ResolvedDocumentType,
+    fieldValues: Map<String, String>,
+    localeTag: String = "en"
+): Map<String, String> = buildMap {
+    for (field in docType.orderedFields()) {
+        if (field.required && fieldValues[field.key].isNullOrBlank()) {
+            put(field.key, "${field.localizedLabel(localeTag)} is required")
+        }
+    }
+}
+
+/** Maps one of the 4 fixed category slugs to its owning Home tab index. */
+fun homeTabIndexForCategory(category: String): Int = when (category.lowercase()) {
+    "finance" -> 0
+    "identity" -> 1
+    "travel" -> 2
+    "rewards" -> 3
+    else -> 0
+}

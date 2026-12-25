@@ -20,7 +20,8 @@ object AppViewModelProvider {
                     cardKeeperApplication().container.rewardCardRepository,
                     cardKeeperApplication().container.insuranceCardRepository,
                     cardKeeperApplication().container.organizationRepository,
-                    cardKeeperApplication().container.customCardRepository
+                    cardKeeperApplication().container.customCardRepository,
+                    cardKeeperApplication().container.documentRecordRepository
             )
         }
         initializer {

@@ -38,6 +38,8 @@ import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
 import com.impactflowlabs.cardkeeper.data.entity.PanCard
 import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.data.entity.RewardCard
+import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.util.DateNormalizer
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DatePeriod
@@ -53,7 +55,11 @@ fun FinancialList(
     onItemClick: (Int) -> Unit,
     onCopyContent: (String) -> Unit,
     customCards: List<CustomCard> = emptyList(),
-    onCustomCardClick: (Int) -> Unit = {}
+    onCustomCardClick: (Int) -> Unit = {},
+    dynamicDocuments: List<DocumentRecord> = emptyList(),
+    onDynamicDocumentClick: (String) -> Unit = {},
+    packDocumentTypesById: Map<String, ResolvedDocumentType> = emptyMap(),
+    packCountriesByPackId: Map<String, String> = emptyMap()
 ) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -61,6 +67,9 @@ fun FinancialList(
     ) {
         items(list, key = { it.id }) { account ->
             FinancialAccountItem(account, onItemClick, onCopyContent)
+        }
+        items(dynamicDocuments, key = { "dyn_${it.id}" }) { doc ->
+            DynamicDocumentListItem(doc, onDynamicDocumentClick, packDocumentTypesById, packCountriesByPackId)
         }
         items(customCards, key = { "custom_${it.id}" }) { card ->
             CustomCardItem(card, onCustomCardClick)
@@ -75,7 +84,11 @@ fun RewardsList(
     onRewardClick: (Int) -> Unit,
     onGiftCardClick: (Int) -> Unit,
     customCards: List<CustomCard> = emptyList(),
-    onCustomCardClick: (Int) -> Unit = {}
+    onCustomCardClick: (Int) -> Unit = {},
+    dynamicDocuments: List<DocumentRecord> = emptyList(),
+    onDynamicDocumentClick: (String) -> Unit = {},
+    packDocumentTypesById: Map<String, ResolvedDocumentType> = emptyMap(),
+    packCountriesByPackId: Map<String, String> = emptyMap()
 ) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -113,6 +126,9 @@ fun RewardsList(
                 RewardsCardItem(rewardCard, onRewardClick)
             }
         }
+        items(dynamicDocuments, key = { "dyn_${it.id}" }) { doc ->
+            DynamicDocumentListItem(doc, onDynamicDocumentClick, packDocumentTypesById, packCountriesByPackId)
+        }
         items(customCards, key = { "custom_${it.id}" }) { card ->
             CustomCardItem(card, onCustomCardClick)
         }
@@ -124,7 +140,11 @@ fun PassportList(
     list: List<Passport>,
     onItemClick: (Int) -> Unit,
     customCards: List<CustomCard> = emptyList(),
-    onCustomCardClick: (Int) -> Unit = {}
+    onCustomCardClick: (Int) -> Unit = {},
+    dynamicDocuments: List<DocumentRecord> = emptyList(),
+    onDynamicDocumentClick: (String) -> Unit = {},
+    packDocumentTypesById: Map<String, ResolvedDocumentType> = emptyMap(),
+    packCountriesByPackId: Map<String, String> = emptyMap()
 ) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -132,6 +152,9 @@ fun PassportList(
     ) {
         items(list, key = { it.id }) { passport ->
             PassportItem(passport) { onItemClick(passport.id) }
+        }
+        items(dynamicDocuments, key = { "dyn_${it.id}" }) { doc ->
+            DynamicDocumentListItem(doc, onDynamicDocumentClick, packDocumentTypesById, packCountriesByPackId)
         }
         items(customCards, key = { "custom_${it.id}" }) { card ->
             CustomCardItem(card, onCustomCardClick)
@@ -153,7 +176,10 @@ fun IdentityList(
     onInsuranceCardClick: (Int) -> Unit,
     customCards: List<CustomCard> = emptyList(),
     onCustomCardClick: (Int) -> Unit = {},
-    packCountriesByPackId: Map<String, String> = emptyMap()
+    packCountriesByPackId: Map<String, String> = emptyMap(),
+    dynamicDocuments: List<DocumentRecord> = emptyList(),
+    onDynamicDocumentClick: (String) -> Unit = {},
+    packDocumentTypesById: Map<String, ResolvedDocumentType> = emptyMap()
 ) {
     val greenCardTag = remember(packCountriesByPackId) {
         com.impactflowlabs.cardkeeper.ui.common.resolveRegionTagForLegacyType("GREEN_CARD", packCountriesByPackId)
@@ -176,6 +202,9 @@ fun IdentityList(
         items(greenCardList, key = { "gc_${it.id}" }) { gc -> GreenCardItem(gc, onGreenCardClick, greenCardTag) }
         items(aadharCardList, key = { "ad_${it.id}" }) { aadhar -> AadharCardItem(aadhar, onAadharClick, aadharTag) }
         items(panCardList, key = { "pan_${it.id}" }) { pan -> PanCardItem(pan, onPanCardClick, panTag) }
+        items(dynamicDocuments, key = { "dyn_${it.id}" }) { doc ->
+            DynamicDocumentListItem(doc, onDynamicDocumentClick, packDocumentTypesById, packCountriesByPackId)
+        }
         if (insuranceCardList.isNotEmpty()) {
             item {
                 Text(

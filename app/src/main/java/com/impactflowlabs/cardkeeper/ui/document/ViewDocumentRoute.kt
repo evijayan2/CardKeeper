@@ -59,9 +59,7 @@ import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentTypeMapper
 import com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver
 import com.impactflowlabs.cardkeeper.di.AppContainer
-import com.impactflowlabs.cardkeeper.pack.RegionPackLoader
-import com.impactflowlabs.cardkeeper.pack.RegionPackParser
-import com.impactflowlabs.cardkeeper.pipeline.CURRENT_SCHEMA_VERSION
+import com.impactflowlabs.cardkeeper.pack.loadBundledPackRegistry
 import com.impactflowlabs.cardkeeper.ui.item.generateBarcodeBitmap
 import com.impactflowlabs.cardkeeper.util.BiometricAuthHelper
 import com.impactflowlabs.cardkeeper.util.ItemShareUtils
@@ -106,30 +104,19 @@ fun ViewDocumentRoute(
     }
 
     val record = remember(repository, recordId, reloadTick) { repository?.getById(recordId) }
-    val editRoute = remember(recordId) { LegacyRecordRouteResolver.editRouteFor(recordId) }
+    val editRoute = remember(recordId, record?.qualifiedTypeId) {
+        LegacyRecordRouteResolver.editRouteFor(recordId)
+            ?: record?.takeIf { it.qualifiedTypeId != "custom:card" }?.let {
+                "add_document?qualifiedTypeId=${Uri.encode(it.qualifiedTypeId)}&recordId=${Uri.encode(it.id)}"
+            }
+    }
     val resolvedType = remember(context, record?.packId, record?.qualifiedTypeId, record?.category) {
         val target = record ?: return@remember null
         if (target.qualifiedTypeId == "custom:card") {
             return@remember runCatching { customCardDocumentType(target.category) }.getOrNull()
         }
-        runCatching {
-            val indexRaw = context.assets.open("packs/pack-index.json").bufferedReader().use { it.readText() }
-            val index = RegionPackParser.parseIndex(indexRaw)
-            val registry = RegionPackLoader(
-                clientSchemaVersion = CURRENT_SCHEMA_VERSION,
-                clientCapabilities = setOf("aadhaar_secure_qr", "aamva_pdf417", "icao_mrz"),
-                verifyChecksums = true
-            ).loadEnabledPacks(
-                index = index,
-                enabledPackIds = setOf(target.packId),
-                readDocumentTypeBytes = { relPath ->
-                    context.assets.open("packs/$relPath").bufferedReader().use { it.readText() }.toByteArray()
-                }
-            ) { entry ->
-                context.assets.open("packs/${entry.file}").bufferedReader().use { it.readText() }.toByteArray()
-            }
-            registry.getDocumentType(target.qualifiedTypeId)
-        }.getOrNull()
+        loadBundledPackRegistry(context, setOf(target.packId))
+            ?.getDocumentType(target.qualifiedTypeId)
     }
     var extraImagePaths by remember(recordId) { mutableStateOf<List<String>>(emptyList()) }
     var extraExportImages by remember(recordId) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }

@@ -24,6 +24,8 @@ object CardKeeperDestinations {
     const val ADD_ITEM_ROUTE =
             "add_item?category={category}&itemId={itemId}&initialType={initialType}" // Support
     // params
+    const val ADD_DOCUMENT_ROUTE =
+            "add_document?qualifiedTypeId={qualifiedTypeId}&recordId={recordId}"
     const val VIEW_DOCUMENT_ROUTE = "view_document/{recordId}"
     const val SEARCH_ROUTE = "search"
     const val SETTINGS_ROUTE = "settings"
@@ -50,6 +52,8 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val context = androidx.compose.ui.platform.LocalContext.current
             val enabledPackIds = com.impactflowlabs.cardkeeper.pack.rememberEnabledRegionPackIds(context)
             val packCountriesByPackId = com.impactflowlabs.cardkeeper.pack.rememberPackCountriesByPackId(context)
+            val packDocumentTypes = com.impactflowlabs.cardkeeper.pack.rememberBundledPackDocumentTypes(context, enabledPackIds)
+            val localeTag = remember { java.util.Locale.getDefault().toLanguageTag() }
             val snackbarHostState = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
             val scope = androidx.compose.runtime.rememberCoroutineScope()
 
@@ -73,10 +77,20 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                                     "add_item?category=$category&initialType=${type ?: ""}"
                             )
                         },
+                        navigateToDocumentEntry = { qualifiedTypeId ->
+                            navController.navigate(
+                                    "add_document?qualifiedTypeId=${android.net.Uri.encode(qualifiedTypeId)}"
+                            )
+                        },
+                        navigateToDocumentView = { recordId ->
+                            navController.navigate("view_document/${android.net.Uri.encode(recordId)}")
+                        },
                         viewModel = homeViewModel,
                         initialTab = if (targetTab >= 0) targetTab else null,
                         enabledPackIds = enabledPackIds,
                         packCountriesByPackId = packCountriesByPackId,
+                        packDocumentTypes = packDocumentTypes,
+                        localeTag = localeTag,
                         snackbarHostState = snackbarHostState,
                         onCopyContent = { text ->
                             com.impactflowlabs.cardkeeper.util.SecureClipboardHelper.copy(
@@ -449,6 +463,38 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                     initialCategory = category,
                     documentId = if (itemId > 0) itemId else null,
                     documentType = initialType
+            )
+        }
+
+        composable(
+                route = CardKeeperDestinations.ADD_DOCUMENT_ROUTE,
+                arguments = listOf(
+                        navArgument("qualifiedTypeId") {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        },
+                        navArgument("recordId") {
+                            type = NavType.StringType
+                            defaultValue = ""
+                            nullable = true
+                        }
+                )
+        ) { backStackEntry ->
+            val qualifiedTypeId = backStackEntry.arguments?.getString("qualifiedTypeId").orEmpty()
+            val recordId = backStackEntry.arguments?.getString("recordId")?.takeIf { it.isNotBlank() }
+            com.impactflowlabs.cardkeeper.ui.document.DynamicAddDocumentRoute(
+                    qualifiedTypeId = qualifiedTypeId,
+                    recordId = recordId,
+                    navigateBack = { savedTab ->
+                        if (savedTab != null) {
+                            navController.navigate("home?tab=$savedTab") {
+                                popUpTo("home") { inclusive = false }
+                                launchSingleTop = true
+                            }
+                        } else {
+                            navController.popBackStack()
+                        }
+                    }
             )
         }
 

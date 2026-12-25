@@ -10,7 +10,7 @@ class BundledRegionPacksTest {
     private val packsDir = File("src/main/assets/packs")
 
     @Test
-    fun `pack-index checksums verify byte-for-byte and all 14 document types load cleanly`() {
+    fun `pack-index checksums verify byte-for-byte and all 15 document types load cleanly`() {
         val indexFile = File(packsDir, "pack-index.json")
         assertThat(indexFile.exists()).isTrue()
 
@@ -34,7 +34,7 @@ class BundledRegionPacksTest {
         assertThat(registry.failures).isEmpty()
         assertThat(elapsedMs).isLessThan(100L)
 
-        // Expected 14 namespaced document types across global (5), in (4), us (5)
+        // Expected 15 namespaced document types across global (5), in (4), us (6)
         assertThat(registry.documentTypes.keys).containsExactly(
             "global:credit_card",
             "global:passport",
@@ -49,11 +49,9 @@ class BundledRegionPacksTest {
             "us:green_card",
             "us:health_insurance",
             "us:wholesale_club",
-            "us:global_entry"
+            "us:global_entry",
+            "us:ssn"
         )
-
-        // US SSN must remain intentionally excluded from the built-in pack
-        assertThat(registry.getDocumentType("us:ssn")).isNull()
 
         // Every type carrying an extractions block must parse strictly via PipelineJsonParser
         for ((qualifiedId, resolved) in registry.documentTypes) {
