@@ -59,6 +59,62 @@ class FieldMaskFormatterTest {
     }
 
     @Test
+    fun `resolveRevealValue finds full Aadhaar UID stored alongside a partial or masked number`() {
+        val aadhaarField = DocumentFieldDefinition(
+            key = "masked_aadhaar_number",
+            label = "Masked Aadhaar",
+            sensitive = true,
+            maskPattern = "XXXX-XXXX-####"
+        )
+        val withUid = mapOf("masked_aadhaar_number" to "9929", "uid" to "123456789929")
+        assertEquals("123456789929", resolveRevealValue(aadhaarField, "9929", withUid))
+        assertEquals(
+            "123456789929",
+            resolveRevealValue(aadhaarField, "XXXX-XXXX-9929", withUid)
+        )
+        assertEquals(
+            "1234 5678 9929",
+            resolveRevealValue(aadhaarField, "1234 5678 9929", withUid)
+        )
+        assertEquals(
+            null,
+            resolveRevealValue(aadhaarField, "9929", mapOf("masked_aadhaar_number" to "9929"))
+        )
+        assertEquals(
+            null,
+            resolveRevealValue(
+                aadhaarField,
+                "XXXX-XXXX-9929",
+                mapOf("masked_aadhaar_number" to "XXXX-XXXX-9929")
+            )
+        )
+        assertEquals("1234 5678 9929", formatRevealedValue("123456789929"))
+        assertEquals("ABCDE1234F", formatRevealedValue("ABCDE1234F"))
+    }
+
+    @Test
+    fun `resolveRevealValue keeps full sensitive values revealable without a companion field`() {
+        val pan = DocumentFieldDefinition(
+            key = "pan_number",
+            label = "PAN",
+            sensitive = true,
+            maskPattern = "XXXXX####X"
+        )
+        assertEquals("AXCDE1234F", resolveRevealValue(pan, "AXCDE1234F", mapOf("pan_number" to "AXCDE1234F")))
+
+        val cardNumber = DocumentFieldDefinition(
+            key = "card_number",
+            label = "Card Number",
+            sensitive = true,
+            maskPattern = "•••• ####"
+        )
+        assertEquals(
+            "4532015112830366",
+            resolveRevealValue(cardNumber, "4532015112830366", mapOf("card_number" to "4532015112830366"))
+        )
+    }
+
+    @Test
     fun `CategorySecurityPolicy enforces biometric reveal only on sensitive identity and finance`() {
         assertTrue(CategorySecurityPolicy.requiresBiometricForReveal("identity", sensitive = true))
         assertTrue(CategorySecurityPolicy.requiresBiometricForReveal("finance", sensitive = true))

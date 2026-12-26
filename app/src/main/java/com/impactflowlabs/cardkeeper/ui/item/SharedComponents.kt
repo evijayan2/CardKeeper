@@ -7,6 +7,17 @@ import com.google.zxing.MultiFormatWriter
 import com.google.zxing.common.BitMatrix
 import android.graphics.Color as AndroidColor
 
+/**
+ * Resolves a stored `DocumentRecord.barcodeFormat` (ML Kit numeric string or symbolic name)
+ * to an ML Kit format constant. QR-only documents always resolve to [Barcode.FORMAT_QR_CODE]
+ * so legacy records without a persisted format never fall back to a linear barcode.
+ */
+internal fun resolveBarcodeFormat(format: String? = null, qrOnly: Boolean = false): Int? = when {
+    qrOnly -> Barcode.FORMAT_QR_CODE
+    format.equals("QR_CODE", ignoreCase = true) -> Barcode.FORMAT_QR_CODE
+    else -> format?.toIntOrNull()
+}
+
 fun generateBarcodeBitmap(content: String, format: Int?): Bitmap? {
     return try {
         val zxingFormat = if (format != null) mapToZXingFormat(format) else BarcodeFormat.CODE_128

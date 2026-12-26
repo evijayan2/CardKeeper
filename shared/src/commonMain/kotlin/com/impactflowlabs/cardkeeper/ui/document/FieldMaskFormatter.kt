@@ -11,7 +11,7 @@ import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
  * (e.g., `XXXX-XXXX-####` for Aadhaar, `XXXXX####X` for PAN, `•••• •••• •••• ####` for cards).
  */
 object FieldMaskFormatter {
-    private const val MASK_CHAR = '•'
+    const val MASK_CHAR = '•'
 
     /**
      * Masks [value] when [sensitive] is `true`. Uses [maskPattern] if provided:
@@ -82,6 +82,48 @@ object FieldMaskFormatter {
         return MASK_CHAR.toString().repeat(clean.length - 4) + clean.takeLast(4)
     }
 }
+
+/**
+ * Resolves the full value to show/copy when a sensitive field is revealed.
+ *
+ * Some sources store only a partial value in the masked field (e.g. Aadhaar Secure QR provides
+ * only the last 4 digits in `masked_aadhaar_number`) while the complete value lives under a
+ * companion key in the same record (`uid`). Returns `null` when no fuller value exists so the
+ * UI can omit a reveal control that would show no additional digits.
+ */
+fun resolveRevealValue(
+    field: DocumentFieldDefinition,
+    rawValue: String,
+    fieldValues: Map<String, String>
+): String? {
+    if (!field.sensitive || rawValue.isBlank()) return rawValue.takeIf { it.isNotBlank() }
+
+    val pattern = field.maskPattern.orEmpty().trim()
+    val slotCount = pattern.count {
+        it == '#' || it == 'X' || it == FieldMaskFormatter.MASK_CHAR || it == '*'
+    }
+    if (slotCount == 0) return rawValue
+
+    val compactRaw = rawValue.filter { it.isLetterOrDigit() }
+    val alreadyFullyMasked = FieldMaskFormatter.mask(rawValue, pattern, sensitive = true) == rawValue
+    if (compactRaw.length >= slotCount && !alreadyFullyMasked) return rawValue
+
+    val trailing = compactRaw.takeLast(pattern.count { it == '#' })
+    return fieldValues.values.asSequence()
+        .map { it.trim() }
+        .filter { it.isNotBlank() && !it.equals(rawValue, ignoreCase = true) }
+        .firstOrNull { candidate ->
+            val compact = candidate.filter { it.isLetterOrDigit() }
+            compact.length == slotCount &&
+                FieldMaskFormatter.mask(candidate, pattern, sensitive = true) != candidate &&
+                (trailing.isEmpty() || compact.endsWith(trailing, ignoreCase = true))
+        }
+}
+
+/** Groups 12-digit sensitive IDs (e.g. Aadhaar UID) into readable 4-digit blocks when revealed. */
+fun formatRevealedValue(value: String): String =
+    if (value.length == 12 && value.all { it.isDigit() }) value.chunked(4).joinToString(" ")
+    else value
 
 /**
  * Category-aware security friction rules shared across dynamic detail views.

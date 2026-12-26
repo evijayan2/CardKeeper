@@ -178,15 +178,21 @@ fun DynamicDocumentDetailView(
                 grouped.primary.forEach { field ->
                     val rawValue = fieldValues[field.key].orEmpty()
                     if (rawValue.isNotBlank()) {
+                        val revealValue = resolveRevealValue(field, rawValue, fieldValues)
                         DynamicFieldRow(
                             field = field,
                             rawValue = rawValue,
+                            revealValue = revealValue,
                             category = docType.definition.category,
                             localeTag = localeTag,
                             revealed = field.key in revealedKeys,
                             onToggleReveal = { handleToggleReveal(field) },
                             onCopy = {
-                                onCopyField(rawValue, field.localizedLabel(localeTag), field.sensitive)
+                                onCopyField(
+                                    revealValue ?: rawValue,
+                                    field.localizedLabel(localeTag),
+                                    field.sensitive
+                                )
                             },
                             contentColor = Color.White
                         )
@@ -278,15 +284,21 @@ fun DynamicDocumentDetailView(
                     grouped.secondary.forEach { field ->
                         val rawValue = fieldValues[field.key].orEmpty()
                         if (rawValue.isNotBlank()) {
+                            val revealValue = resolveRevealValue(field, rawValue, fieldValues)
                             DynamicFieldRow(
                                 field = field,
                                 rawValue = rawValue,
+                                revealValue = revealValue,
                                 category = docType.definition.category,
                                 localeTag = localeTag,
                                 revealed = field.key in revealedKeys,
                                 onToggleReveal = { handleToggleReveal(field) },
                                 onCopy = {
-                                    onCopyField(rawValue, field.localizedLabel(localeTag), field.sensitive)
+                                    onCopyField(
+                                        revealValue ?: rawValue,
+                                        field.localizedLabel(localeTag),
+                                        field.sensitive
+                                    )
                                 },
                                 onDial = onDialNumber?.takeIf { field.inputType == "phone" }?.let { dial ->
                                     { dial(rawValue) }
@@ -304,6 +316,7 @@ fun DynamicDocumentDetailView(
                         DynamicFieldRow(
                             field = field,
                             rawValue = rawValue,
+                            revealValue = rawValue,
                             category = docType.definition.category,
                             localeTag = localeTag,
                             revealed = !field.sensitive || field.key in revealedKeys,
@@ -338,6 +351,7 @@ fun DynamicDocumentDetailView(
 private fun DynamicFieldRow(
     field: DocumentFieldDefinition,
     rawValue: String,
+    revealValue: String?,
     category: String,
     localeTag: String,
     revealed: Boolean,
@@ -350,7 +364,7 @@ private fun DynamicFieldRow(
     val displayed = if (field.sensitive && !revealed) {
         FieldMaskFormatter.mask(rawValue, field.maskPattern, sensitive = true)
     } else {
-        rawValue
+        formatRevealedValue(revealValue ?: rawValue)
     }
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -370,6 +384,13 @@ private fun DynamicFieldRow(
                 color = contentColor,
                 fontWeight = FontWeight.Medium
             )
+            if (field.sensitive && revealValue == null && !revealed) {
+                Text(
+                    text = "Full number not stored",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = contentColor.copy(alpha = 0.7f)
+                )
+            }
         }
         Row {
             if (onDial != null && (!field.sensitive || revealed)) {
@@ -390,7 +411,7 @@ private fun DynamicFieldRow(
                     )
                 }
             }
-            if (field.sensitive) {
+            if (field.sensitive && (revealed || revealValue != null)) {
                 IconButton(onClick = onToggleReveal) {
                     Icon(
                         imageVector = if (revealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,

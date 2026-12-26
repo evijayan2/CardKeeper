@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,6 +65,7 @@ import com.impactflowlabs.cardkeeper.pack.loadBundledPackRegistry
 import com.impactflowlabs.cardkeeper.ui.export.ExportOptionsDialog
 import com.impactflowlabs.cardkeeper.ui.export.ExportableImage
 import com.impactflowlabs.cardkeeper.ui.item.generateBarcodeBitmap
+import com.impactflowlabs.cardkeeper.ui.item.resolveBarcodeFormat
 import com.impactflowlabs.cardkeeper.util.BiometricAuthHelper
 import com.impactflowlabs.cardkeeper.util.ItemShareUtils
 import com.impactflowlabs.cardkeeper.util.PdfExportSecurityConfig
@@ -126,6 +129,29 @@ fun ViewDocumentRoute(
     var extraExportImages by remember(recordId) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var extraPagesLabel by remember(recordId) { mutableStateOf("Additional pages") }
     var showFullscreenBarcode by remember(recordId) { mutableStateOf(false) }
+    var fullscreenQrBitmap by remember(recordId) { mutableStateOf<Bitmap?>(null) }
+    val isQrOnly = remember(resolvedType) {
+        val scans = resolvedType?.effectiveSupportedScans.orEmpty()
+        scans.any { it.equals("qr", ignoreCase = true) } &&
+            scans.none {
+                it.equals("barcode", ignoreCase = true) || it.equals("pdf417", ignoreCase = true)
+            }
+    }
+    val barcodePayload = record?.barcodePayload?.trim()?.takeIf { it.isNotEmpty() }
+    val inlineBarcodeBitmap = remember(barcodePayload, record?.barcodeFormat, isQrOnly) {
+        if (isQrOnly || barcodePayload == null) null
+        else generateBarcodeBitmap(barcodePayload, resolveBarcodeFormat(record.barcodeFormat))
+    }
+
+    LaunchedEffect(showFullscreenBarcode, barcodePayload, isQrOnly) {
+        fullscreenQrBitmap = if (showFullscreenBarcode && isQrOnly && barcodePayload != null) {
+            withContext(Dispatchers.Default) {
+                generateBarcodeBitmap(barcodePayload, resolveBarcodeFormat(qrOnly = true))
+            }
+        } else {
+            null
+        }
+    }
 
     LaunchedEffect(container, recordId, record, resolvedType, reloadTick) {
         val appContainer = container ?: return@LaunchedEffect
@@ -269,6 +295,11 @@ fun ViewDocumentRoute(
                             Icon(Icons.Default.Share, contentDescription = "Share as PDF")
                         }
                     }
+                    if (isQrOnly && barcodePayload != null) {
+                        IconButton(onClick = { showFullscreenBarcode = true }) {
+                            Icon(Icons.Default.QrCode, contentDescription = "Show QR")
+                        }
+                    }
                     if (record != null && editRoute != null && onEditRoute != null) {
                         IconButton(onClick = { onEditRoute(editRoute) }) {
                             Icon(Icons.Filled.Edit, contentDescription = "Edit")
@@ -296,10 +327,6 @@ fun ViewDocumentRoute(
             }
         } else {
             val fields = remember(record.fieldsJson) { record.fieldsMap() }
-            val barcodeBitmap = remember(record.barcodePayload, record.barcodeFormat) {
-                val payload = record.barcodePayload?.takeIf { it.isNotBlank() } ?: return@remember null
-                generateBarcodeBitmap(payload, record.barcodeFormat?.toIntOrNull())
-            }
             DynamicDocumentDetailView(
                 docType = resolvedType,
                 fieldValues = fields,
@@ -308,7 +335,7 @@ fun ViewDocumentRoute(
                 backImagePath = record.backImageRef,
                 extraImagePaths = extraImagePaths,
                 extraPagesLabel = extraPagesLabel,
-                barcodeContent = barcodeBitmap?.let { bmp ->
+                barcodeContent = inlineBarcodeBitmap?.let { bmp ->
                     {
                         Image(
                             bitmap = bmp.asImageBitmap(),
@@ -318,7 +345,7 @@ fun ViewDocumentRoute(
                         )
                     }
                 },
-                onOpenFullscreenBarcode = if (barcodeBitmap != null) {
+                onOpenFullscreenBarcode = if (inlineBarcodeBitmap != null) {
                     { showFullscreenBarcode = true }
                 } else {
                     null
@@ -370,7 +397,8 @@ fun ViewDocumentRoute(
                     .padding(16.dp)
             )
 
-            if (showFullscreenBarcode && barcodeBitmap != null) {
+            val fullscreenBitmap = if (isQrOnly) fullscreenQrBitmap else inlineBarcodeBitmap
+            if (showFullscreenBarcode && (isQrOnly || fullscreenBitmap != null)) {
                 DisposableEffect(Unit) {
                     val window = (context as? Activity)?.window
                     val previousBrightness = window?.attributes?.screenBrightness ?: -1f
@@ -402,21 +430,37 @@ fun ViewDocumentRoute(
                                     .padding(16.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Image(
-                                    bitmap = barcodeBitmap.asImageBitmap(),
-                                    contentDescription = "Full screen barcode",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize()
-                                )
+                                if (fullscreenBitmap != null) {
+                                    Image(
+                                        bitmap = fullscreenBitmap.asImageBitmap(),
+                                        contentDescription = if (isQrOnly) "Full screen QR code" else "Full screen barcode",
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Text(
+                                        text = "Unable to generate QR code",
+                                        color = Color.Black
+                                    )
+                                }
                             }
-                            record.barcodePayload?.trim()?.takeIf { it.isNotEmpty() }?.let { payload ->
+                            if (isQrOnly) {
                                 Spacer(modifier = Modifier.height(24.dp))
                                 Text(
-                                    text = payload,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = Color.White,
-                                    fontFamily = FontFamily.Monospace
+                                    text = "Scan this QR for verification",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White
                                 )
+                            } else {
+                                record.barcodePayload?.trim()?.takeIf { it.isNotEmpty() }?.let { payload ->
+                                    Spacer(modifier = Modifier.height(24.dp))
+                                    Text(
+                                        text = payload,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = Color.White,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
                             }
                         }
                     }

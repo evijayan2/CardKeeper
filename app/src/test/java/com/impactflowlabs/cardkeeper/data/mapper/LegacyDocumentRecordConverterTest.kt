@@ -117,6 +117,27 @@ class LegacyDocumentRecordConverterTest {
     }
 
     @Test
+    fun `aadhaar qr data is persisted with QR format only when present`() {
+        val withQr = LegacyDocumentRecordConverter.fromAadharCard(
+            AadharCard(
+                2, "ref", "A", "1990", "M", "Addr",
+                maskedAadhaarNumber = "XXXX-XXXX-1234",
+                qrData = "synthetic-qr-payload"
+            ),
+            ts
+        )
+        assertThat(withQr.barcodePayload).isEqualTo("synthetic-qr-payload")
+        assertThat(withQr.barcodeFormat).isEqualTo(LegacyDocumentRecordConverter.QR_CODE_FORMAT)
+
+        val withoutQr = LegacyDocumentRecordConverter.fromAadharCard(
+            AadharCard(3, "ref", "A", "1990", "M", "Addr", maskedAadhaarNumber = "XXXX-XXXX-1234"),
+            ts
+        )
+        assertThat(withoutQr.barcodePayload).isNull()
+        assertThat(withoutQr.barcodeFormat).isNull()
+    }
+
+    @Test
     fun `extra image refs round-trip cleanly and ignore blank or malformed JSON`() {
         val passportRecord = LegacyDocumentRecordConverter.fromPassport(
             Passport(4, "P123", "IND", extraImagePaths = listOf("/p/visa-1.enc", " ", "/p/visa-2.enc")),

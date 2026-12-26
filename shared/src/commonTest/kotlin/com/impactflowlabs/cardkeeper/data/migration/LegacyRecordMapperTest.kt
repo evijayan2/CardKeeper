@@ -84,7 +84,9 @@ class LegacyRecordMapperTest {
             4L, "Doe", "Jane", "000-000-000", "IR1", "IND", "1990-01-01", "F", "2032-01-01", "2022-01-01", null, null
         )
 
-        assertEquals("in:aadhaar", LegacyRecordMapper.fromAadharCard(aadhaar).qualifiedTypeId)
+        val aadhaarRecord = LegacyRecordMapper.fromAadharCard(aadhaar)
+        assertEquals("in:aadhaar", aadhaarRecord.qualifiedTypeId)
+        assertEquals("256", aadhaarRecord.barcodeFormat)
         assertEquals("in:pan_card", LegacyRecordMapper.fromPanCard(pan).qualifiedTypeId)
         assertEquals("us:drivers_license", LegacyRecordMapper.fromIdentityDocument(usDl).qualifiedTypeId)
         assertEquals("us:green_card", LegacyRecordMapper.fromGreenCard(greenCard).qualifiedTypeId)

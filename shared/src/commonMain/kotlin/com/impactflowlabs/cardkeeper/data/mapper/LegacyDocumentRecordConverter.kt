@@ -90,6 +90,7 @@ object LegacyDocumentRecordConverter {
             )
         ),
         barcodePayload = card.qrData,
+        barcodeFormat = if (!card.qrData.isNullOrBlank()) QR_CODE_FORMAT else null,
         frontImageRef = card.frontImagePath,
         backImageRef = card.backImagePath,
         createdAt = timestampMs,

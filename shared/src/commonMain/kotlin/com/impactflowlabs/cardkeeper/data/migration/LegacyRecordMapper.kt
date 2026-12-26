@@ -11,6 +11,7 @@ import com.impactflowlabs.cardkeeper.Organization_metadata
 import com.impactflowlabs.cardkeeper.Pan_cards
 import com.impactflowlabs.cardkeeper.Passports
 import com.impactflowlabs.cardkeeper.Reward_cards
+import com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 
 /**
@@ -90,7 +91,7 @@ object LegacyRecordMapper {
             )
         ),
         barcodePayload = row.qrData,
-        barcodeFormat = if (!row.qrData.isNullOrBlank()) "QR_CODE" else null,
+        barcodeFormat = if (!row.qrData.isNullOrBlank()) LegacyDocumentRecordConverter.QR_CODE_FORMAT else null,
         frontImageRef = row.frontImagePath,
         backImageRef = row.backImagePath,
         folderName = org?.folderName,
