@@ -177,51 +177,75 @@ object RegexExtractor {
 
 object ValidateEvaluator {
     private val WHITESPACE_REGEX = Regex("\\s+")
+    private val CHECKSUM_RULES = setOf("luhn", "aba_routing", "verhoeff")
+
+    fun isChecksumRule(rule: String): Boolean = rule.lowercase() in CHECKSUM_RULES
+
+    /**
+     * Validates [candidate] against [step], optionally applying bounded checksum-gated
+     * OCR character repair when [PipelineStep.Validate.ocrRepair] is enabled.
+     * Returns the accepted (possibly repaired) value or `null` when validation fails.
+     */
+    fun evaluateWithRepair(
+        candidate: String,
+        step: PipelineStep.Validate,
+        extractedFields: Map<String, String> = emptyMap()
+    ): String? {
+        val validator: (String) -> Boolean = when (step.rule.lowercase()) {
+            "luhn" -> { value -> LuhnValidator.isValid(value) }
+            "aba_routing" -> { value -> AbaRoutingValidator.isValid(value) }
+            "verhoeff" -> { value -> VerhoeffValidator.isValid(value) }
+            "regex" -> {
+                val pattern = step.pattern
+                    ?: throw UnsupportedPipelineException("Validate rule 'regex' requires a pattern.")
+                val compiled = CompiledRegexCache.get(pattern)
+                val matcher: (String) -> Boolean = { value -> compiled.matches(value) }
+                matcher
+            }
+            "length_by_type" -> { value -> matchesLengthByType(value, step, extractedFields) }
+            "text_constraints" -> { value -> matchesTextConstraints(value, step) }
+            else -> throw UnsupportedPipelineException("Unsupported validate rule: '${step.rule}'.")
+        }
+
+        val repair = step.ocrRepair
+        return if (repair != null && repair.enabled) {
+            if (!isChecksumRule(step.rule)) {
+                throw UnsupportedPipelineException("ocrRepair requires a checksum rule, not '${step.rule}'.")
+            }
+            OcrRepairEngine.repairAndValidate(candidate, repair, validator)
+        } else if (validator(candidate)) candidate else null
+    }
 
     fun isValid(
         candidate: String,
         step: PipelineStep.Validate,
         extractedFields: Map<String, String> = emptyMap()
+    ): Boolean = evaluateWithRepair(candidate, step, extractedFields) != null
+
+    private fun matchesLengthByType(
+        candidate: String,
+        step: PipelineStep.Validate,
+        extractedFields: Map<String, String>
     ): Boolean {
-        return when (step.rule.lowercase()) {
-            "luhn" -> LuhnValidator.isValid(candidate)
-
-            "aba_routing" -> AbaRoutingValidator.isValid(candidate)
-
-            "regex" -> {
-                val pattern = step.pattern
-                    ?: throw UnsupportedPipelineException("Validate rule 'regex' requires a pattern.")
-                CompiledRegexCache.get(pattern).matches(candidate)
-            }
-
-            "length_by_type" -> {
-                val scheme = step.refField?.let { extractedFields[it] }
-                val expectedLen = if (scheme != null) {
-                    step.lengths.entries.firstOrNull { it.key.equals(scheme, ignoreCase = true) }?.value
-                        ?: step.defaultLength
-                } else {
-                    step.defaultLength
-                }
-                if (expectedLen != null) {
-                    candidate.length == expectedLen
-                } else {
-                    candidate.length in 3..4
-                }
-            }
-
-            "text_constraints" -> {
-                val trimmed = candidate.trim()
-                if (step.minLength != null && trimmed.length < step.minLength) return false
-                if (step.maxLength != null && trimmed.length > step.maxLength) return false
-                if (step.noDigits && trimmed.any { it.isDigit() }) return false
-                val words = trimmed.split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
-                if (step.minWords != null && words.size < step.minWords) return false
-                if (step.maxWords != null && words.size > step.maxWords) return false
-                true
-            }
-
-            else -> throw UnsupportedPipelineException("Unsupported validate rule: '${step.rule}'.")
+        val scheme = step.refField?.let { extractedFields[it] }
+        val expectedLen = if (scheme != null) {
+            step.lengths.entries.firstOrNull { it.key.equals(scheme, ignoreCase = true) }?.value
+                ?: step.defaultLength
+        } else {
+            step.defaultLength
         }
+        return if (expectedLen != null) candidate.length == expectedLen else candidate.length in 3..4
+    }
+
+    private fun matchesTextConstraints(candidate: String, step: PipelineStep.Validate): Boolean {
+        val trimmed = candidate.trim()
+        if (step.minLength != null && trimmed.length < step.minLength) return false
+        if (step.maxLength != null && trimmed.length > step.maxLength) return false
+        if (step.noDigits && trimmed.any { it.isDigit() }) return false
+        val words = trimmed.split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
+        if (step.minWords != null && words.size < step.minWords) return false
+        if (step.maxWords != null && words.size > step.maxWords) return false
+        return true
     }
 }
 

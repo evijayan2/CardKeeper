@@ -108,9 +108,21 @@ sealed class PipelineStep {
         val maxWords: Int? = null,
         val minLength: Int? = null,
         val maxLength: Int? = null,
-        val noDigits: Boolean = false
+        val noDigits: Boolean = false,
+        val ocrRepair: OcrRepairConfig? = null
     ) : PipelineStep() {
         override val opName: String get() = "validate"
+    }
+
+    @Serializable
+    @SerialName("anchor_score")
+    data class AnchorScore(
+        val keywords: List<String>,
+        val preferredDirections: List<String> = listOf("ABOVE", "LEFT"),
+        val maxDistanceRatio: Double = 2.5,
+        val scoring: AnchorScoringWeights = AnchorScoringWeights()
+    ) : PipelineStep() {
+        override val opName: String get() = "anchor_score"
     }
 
     @Serializable
@@ -134,10 +146,27 @@ data class FallbackPolicy(
 )
 
 @Serializable
+data class OcrRepairConfig(
+    val enabled: Boolean = true,
+    val maxEdits: Int = 2,
+    val charMap: Map<String, String> = emptyMap()
+)
+
+@Serializable
+data class AnchorScoringWeights(
+    val regexWeight: Double = 0.30,
+    val checksumWeight: Double = 0.45,
+    val anchorWeight: Double = 0.25,
+    val minAutoFillScore: Double = 0.75
+)
+
+@Serializable
 data class StepOverride(
     val stepIndex: Int,
     val paddingPx: Int? = null,
-    val value: Int? = null
+    val value: Int? = null,
+    val maxDistanceRatio: Double? = null,
+    val minAutoFillScore: Double? = null
 )
 
 object PipelineJsonParser {
