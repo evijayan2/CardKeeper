@@ -8,6 +8,7 @@ build/
 **.log
 **.jks
 certs/
+.github/certs/
 local.properties
 kards-517518-e4cd0c4448be.json
 scratch/use-java.ps1

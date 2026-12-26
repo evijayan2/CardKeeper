@@ -28,8 +28,20 @@ object KeyManager {
     private const val MAX_LOCKOUT_WINDOW_MS = RecoveryLockoutState.BASE_COOLDOWN_MS * 16L
 
     @Volatile
-    var cachedPassphrase: ByteArray? = null
-        private set
+    private var cachedPassphrase: ByteArray? = null
+
+    /** Returns `true` when the vault DB key is currently unlocked in memory. */
+    fun isUnlocked(): Boolean = synchronized(this) {
+        cachedPassphrase != null
+    }
+
+    /**
+     * Returns a defensive copy of the unlocked DB passphrase, or `null` when locked.
+     * Callers should zero the returned array in a `finally` block once finished.
+     */
+    fun getPassphraseCopy(): ByteArray? = synchronized(this) {
+        cachedPassphrase?.copyOf()
+    }
 
     fun lock() {
         synchronized(this) {

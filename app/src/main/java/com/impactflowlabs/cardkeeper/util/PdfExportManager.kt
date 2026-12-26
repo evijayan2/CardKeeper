@@ -244,15 +244,19 @@ class PdfExportManager(
         return try {
             val content = file.readBytes()
             val decryptedBytes = if (content.size >= 12 && file.extension.equals("enc", ignoreCase = true)) {
-                val key = KeyManager.cachedPassphrase ?: return null
-                val iv = content.copyOfRange(0, 12)
-                val data = content.copyOfRange(12, content.size)
+                val key = KeyManager.getPassphraseCopy() ?: return null
+                try {
+                    val iv = content.copyOfRange(0, 12)
+                    val data = content.copyOfRange(12, content.size)
 
-                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-                val spec = GCMParameterSpec(128, iv)
-                val secretKeySpec = SecretKeySpec(key, "AES")
-                cipher.init(Cipher.DECRYPT_MODE, secretKeySpec, spec)
-                cipher.doFinal(data)
+                    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                    val spec = GCMParameterSpec(128, iv)
+                    val secretKeySpec = SecretKeySpec(key, "AES")
+                    cipher.init(Cipher.DECRYPT_MODE, secretKeySpec, spec)
+                    cipher.doFinal(data)
+                } finally {
+                    key.fill(0)
+                }
             } else {
                 content
             }

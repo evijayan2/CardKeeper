@@ -1,3 +1,15 @@
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.security.cert.CertificateException
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
+import java.util.Properties
+import javax.net.ssl.HttpsURLConnection
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -32,16 +44,31 @@ android {
 
     signingConfigs {
         create("release") {
-            val certsDir = file("$rootDir/.github/certs")
-            val keystore = file("$certsDir/cardkeeper-release.jks")
-            val passwordFile = file("$certsDir/key_pass.txt")
-            
-            if (keystore.exists() && passwordFile.exists()) {
-                storeFile = keystore
-                val password = passwordFile.readText().trim()
-                storePassword = password
-                keyAlias = "release"
-                keyPassword = password
+            val envStorePath = System.getenv("CARDKEEPER_STORE_FILE")?.takeIf { it.isNotBlank() }
+            val envStorePassword = System.getenv("CARDKEEPER_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+            val envKeyAlias = System.getenv("CARDKEEPER_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "release"
+            val envKeyPassword = System.getenv("CARDKEEPER_KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: envStorePassword
+
+            if (envStorePath != null && envStorePassword != null) {
+                val envKeystore = file(envStorePath)
+                if (envKeystore.exists()) {
+                    storeFile = envKeystore
+                    storePassword = envStorePassword
+                    keyAlias = envKeyAlias
+                    keyPassword = envKeyPassword
+                }
+            } else {
+                val certsDir = file("$rootDir/.github/certs")
+                val keystore = file("$certsDir/cardkeeper-release.jks")
+                val passwordFile = file("$certsDir/key_pass.txt")
+
+                if (keystore.exists() && passwordFile.exists()) {
+                    storeFile = keystore
+                    val password = passwordFile.readText().trim()
+                    storePassword = password
+                    keyAlias = envKeyAlias
+                    keyPassword = password
+                }
             }
         }
     }
@@ -149,7 +176,6 @@ dependencies {
 
     // Security & Encryption
     implementation("net.zetetic:sqlcipher-android:4.12.0")
-    implementation("androidx.biometric:biometric:1.1.0")
     
     // DataStore
     implementation("androidx.datastore:datastore-preferences:1.1.7")
@@ -164,39 +190,141 @@ dependencies {
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 }
 
-// Task to download UIDAI certificates for Aadhar QR signature verification
+// Task to download UIDAI certificates for Aadhaar QR signature verification.
+// Enforces HTTPS-only transport, timeouts, size cap, X.509 parsing, atomic write, and
+// optional constant-time SHA-256 pinning via app/uidai-cert-pins.properties.
 tasks.register("downloadUidaiCertificates") {
     val certs = mapOf(
         "uidai_auth_prod.cer" to "https://uidai.gov.in/images/authDoc/uidai_auth_prod.cer",
         "uidai_auth_sign_prod_2026.cer" to "https://uidai.gov.in/images/authDoc/uidai_auth_sign_Prod_2026.cer",
         "uidai_offline_2026.cer" to "https://uidai.gov.in/images/authDoc/uidai_offline_publickey_17022026.cer"
     )
-    
+    val maxCertBytes = 64 * 1024
     val outputDir = file("src/main/assets/certs")
-    
+    val pinsFile = file("uidai-cert-pins.properties")
+
     doLast {
         if (System.getenv("CI") == "true") {
             println("Skipping UIDAI certificate download in CI environment.")
             return@doLast
         }
-        
+
+        val pins = Properties().apply {
+            if (pinsFile.exists()) {
+                pinsFile.inputStream().use { load(it) }
+            }
+        }
+        fun sha256Hex(bytes: ByteArray): String =
+            MessageDigest.getInstance("SHA-256")
+                .digest(bytes)
+                .joinToString("") { "%02x".format(it) }
+
+        fun verifyPinIfConfigured(fileName: String, actualHex: String): Boolean {
+            val rawPin = pins.getProperty(fileName)?.trim()?.removePrefix("sha256-")?.lowercase()
+                ?: return true
+            if (rawPin.isEmpty()) return true
+            return MessageDigest.isEqual(
+                actualHex.lowercase().toByteArray(Charsets.UTF_8),
+                rawPin.toByteArray(Charsets.UTF_8)
+            )
+        }
+
+        fun validateX509(bytes: ByteArray, fileName: String) {
+            val factory = CertificateFactory.getInstance("X.509")
+            val cert = ByteArrayInputStream(bytes).use {
+                factory.generateCertificate(it) as X509Certificate
+            }
+            try {
+                cert.checkValidity()
+            } catch (e: CertificateException) {
+                println("Warning: X.509 cert $fileName validity notice: ${e.message}")
+            }
+            logger.info("Validated X.509 cert $fileName (subject=${cert.subjectX500Principal.name})")
+        }
+
         outputDir.mkdirs()
-        
+
         certs.forEach { (fileName, urlStr) ->
             val outputFile = file("$outputDir/$fileName")
-            try {
-                if (!outputFile.exists()) {
-                    println("Downloading $fileName...")
-                    val url = uri(urlStr).toURL()
-                    url.openStream().use { input ->
-                        outputFile.outputStream().use { output ->
-                            input.copyTo(output)
-                        }
-                    }
-                    println("Downloaded: ${outputFile.absolutePath}")
-                } else {
-                    println("Exists: ${outputFile.absolutePath}")
+            if (outputFile.exists()) {
+                val existingBytes = outputFile.readBytes()
+                val existingHex = sha256Hex(existingBytes)
+                if (!verifyPinIfConfigured(fileName, existingHex)) {
+                    outputFile.delete()
+                    throw GradleException(
+                        "UIDAI cert pin mismatch for existing $fileName (actual sha256-$existingHex). Deleted invalid file."
+                    )
                 }
+                println("Verified existing: ${outputFile.absolutePath} (sha256-$existingHex)")
+                return@forEach
+            }
+
+            try {
+                val url = uri(urlStr).toURL()
+                if (!url.protocol.equals("https", ignoreCase = true)) {
+                    throw GradleException("Refusing non-HTTPS URL for $fileName: $urlStr")
+                }
+                println("Downloading $fileName...")
+                val connection = (url.openConnection() as HttpsURLConnection).apply {
+                    connectTimeout = 10_000
+                    readTimeout = 15_000
+                    instanceFollowRedirects = false
+                    requestMethod = "GET"
+                }
+                val bytes = try {
+                    val code = connection.responseCode
+                    if (code !in 200..299) {
+                        throw GradleException("Unexpected HTTP $code while downloading $fileName")
+                    }
+                    connection.inputStream.use { input ->
+                        val out = ByteArrayOutputStream()
+                        val buf = ByteArray(4096)
+                        var total = 0
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read == -1) break
+                            total += read
+                            if (total > maxCertBytes) {
+                                throw GradleException("$fileName exceeded max cert size of $maxCertBytes bytes")
+                            }
+                            out.write(buf, 0, read)
+                        }
+                        out.toByteArray()
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+
+                validateX509(bytes, fileName)
+                val actualHex = sha256Hex(bytes)
+                if (!verifyPinIfConfigured(fileName, actualHex)) {
+                    throw GradleException(
+                        "UIDAI cert SHA-256 pin mismatch for $fileName (actual sha256-$actualHex). Refusing to write."
+                    )
+                }
+                if (pins.getProperty(fileName).isNullOrBlank()) {
+                    println("Warning: No pin configured in ${pinsFile.name} for $fileName (fingerprint: sha256-$actualHex)")
+                }
+
+                val tempFile = file("$outputDir/$fileName.tmp")
+                tempFile.writeBytes(bytes)
+                try {
+                    Files.move(
+                        tempFile.toPath(),
+                        outputFile.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE
+                    )
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(
+                        tempFile.toPath(),
+                        outputFile.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING
+                    )
+                }
+                println("Downloaded: ${outputFile.absolutePath} (sha256-$actualHex)")
+            } catch (e: GradleException) {
+                throw e
             } catch (e: Exception) {
                 println("Warning: Could not download $fileName: ${e.message}")
             }

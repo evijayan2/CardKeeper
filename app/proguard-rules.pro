@@ -17,3 +17,29 @@
 -keep class * implements com.google.firebase.components.ComponentRegistrar {
     <init>();
 }
+
+# ---- kotlinx.serialization (targeted, no blanket keeps) ----
+# Keep generated KSerializer implementations (reflection-based lookup by Json).
+-keepnames class * implements kotlinx.serialization.KSerializer
+
+# Keep sealed pipeline step hierarchy (classDiscriminator = "op").
+-keep class com.impactflowlabs.cardkeeper.pipeline.PipelineStep { *; }
+-keepnames class com.impactflowlabs.cardkeeper.pipeline.PipelineStep$* { *; }
+
+# Keep domain/backup serializers.
+-keepnames class com.impactflowlabs.cardkeeper.data.model.DocumentRecord { *; }
+-keepnames class com.impactflowlabs.cardkeeper.data.backup.BackupEnvelopeHeader { *; }
+-keepnames class com.impactflowlabs.cardkeeper.data.backup.BackupV2Payload { *; }
+-keepnames class com.impactflowlabs.cardkeeper.pack.PackIndex { *; }
+-keepnames class com.impactflowlabs.cardkeeper.pack.RegionPackManifest { *; }
+
+# ---- WorkManager (reflective Worker instantiation) ----
+-keep class com.impactflowlabs.cardkeeper.worker.ExpirationCheckWorker {
+    <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+
+# ---- kotlinx.coroutines (continuation names) ----
+-keepnames class kotlinx.coroutines.** { *; }
+
+# ---- DataStore Preferences (reflective access) ----
+-keepnames class androidx.datastore.preferences.core.** { *; }

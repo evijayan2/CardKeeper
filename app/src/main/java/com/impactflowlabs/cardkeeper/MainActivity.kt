@@ -24,7 +24,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
         
-        if (com.impactflowlabs.cardkeeper.util.KeyManager.cachedPassphrase == null) {
+        if (!com.impactflowlabs.cardkeeper.util.KeyManager.isUnlocked()) {
             if (com.impactflowlabs.cardkeeper.util.KeyManager.isKeyCreated(this)) {
                 startActivity(android.content.Intent(this, AuthActivity::class.java))
                 finish()

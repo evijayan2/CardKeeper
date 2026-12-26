@@ -2,8 +2,11 @@ package com.impactflowlabs.cardkeeper.pack
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import com.impactflowlabs.cardkeeper.pipeline.CURRENT_SCHEMA_VERSION
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Capabilities supported by the bundled Android client when resolving Region Packs. */
 val DEFAULT_CLIENT_CAPABILITIES: Set<String> = setOf(
@@ -24,13 +27,19 @@ fun loadPackCountriesByPackId(context: Context): Map<String, String> =
     }.getOrDefault(emptyMap())
 
 /**
- * Remembers the `packId -> countryCode` map read from `assets/packs/pack-index.json`.
+ * Loads and remembers the `packId -> countryCode` map off the main thread
+ * from `assets/packs/pack-index.json`.
  */
 @Composable
-fun rememberPackCountriesByPackId(context: Context): Map<String, String> =
-    remember(context.applicationContext) {
-        loadPackCountriesByPackId(context.applicationContext)
+fun rememberPackCountriesByPackId(context: Context): Map<String, String> {
+    val appContext = context.applicationContext
+    val countries by produceState<Map<String, String>>(initialValue = emptyMap(), appContext) {
+        value = withContext(Dispatchers.IO) {
+            loadPackCountriesByPackId(appContext)
+        }
     }
+    return countries
+}
 
 /**
  * Loads and SHA-256 verifies all requested bundled Region Packs from `assets/packs/`.
@@ -59,8 +68,8 @@ fun loadBundledPackRegistry(
 }.getOrNull()
 
 /**
- * Remembers all enabled [ResolvedDocumentType] definitions loaded from bundled Region Packs.
- * Any new JSON document type added to a pack manifest appears here automatically.
+ * Loads and remembers all enabled [ResolvedDocumentType] definitions off the main thread
+ * so cold-start SHA-256 verification and JSON parsing never block UI frames.
  */
 @Composable
 fun rememberBundledPackDocumentTypes(
@@ -68,12 +77,19 @@ fun rememberBundledPackDocumentTypes(
     enabledPackIds: Set<String>
 ): List<ResolvedDocumentType> {
     val appContext = context.applicationContext
-    return remember(appContext, enabledPackIds) {
-        loadBundledPackRegistry(appContext, enabledPackIds)
-            ?.documentTypes
-            ?.values
-            ?.toList()
-            .orEmpty()
+    val types by produceState<List<ResolvedDocumentType>>(
+        initialValue = emptyList(),
+        appContext,
+        enabledPackIds
+    ) {
+        value = withContext(Dispatchers.IO) {
+            loadBundledPackRegistry(appContext, enabledPackIds)
+                ?.documentTypes
+                ?.values
+                ?.toList()
+                .orEmpty()
+        }
     }
+    return types
 }
 

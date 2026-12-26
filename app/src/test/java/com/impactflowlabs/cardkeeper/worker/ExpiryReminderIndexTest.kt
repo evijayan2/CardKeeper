@@ -12,7 +12,7 @@ class ExpiryReminderIndexTest {
     fun `evaluates zero-PII reminder messages even when vault key is locked`() {
         // Confirm vault key is absent (simulates background process death)
         KeyManager.lock()
-        assertThat(KeyManager.cachedPassphrase).isNull()
+        assertThat(KeyManager.isUnlocked()).isFalse()
 
         val today = LocalDate.of(2026, 12, 24)
         val entries = listOf(

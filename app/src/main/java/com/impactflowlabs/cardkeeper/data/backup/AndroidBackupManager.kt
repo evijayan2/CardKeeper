@@ -464,7 +464,7 @@ class AndroidBackupManager(
     }
 
     private fun decryptImageFile(file: File): ByteArray? {
-        val key = com.impactflowlabs.cardkeeper.util.KeyManager.cachedPassphrase ?: return null
+        val key = com.impactflowlabs.cardkeeper.util.KeyManager.getPassphraseCopy() ?: return null
 
         return try {
             val content = file.readBytes()
@@ -481,6 +481,8 @@ class AndroidBackupManager(
             cipher.doFinal(data)
         } catch (_: Exception) {
             null // Skip bad files
+        } finally {
+            key.fill(0)
         }
     }
 }

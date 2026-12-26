@@ -49,7 +49,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     private val sqlDelightDatabase: SqlDelightDatabase by lazy {
         val key =
-                com.impactflowlabs.cardkeeper.util.KeyManager.cachedPassphrase
+                com.impactflowlabs.cardkeeper.util.KeyManager.getPassphraseCopy()
                         ?: throw IllegalStateException("Database accessed before authentication!")
         val factory = net.zetetic.database.sqlcipher.SupportOpenHelperFactory(key)
         val driver = AndroidSqliteDriver(

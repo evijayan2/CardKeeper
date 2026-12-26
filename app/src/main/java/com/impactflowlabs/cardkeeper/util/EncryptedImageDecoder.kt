@@ -23,13 +23,14 @@ class EncryptedImageDecoder(
 ) : Decoder {
 
     override suspend fun decode(): DecodeResult? {
-        val key = KeyManager.cachedPassphrase
+        val key = KeyManager.getPassphraseCopy()
             ?: throw IllegalStateException("Key not available for decryption")
 
         // Read the entire encrypted source into memory
         val encryptedBytes = source.source().readByteArray()
         if (encryptedBytes.size < 12) {
-             throw IllegalStateException("Invalid encrypted data: too short")
+            key.fill(0)
+            throw IllegalStateException("Invalid encrypted data: too short")
         }
 
         // Extract IV
@@ -37,16 +38,17 @@ class EncryptedImageDecoder(
         val data = encryptedBytes.copyOfRange(12, encryptedBytes.size)
 
         // Decrypt
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        val spec = GCMParameterSpec(128, iv)
-        val secretKeySpec = SecretKeySpec(key, "AES")
-        cipher.init(Cipher.DECRYPT_MODE, secretKeySpec, spec)
-
         val decryptedBytes = try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            val spec = GCMParameterSpec(128, iv)
+            val secretKeySpec = SecretKeySpec(key, "AES")
+            cipher.init(Cipher.DECRYPT_MODE, secretKeySpec, spec)
             cipher.doFinal(data)
         } catch (e: Exception) {
             android.util.Log.e("EncryptedImageDecoder", "Decryption failed", e)
             throw e
+        } finally {
+            key.fill(0)
         }
 
 
