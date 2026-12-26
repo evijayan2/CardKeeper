@@ -101,7 +101,7 @@ This generic model enables Wave 3 custom community templates to install with **z
 **Zero-Leakage .kards Backup Format:** Backup archives employ a zero-knowledge structure evolving `AndroidBackupManager.kt` (maintaining backward-compatible v1 restore) while eliminating plaintext `cacheDir/restore_temp_*` disk extraction during import by streaming decryption/re-encryption directly in memory. The unencrypted outer file header stores strictly `backupVersion`, KDF parameters (`PBKDF2-HMAC-SHA256` or `Argon2id`), `salt`, `iv`, and cipher specifications (`AES-256-GCM`). No region identifiers or card counts exist in plaintext. The encrypted payload partitions records by `packId` (`global`, `in`, `us`, etc.) alongside associated card images.  
 **Selective Region Export & Region-Gated Import:** Pro users can back up all regions or choose specific packs; Free users can export their single active region when switching or disabling. Upon import, Kards decrypts the archive in memory and enables checkboxes **only for currently enabled packs**. Disabled packs are greyed out with an inline badge (e.g., *"India region is disabled. Enable India in Region Settings to import."*). Partial imports skip disabled records cleanly. Stable record UUIDs ensure safe idempotency if a user enables the region later and re-imports the same backup archive.
 
-## **3.5 Finalized Wave 2 Pack Roster (3 Packs, 14 Document Types)**
+## **3.5 Finalized Wave 2 Pack Roster (3 Packs, 15 Document Types)**
 
 | Pack ID | Document Type ID | Category | Capture Engine | Notes & Key Features |
 | :---- | :---- | :---- | :---- | :---- |
@@ -118,7 +118,8 @@ This generic model enables Wave 3 custom community templates to install with **z
 | `us` | `us:green_card` | Identity | `icao_mrz` / GreenCardMrz | Preserves existing GreenCardScanner.kt; extracts USCIS\# and expiry from MRZ TD1. |
 | `us` | `us:health_insurance` | Finance | `mlkit_text` | Migrated from existing insurance\_card.json; extracts Member ID, Group Number, RxBIN, Carrier. |
 | `us` | `us:wholesale_club` | Rewards | `barcode_passthrough` | Costco, Sam's Club, BJ's barcode scanning and fullscreen display. |
-| `us` | `us:global_entry` | Travel | `mlkit_text` | Extracts PASSID (Known Traveler Number) and expiration date. (Note: US SSN is intentionally excluded from the built-in US pack). |
+| `us` | `us:global_entry` | Travel | `mlkit_text` | Extracts PASSID (Known Traveler Number) and expiration date. |
+| `us` | `us:ssn` | Identity | `mlkit_text` | Extracts SSN (masked `***-**-####`), first/last name, and date of issue (`us/ssn.json`). |
 
 ## **3.6 Wave 4 Official Germany (de) Pack Roster (4 Document Types)**
 
@@ -127,7 +128,7 @@ This generic model enables Wave 3 custom community templates to install with **z
 | `de` (Germany) | `de:personalausweis` | Identity | `icao_mrz` (TD1 3-line 30-char MRZ) | Reuses :shared TD1 check-digit parser; masks Ausweisnummer; de/en labels. |
 | `de` | `de:fuehrerschein` | Identity | `mlkit_text` | Parses standard EU numbered fields (1 Surname, 2 Given Name, 3 DOB, 4a/4b Issue/Expiry, 5 License \#) with dd.MM.yyyy date normalization. |
 | `de` | `de:gesundheitskarte` | Finance | `mlkit_text` | Extracts Krankenkasse, Versichertennummer, IK-Nummer, and expiry. |
-| `de` | `de:bahncard` | Travel / Rewards | `barcode_passthrough` | Aztec/QR/EAN capture with 1-tap fullscreen max-brightness display. (Note: de:steuer\_id is intentionally excluded from the built-in pack, mirroring US SSN Play Store compliance hygiene). |
+| `de` | `de:bahncard` | Travel / Rewards | `barcode_passthrough` | Aztec/QR/EAN capture with 1-tap fullscreen max-brightness display. (Note: de:steuer\_id is intentionally excluded from the built-in pack for Play Store compliance hygiene; revisit separately if needed). |
 
 # **4\. Declarative OCR & Extraction Pipeline Architecture**
 
