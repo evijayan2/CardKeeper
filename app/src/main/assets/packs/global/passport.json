@@ -12,6 +12,8 @@
   "supportedScans": [
     "photo"
   ],
+  "supportsExtraPages": true,
+  "extraPagesLabel": "Visa & Stamping Pages",
   "requiredCapabilities": [
     "icao_mrz"
   ],

@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS document_records (
     reminderDaysJson TEXT,
     frontImageRef TEXT,
     backImageRef TEXT,
+    extraImageRefsJson TEXT,
     schemaSnapshotJson TEXT,
     folderName TEXT,
     tagsJson TEXT,
@@ -48,9 +49,9 @@ upsert:
 INSERT OR REPLACE INTO document_records(
     id, profileId, qualifiedTypeId, packId, category, displayTitle,
     fieldsJson, barcodePayload, barcodeFormat, expiryEpochMs, reminderDaysJson,
-    frontImageRef, backImageRef, schemaSnapshotJson, folderName, tagsJson,
+    frontImageRef, backImageRef, extraImageRefsJson, schemaSnapshotJson, folderName, tagsJson,
     createdAt, updatedAt
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 deleteById:
 DELETE FROM document_records WHERE id = :id;

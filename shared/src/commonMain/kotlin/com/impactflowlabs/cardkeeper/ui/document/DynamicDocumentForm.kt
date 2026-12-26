@@ -1,21 +1,31 @@
 package com.impactflowlabs.cardkeeper.ui.document
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,10 +39,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.ui.common.CardImagePair
@@ -61,6 +77,9 @@ fun DynamicDocumentForm(
     localeTag: String = "en",
     frontImagePath: String? = null,
     backImagePath: String? = null,
+    extraImagePaths: List<String> = emptyList(),
+    onScanExtraPage: (() -> Unit)? = null,
+    onRemoveExtraPage: ((String) -> Unit)? = null,
     isScanning: Boolean = false,
     isEditing: Boolean = false,
     validationErrors: Map<String, String> = emptyMap(),
@@ -71,6 +90,7 @@ fun DynamicDocumentForm(
     onOrganizationTagsChange: (String) -> Unit = {},
     onScanField: ((DocumentFieldDefinition) -> Unit)? = null
 ) {
+    val platformContext = LocalPlatformContext.current
     val orderedFields = remember(docType) { docType.orderedFields() }
     val regionTag = remember(docType.countryCode, docType.packId) {
         resolveRegionTag(docType.countryCode.ifBlank { docType.packId })
@@ -144,6 +164,93 @@ fun DynamicDocumentForm(
                     )
                 }
 
+                if (docType.definition.supportsExtraPages && onScanExtraPage != null) {
+                    val pagesTitle = docType.definition.extraPagesLabel?.takeIf { it.isNotBlank() }
+                        ?: "Additional pages"
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "$pagesTitle (${extraImagePaths.size})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Button(onClick = { if (!isScanning) onScanExtraPage() }, enabled = !isScanning) {
+                                    Icon(Icons.Filled.PhotoCamera, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Add Page")
+                                }
+                            }
+                            if (extraImagePaths.isNotEmpty()) {
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    itemsIndexed(extraImagePaths) { index, path ->
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Box(modifier = Modifier.size(90.dp, 120.dp)) {
+                                                AsyncImage(
+                                                    model = ImageRequest.Builder(platformContext)
+                                                        .data(path)
+                                                        .crossfade(true)
+                                                        .build(),
+                                                    contentDescription = "Page ${index + 1}",
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .clickable { fullScreenImage = path },
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                                if (onRemoveExtraPage != null) {
+                                                    IconButton(
+                                                        onClick = { onRemoveExtraPage(path) },
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopEnd)
+                                                            .size(28.dp)
+                                                            .background(Color.Black.copy(alpha = 0.5f))
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Default.Delete,
+                                                            contentDescription = "Delete Page ${index + 1}",
+                                                            tint = Color.White,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Text(
+                                                text = "Page ${index + 1}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = "No additional pages added yet.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
                 orderedFields.forEach { field ->
                     DynamicFormFieldInput(
                         field = field,
@@ -184,7 +291,7 @@ fun DynamicDocumentForm(
             images = listOfNotNull(
                 frontImagePath?.takeIf { it.isNotBlank() },
                 backImagePath?.takeIf { it.isNotBlank() }
-            ),
+            ) + extraImagePaths.filter { it.isNotBlank() },
             initialImage = path,
             onDismiss = { fullScreenImage = null }
         )

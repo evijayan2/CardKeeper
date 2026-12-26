@@ -57,6 +57,7 @@ class DocumentRecordRepository(
             reminderDaysJson = record.reminderDaysJson,
             frontImageRef = record.frontImageRef,
             backImageRef = record.backImageRef,
+            extraImageRefsJson = record.extraImageRefsJson,
             schemaSnapshotJson = record.schemaSnapshotJson,
             folderName = record.folderName,
             tagsJson = record.tagsJson,
@@ -82,7 +83,7 @@ class DocumentRecordRepository(
         queries.findExpiringBetween(startEpochMs, endEpochMs) {
                 id, profileId, qualifiedTypeId, packId, category, displayTitle,
                 fieldsJson, barcodePayload, barcodeFormat, expiryEpochMs, reminderDaysJson,
-                frontImageRef, backImageRef, schemaSnapshotJson, folderName, tagsJson,
+                frontImageRef, backImageRef, extraImageRefsJson, schemaSnapshotJson, folderName, tagsJson,
                 createdAt, updatedAt ->
             DocumentRecord(
                 id = id,
@@ -98,6 +99,7 @@ class DocumentRecordRepository(
                 reminderDaysJson = reminderDaysJson,
                 frontImageRef = frontImageRef,
                 backImageRef = backImageRef,
+                extraImageRefsJson = extraImageRefsJson,
                 schemaSnapshotJson = schemaSnapshotJson,
                 folderName = folderName,
                 tagsJson = tagsJson,
@@ -120,6 +122,7 @@ class DocumentRecordRepository(
         reminderDaysJson = row.reminderDaysJson,
         frontImageRef = row.frontImageRef,
         backImageRef = row.backImageRef,
+        extraImageRefsJson = row.extraImageRefsJson,
         schemaSnapshotJson = row.schemaSnapshotJson,
         folderName = row.folderName,
         tagsJson = row.tagsJson,

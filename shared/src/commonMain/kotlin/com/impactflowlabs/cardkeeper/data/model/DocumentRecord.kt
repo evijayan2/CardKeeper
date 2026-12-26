@@ -24,6 +24,7 @@ data class DocumentRecord(
     val reminderDaysJson: String? = null,
     val frontImageRef: String? = null,
     val backImageRef: String? = null,
+    val extraImageRefsJson: String? = null,
     val schemaSnapshotJson: String? = null,
     val folderName: String? = null,
     val tagsJson: String? = null,
@@ -45,6 +46,14 @@ data class DocumentRecord(
         if (fieldsJson.isBlank()) emptyMap()
         else json.decodeFromString(fieldsJson)
 
+    /** Decodes [extraImageRefsJson] into non-blank encrypted image paths, defaulting to empty on malformed input. */
+    fun extraImageRefs(): List<String> {
+        val raw = extraImageRefsJson?.takeIf { it.isNotBlank() } ?: return emptyList()
+        return runCatching { json.decodeFromString<List<String>>(raw) }
+            .getOrDefault(emptyList())
+            .filter { it.isNotBlank() }
+    }
+
     companion object {
         const val DEFAULT_PROFILE_ID: String = "self"
         private val json = Json { ignoreUnknownKeys = true }
@@ -52,5 +61,11 @@ data class DocumentRecord(
         /** Encodes a map of field values to JSON, omitting null/blank values when desired. */
         fun encodeFields(fields: Map<String, String?>): String =
             json.encodeToString(fields.filterValues { !it.isNullOrBlank() }.mapValues { it.value!! })
+
+        /** Encodes non-blank extra page image paths to JSON, or `null` when empty. */
+        fun encodeExtraImageRefs(paths: List<String>): String? {
+            val clean = paths.filter { it.isNotBlank() }
+            return clean.takeIf { it.isNotEmpty() }?.let { json.encodeToString(it) }
+        }
     }
 }

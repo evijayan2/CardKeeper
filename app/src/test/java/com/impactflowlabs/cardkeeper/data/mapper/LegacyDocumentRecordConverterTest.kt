@@ -115,4 +115,27 @@ class LegacyDocumentRecordConverterTest {
         assertThat(records[9].category).isEqualTo("rewards")
         assertThat(records[9].fieldsMap()["category"]).isEqualTo("Rewards")
     }
+
+    @Test
+    fun `extra image refs round-trip cleanly and ignore blank or malformed JSON`() {
+        val passportRecord = LegacyDocumentRecordConverter.fromPassport(
+            Passport(4, "P123", "IND", extraImagePaths = listOf("/p/visa-1.enc", " ", "/p/visa-2.enc")),
+            1_700_000_000_000L
+        )
+        assertThat(passportRecord.extraImageRefs())
+            .containsExactly("/p/visa-1.enc", "/p/visa-2.enc")
+            .inOrder()
+
+        val customRecord = LegacyDocumentRecordConverter.fromCustomCard(
+            CustomCard(10, "Library", "Rewards", "L123", extraImagePaths = listOf("/c/page-1.enc")),
+            1_700_000_000_000L
+        )
+        assertThat(customRecord.extraImageRefs()).containsExactly("/c/page-1.enc")
+
+        val emptyEncoded = com.impactflowlabs.cardkeeper.data.model.DocumentRecord.encodeExtraImageRefs(listOf("", "  "))
+        assertThat(emptyEncoded).isNull()
+
+        val malformed = passportRecord.copy(extraImageRefsJson = "not-json")
+        assertThat(malformed.extraImageRefs()).isEmpty()
+    }
 }

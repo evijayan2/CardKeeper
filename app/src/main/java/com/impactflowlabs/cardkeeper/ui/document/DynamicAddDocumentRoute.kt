@@ -68,6 +68,8 @@ import java.util.UUID
 
 private const val TAG = "DynamicAddDocument"
 
+private enum class DynamicCaptureTarget { FRONT, BACK, EXTRA }
+
 /**
  * Generic Android Add/Edit route for any Region Pack document type (`qualifiedTypeId`).
  * Runs the type's declarative `extractions` pipeline via [DynamicDocumentScanner] when
@@ -106,6 +108,9 @@ fun DynamicAddDocumentRoute(
     }
     var frontImagePath by remember(existingRecord?.id) { mutableStateOf(existingRecord?.frontImageRef) }
     var backImagePath by remember(existingRecord?.id) { mutableStateOf(existingRecord?.backImageRef) }
+    var extraImagePaths by remember(existingRecord?.id) {
+        mutableStateOf(existingRecord?.extraImageRefs().orEmpty())
+    }
     var barcodePayload by remember(existingRecord?.id) { mutableStateOf(existingRecord?.barcodePayload) }
     var barcodeFormat by remember(existingRecord?.id) { mutableStateOf(existingRecord?.barcodeFormat) }
     var organizationFolder by remember(existingRecord?.id) {
@@ -120,7 +125,7 @@ fun DynamicAddDocumentRoute(
     }
     var validationErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var isScanning by remember { mutableStateOf(false) }
-    var scanningBack by remember { mutableStateOf(false) }
+    var captureTarget by remember { mutableStateOf(DynamicCaptureTarget.FRONT) }
     var showDocumentCamera by remember { mutableStateOf(false) }
     var activeScanField by remember { mutableStateOf<DocumentFieldDefinition?>(null) }
     var activeBarcodeFieldKey by remember(existingRecord?.id) { mutableStateOf<String?>(null) }
@@ -142,14 +147,21 @@ fun DynamicAddDocumentRoute(
 
     val processCapturedBitmap: (Bitmap) -> Unit = { bitmap ->
         val targetType = docType
-        val isBackCapture = scanningBack
+        val target = captureTarget
         scope.launch {
             isScanning = true
             try {
                 val path = withContext(Dispatchers.IO) {
                     saveImageToInternalStorage(context, bitmap, "doc_${System.currentTimeMillis()}")
                 }
-                if (isBackCapture) backImagePath = path else frontImagePath = path
+                when (target) {
+                    DynamicCaptureTarget.FRONT -> frontImagePath = path
+                    DynamicCaptureTarget.BACK -> backImagePath = path
+                    DynamicCaptureTarget.EXTRA -> {
+                        extraImagePaths = extraImagePaths + path
+                        return@launch
+                    }
+                }
 
                 if (targetType != null && targetType.definition.extractions != null) {
                     val extracted = dynamicScanner.scan(targetType.qualifiedTypeId, bitmap)
@@ -233,8 +245,8 @@ fun DynamicAddDocumentRoute(
         }
     }
 
-    val launchScan: (Boolean) -> Unit = { isBack ->
-        scanningBack = isBack
+    val launchScan: (DynamicCaptureTarget) -> Unit = { target ->
+        captureTarget = target
         val startScanner: () -> Unit = start@{
             val playServicesOk =
                 GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) ==
@@ -289,6 +301,7 @@ fun DynamicAddDocumentRoute(
             fieldsJson = DocumentRecord.encodeFields(fieldValues),
             frontImageRef = frontImagePath,
             backImageRef = backImagePath,
+            extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(extraImagePaths),
             barcodePayload = barcodePayload,
             barcodeFormat = barcodeFormat,
             folderName = normalizedFolder,
@@ -354,12 +367,15 @@ fun DynamicAddDocumentRoute(
                             activeBarcodeFieldKey = key
                         }
                     },
-                    onScanFront = { launchScan(false) },
-                    onScanBack = { launchScan(true) },
+                    onScanFront = { launchScan(DynamicCaptureTarget.FRONT) },
+                    onScanBack = { launchScan(DynamicCaptureTarget.BACK) },
                     onSave = onSave,
                     localeTag = localeTag,
                     frontImagePath = frontImagePath,
                     backImagePath = backImagePath,
+                    extraImagePaths = extraImagePaths,
+                    onScanExtraPage = { launchScan(DynamicCaptureTarget.EXTRA) },
+                    onRemoveExtraPage = { path -> extraImagePaths = extraImagePaths.filterNot { it == path } },
                     isScanning = isScanning,
                     isEditing = existingRecord != null,
                     validationErrors = validationErrors,

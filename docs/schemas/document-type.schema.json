@@ -105,6 +105,16 @@
       "type": "boolean",
       "default": true
     },
+    "supportsExtraPages": {
+      "type": "boolean",
+      "default": false,
+      "description": "When true, Add/Edit and Detail views allow storing additional encrypted page images."
+    },
+    "extraPagesLabel": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "description": "Optional section title for additional pages (defaults to 'Additional pages')."
+    },
     "requiredCapabilities": {
       "type": "array",
       "items": {

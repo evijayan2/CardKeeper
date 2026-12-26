@@ -67,6 +67,7 @@ import com.impactflowlabs.cardkeeper.util.BiometricAuthHelper
 import com.impactflowlabs.cardkeeper.util.ItemShareUtils
 import com.impactflowlabs.cardkeeper.util.PdfExportSecurityConfig
 import com.impactflowlabs.cardkeeper.util.SecureClipboardHelper
+import com.impactflowlabs.cardkeeper.util.passportExtraExportImagePaths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
@@ -123,38 +124,74 @@ fun ViewDocumentRoute(
     }
     var extraImagePaths by remember(recordId) { mutableStateOf<List<String>>(emptyList()) }
     var extraExportImages by remember(recordId) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var extraPagesLabel by remember(recordId) { mutableStateOf("Additional pages") }
     var showFullscreenBarcode by remember(recordId) { mutableStateOf(false) }
 
-    LaunchedEffect(container, recordId, reloadTick) {
+    LaunchedEffect(container, recordId, record, resolvedType, reloadTick) {
         val appContainer = container ?: return@LaunchedEffect
-        val key = LegacyRecordRouteResolver.parse(recordId) ?: return@LaunchedEffect
-        val (pages, exports) = withContext(Dispatchers.IO) {
-            when (key.kind) {
+        val defaultPagesLabel = resolvedType?.definition?.extraPagesLabel?.takeIf { it.isNotBlank() }
+            ?: "Additional pages"
+        val key = LegacyRecordRouteResolver.parse(recordId)
+        val (pages, exports, sectionLabel) = withContext(Dispatchers.IO) {
+            when (key?.kind) {
+                LegacyRecordRouteResolver.KIND_PASSPORT -> {
+                    val passport = appContainer.passportRepository.getPassport(key.id).firstOrNull()
+                    val recordExtras = record?.extraImageRefs().orEmpty()
+                    val extras = recordExtras.ifEmpty {
+                        passport?.extraImagePaths.orEmpty().filter { it.isNotBlank() }
+                    }
+                    val exportPairs = if (recordExtras.isNotEmpty()) {
+                        recordExtras.mapIndexed { idx, path -> "Visa / Stamping Page ${idx + 1}" to path }
+                    } else {
+                        passport?.let(::passportExtraExportImagePaths).orEmpty()
+                    }
+                    Triple(
+                        extras,
+                        exportPairs,
+                        resolvedType?.definition?.extraPagesLabel?.takeIf { it.isNotBlank() }
+                            ?: "Visa & Stamping Pages"
+                    )
+                }
                 LegacyRecordRouteResolver.KIND_CUSTOM_CARD -> {
-                    val card = appContainer.customCardRepository.getCustomCardById(key.id)
-                    val extras = card?.extraImagePaths.orEmpty().filter { it.isNotBlank() }
-                    extras to extras.mapIndexed { idx, path -> "Page ${idx + 1}" to path }
+                    val recordExtras = record?.extraImageRefs().orEmpty()
+                    val extras = recordExtras.ifEmpty {
+                        appContainer.customCardRepository.getCustomCardById(key.id)
+                            ?.extraImagePaths.orEmpty().filter { it.isNotBlank() }
+                    }
+                    Triple(
+                        extras,
+                        extras.mapIndexed { idx, path -> "Page ${idx + 1}" to path },
+                        defaultPagesLabel
+                    )
                 }
                 LegacyRecordRouteResolver.KIND_FINANCIAL -> {
                     val logo = appContainer.financialRepository.getAccountById(key.id)?.logoImagePath
                         ?.takeIf { it.isNotBlank() }
-                    emptyList<String>() to listOfNotNull(logo?.let { "Logo" to it })
+                    Triple(emptyList<String>(), listOfNotNull(logo?.let { "Logo" to it }), defaultPagesLabel)
                 }
                 LegacyRecordRouteResolver.KIND_GIFT_CARD -> {
                     val logo = appContainer.giftCardRepository.getGiftCardById(key.id)?.logoImagePath
                         ?.takeIf { it.isNotBlank() }
-                    emptyList<String>() to listOfNotNull(logo?.let { "Logo" to it })
+                    Triple(emptyList<String>(), listOfNotNull(logo?.let { "Logo" to it }), defaultPagesLabel)
                 }
                 LegacyRecordRouteResolver.KIND_REWARDS -> {
                     val logo = appContainer.rewardCardRepository.getRewardCardById(key.id)?.logoImagePath
                         ?.takeIf { it.isNotBlank() }
-                    emptyList<String>() to listOfNotNull(logo?.let { "Logo" to it })
+                    Triple(emptyList<String>(), listOfNotNull(logo?.let { "Logo" to it }), defaultPagesLabel)
                 }
-                else -> emptyList<String>() to emptyList()
+                else -> {
+                    val extras = record?.extraImageRefs().orEmpty()
+                    Triple(
+                        extras,
+                        extras.mapIndexed { idx, path -> "Page ${idx + 1}" to path },
+                        defaultPagesLabel
+                    )
+                }
             }
         }
         extraImagePaths = pages
         extraExportImages = exports
+        extraPagesLabel = sectionLabel
     }
 
     val exportImages = remember(record, extraExportImages) {
@@ -270,6 +307,7 @@ fun ViewDocumentRoute(
                 frontImagePath = record.frontImageRef,
                 backImagePath = record.backImageRef,
                 extraImagePaths = extraImagePaths,
+                extraPagesLabel = extraPagesLabel,
                 barcodeContent = barcodeBitmap?.let { bmp ->
                     {
                         Image(

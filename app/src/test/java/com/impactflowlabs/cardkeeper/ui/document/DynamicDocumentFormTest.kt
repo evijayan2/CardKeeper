@@ -88,6 +88,35 @@ class DynamicDocumentFormTest {
     }
 
     @Test
+    fun `supportsExtraPages defaults to false and parses label on travel packs`() {
+        val defaultDoc = com.impactflowlabs.cardkeeper.pack.RegionPackParser.parseDocumentType(
+            "us",
+            """{"typeId":"sample","category":"identity","displayName":"Sample"}"""
+        )
+        assertThat(defaultDoc.supportsExtraPages).isFalse()
+        assertThat(defaultDoc.extraPagesLabel).isNull()
+
+        val packsDir = java.io.File("src/main/assets/packs")
+        val passport = com.impactflowlabs.cardkeeper.pack.RegionPackParser.parseDocumentType(
+            "global",
+            java.io.File(packsDir, "global/passport.json").readText()
+        )
+        val greenCard = com.impactflowlabs.cardkeeper.pack.RegionPackParser.parseDocumentType(
+            "us",
+            java.io.File(packsDir, "us/green_card.json").readText()
+        )
+        val globalEntry = com.impactflowlabs.cardkeeper.pack.RegionPackParser.parseDocumentType(
+            "us",
+            java.io.File(packsDir, "us/global_entry.json").readText()
+        )
+
+        assertThat(passport.supportsExtraPages).isTrue()
+        assertThat(passport.extraPagesLabel).isEqualTo("Visa & Stamping Pages")
+        assertThat(greenCard.supportsExtraPages).isFalse()
+        assertThat(globalEntry.supportsExtraPages).isFalse()
+    }
+
+    @Test
     fun `resolveBarcodeScanMode maps scanAction to expected scanner mode`() {
         assertThat(resolveBarcodeScanMode("qr"))
             .isEqualTo(com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScanMode.QR_CODE)

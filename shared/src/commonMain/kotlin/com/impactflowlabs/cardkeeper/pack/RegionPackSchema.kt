@@ -109,6 +109,8 @@ data class DocumentTypeDefinition(
     val captureModes: List<String> = FALLBACK_CAPTURE_MODES,
     val supportedScans: List<String> = listOf("photo"),
     val hasBackSide: Boolean = true,
+    val supportsExtraPages: Boolean = false,
+    val extraPagesLabel: String? = null,
     val requiredCapabilities: List<String> = emptyList(),
     val fields: List<DocumentFieldDefinition> = emptyList(),
     val extractions: JsonObject? = null,

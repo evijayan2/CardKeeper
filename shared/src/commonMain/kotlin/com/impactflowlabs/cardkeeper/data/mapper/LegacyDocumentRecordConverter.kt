@@ -152,6 +152,7 @@ object LegacyDocumentRecordConverter {
             ),
             frontImageRef = passport.frontImagePath,
             backImageRef = passport.backImagePath,
+            extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(passport.extraImagePaths),
             createdAt = timestampMs,
             updatedAt = timestampMs
         )
@@ -309,6 +310,7 @@ object LegacyDocumentRecordConverter {
             ?: if (card.barcode.isNullOrBlank() && !card.qrCode.isNullOrBlank()) QR_CODE_FORMAT else null,
         frontImageRef = card.frontImagePath,
         backImageRef = card.backImagePath,
+        extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(card.extraImagePaths),
         createdAt = timestampMs,
         updatedAt = timestampMs
     )

@@ -349,9 +349,13 @@ class AndroidBackupManager(
             existingRecordIds = existingIds
         )
         toImport.forEach { record ->
+            val restoredExtras = record.extraImageRefs().map { path ->
+                findRestoredCardImageFile(path, destDir)?.absolutePath ?: path
+            }
             val updated = record.copy(
                 frontImageRef = record.frontImageRef?.let { findRestoredCardImageFile(it, destDir)?.absolutePath ?: it },
-                backImageRef = record.backImageRef?.let { findRestoredCardImageFile(it, destDir)?.absolutePath ?: it }
+                backImageRef = record.backImageRef?.let { findRestoredCardImageFile(it, destDir)?.absolutePath ?: it },
+                extraImageRefsJson = com.impactflowlabs.cardkeeper.data.model.DocumentRecord.encodeExtraImageRefs(restoredExtras)
             )
             container.documentRecordRepository.upsert(updated)
         }

@@ -95,6 +95,7 @@ fun DynamicDocumentDetailView(
     frontImagePath: String? = null,
     backImagePath: String? = null,
     extraImagePaths: List<String> = emptyList(),
+    extraPagesLabel: String = "Additional pages",
     modifier: Modifier = Modifier
 ) {
     val platformContext = LocalPlatformContext.current
@@ -203,27 +204,36 @@ fun DynamicDocumentDetailView(
             )
         }
 
-        // Additional pages (e.g., travel/custom cards)
+        // Additional pages (e.g., passport visa/stamping or custom card pages)
         if (extraImagePaths.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Additional pages (${extraImagePaths.size})",
+                    text = "$extraPagesLabel (${extraImagePaths.size})",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth().height(120.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     itemsIndexed(extraImagePaths) { index, path ->
-                        AsyncImage(
-                            model = ImageRequest.Builder(platformContext).data(path).crossfade(true).build(),
-                            contentDescription = "Additional page ${index + 1}",
-                            modifier = Modifier.size(90.dp, 120.dp).clickable {
-                                fullScreenImage = path
-                            },
-                            contentScale = ContentScale.Crop
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.clickable { fullScreenImage = path }
+                        ) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(platformContext).data(path).crossfade(true).build(),
+                                contentDescription = "Page ${index + 1}",
+                                modifier = Modifier.size(90.dp, 120.dp),
+                                contentScale = ContentScale.Crop
+                            )
+                            Text(
+                                text = "Page ${index + 1}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
