@@ -146,7 +146,7 @@ class VoterIdPipelineAssetTest {
         extractedFields: Map<String, String> = emptyMap()
     ): String? {
         val pipeline = spec.extractions.getValue(fieldKey)
-        fun evalSteps(steps: List<PipelineStep>): String? {
+        fun evalSteps(steps: List<PipelineStep>): Pair<String?, String?> {
             val regexStep = steps.filterIsInstance<PipelineStep.RegexMatch>().single()
             val lineMatches = lines.flatMap { RegexExtractor.extractAll(it, regexStep) }
             var candidates = if (lineMatches.isNotEmpty()) {
@@ -154,15 +154,48 @@ class VoterIdPipelineAssetTest {
             } else {
                 RegexExtractor.extractAll(lines.joinToString("\n"), regexStep)
             }
-            steps.filterIsInstance<PipelineStep.Validate>().forEach { step ->
-                candidates = candidates.filter { ValidateEvaluator.isValid(it, step, extractedFields) }
+            if (candidates.isEmpty()) return null to "regex"
+
+            for (step in steps) {
+                when (step) {
+                    is PipelineStep.Validate -> {
+                        candidates = candidates.filter { ValidateEvaluator.isValid(it, step, extractedFields) }
+                        if (candidates.isEmpty()) return null to "validate"
+                    }
+                    is PipelineStep.RejectIf -> {
+                        candidates = candidates.filterNot { RejectIfEvaluator.shouldReject(it, step, extractedFields) }
+                        if (candidates.isEmpty()) return null to "reject_if"
+                    }
+                    else -> Unit
+                }
             }
-            steps.filterIsInstance<PipelineStep.RejectIf>().forEach { step ->
-                candidates = candidates.filterNot { RejectIfEvaluator.shouldReject(it, step, extractedFields) }
-            }
-            return candidates.firstOrNull()
+            return candidates.firstOrNull() to null
         }
-        return evalSteps(pipeline.steps) ?: pipeline.fallback?.fallbackSteps?.let(::evalSteps)
+
+        val (primaryValue, failedOp) = evalSteps(pipeline.steps)
+        if (primaryValue != null) return primaryValue
+
+        val fallback = pipeline.fallback ?: return null
+        val shouldRetry = when (fallback.onStepFail) {
+            failedOp -> true
+            "validate" -> failedOp in setOf("validate", "reject_if", "regex")
+            "crop" -> failedOp in setOf("crop", "ocr", "regex", "validate", "reject_if")
+            else -> false
+        }
+        if (!shouldRetry) return null
+
+        return fallback.fallbackSteps?.let { evalSteps(it).first }
+    }
+
+    @Test
+    fun `holder_name fallback triggers when primary regex match fails reject_if`() {
+        val lines = listOf(
+            "Elector's Name: Male",
+            "Name: PRIYA SHARMA",
+            "Father's Name: RAMESH SHARMA"
+        )
+        assertThat(spec.extractions.getValue("holder_name").fallback?.onStepFail).isEqualTo("validate")
+        assertThat(runFieldWithFallback("holder_name", lines)).isEqualTo("PRIYA SHARMA")
     }
 
     @Test

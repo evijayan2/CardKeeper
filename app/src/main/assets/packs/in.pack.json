@@ -23,11 +23,11 @@
     },
     {
       "file": "in/pan.json",
-      "sha256": "sha256-36d91a0f72b46489aeafc5a916dc6af6b8864805a221cf6a5554b46adce0acc9"
+      "sha256": "sha256-2eacbeb02384e36669422e56415449f0c03ade937bd23b0e065a163f729f1f4d"
     },
     {
       "file": "in/voter_id.json",
-      "sha256": "sha256-9b65fb7948a2f0abfc30579635b6ca7f592af5ceceb6d80bc1b1ae0cc6613d34"
+      "sha256": "sha256-ad9bc835bfe29d018cdf071fb4967a4f4393c5ad090cd37e720262e8e9e24455"
     },
     {
       "file": "in/driving_license.json",

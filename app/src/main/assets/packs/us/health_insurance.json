@@ -184,7 +184,7 @@
         }
       ],
       "fallback": {
-        "onStepFail": "regex",
+        "onStepFail": "validate",
         "fallbackSteps": [
           {
             "op": "ocr",

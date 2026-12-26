@@ -92,7 +92,7 @@ Every Region Pack JSON must declare:
 ### 4.2 Schema & Regex Hygiene
 - Trim and properly capitalize all UI `label` strings (e.g., `"Constituency"`, not `" constituency"`).
 - Avoid brittle full-string `^...$` anchors against multi-line ML Kit text blocks; use word boundaries (`\b...\b`) and case-insensitive flags (`(?i)`) to handle ALL-CAPS printed IDs.
-- Match `supportedScans` accurately to real-world document formats (e.g., `["photo", "qr"]` for Indian Voter ID / Aadhaar; `["photo", "pdf417"]` for US Driver's Licenses).
+- Match `supportedScans` accurately to real-world document formats (e.g., `["photo", "barcode"]` for Indian Voter ID; `["photo", "qr"]` for Aadhaar; `["photo", "pdf417"]` for US Driver's Licenses).
 
 ---
 
@@ -137,8 +137,9 @@ For OCR / pipeline changes (`Wave 1+`), additionally verify:
 
 ## 7. Agent Working Guidelines & PR Standards
 
-1. **Read Before Editing:** Inspect `:shared` and existing CameraX/ML Kit analyzers before creating new files. Follow JUnit 5 (`org.junit.jupiter.api.Test`), MockK, and Google Truth conventions in all new unit tests—do **not** introduce JUnit 4 tests in `src/test/`.
-2. **Small, Ticket-Scoped Changes:** Keep each PR scoped to a single ticket (e.g., `feat/KARDS-101-pipeline-schema`, `feat/KARDS-105-pipeline-interpreter`). Include the ticket ID in commit messages and PR titles.
-3. **Defensive Parsing:** Treat all external JSON (region packs, community templates, imported files) as untrusted input. Validate `schemaVersion`, required fields, regex compilation, and SHA-256 checksums before storing or executing.
-4. **Tests Ship With Code:** Every new pipeline operation, validator, or schema change must include JUnit 5 unit tests covering happy paths, malformed JSON, boundary conditions (e.g., image-edge crop clamping), and negative rules.
-5. **No Silent Scope Creep:** If a task reveals a missing requirement or architectural conflict (e.g., needing a new pipeline `op` or changing `schemaVersion`), document the trade-off and ask before expanding scope.
+1. **Always Use CodeGraph First:** When `.codegraph/` exists at the repo root, always query CodeGraph first (`codegraph_explore` MCP tool or `codegraph explore "<symbols or question>"` in the shell) before using grep, file search, or reading multiple files to locate or understand code.
+2. **Read Before Editing:** Inspect `:shared` and existing CameraX/ML Kit analyzers before creating new files. Follow JUnit 5 (`org.junit.jupiter.api.Test`), MockK, and Google Truth conventions in all new unit tests—do **not** introduce JUnit 4 tests in `src/test/`.
+3. **Small, Ticket-Scoped Changes:** Keep each PR scoped to a single ticket (e.g., `feat/KARDS-101-pipeline-schema`, `feat/KARDS-105-pipeline-interpreter`). Include the ticket ID in commit messages and PR titles.
+4. **Defensive Parsing:** Treat all external JSON (region packs, community templates, imported files) as untrusted input. Validate `schemaVersion`, required fields, regex compilation, and SHA-256 checksums before storing or executing.
+5. **Tests Ship With Code:** Every new pipeline operation, validator, or schema change must include JUnit 5 unit tests covering happy paths, malformed JSON, boundary conditions (e.g., image-edge crop clamping), and negative rules.
+6. **No Silent Scope Creep:** If a task reveals a missing requirement or architectural conflict (e.g., needing a new pipeline `op` or changing `schemaVersion`), document the trade-off and ask before expanding scope.

@@ -22,7 +22,7 @@
       "displayName": "India Pack",
       "version": "1.0.0",
       "file": "in.pack.json",
-      "sha256": "sha256-6db50ae1feadbd2a19507e871e7ec980dc6ed51d3e5754efcd7adf206a268fd1",
+      "sha256": "sha256-4effc6620d54c53281b2532a35725a73059096cbc855da1cf5ad6e38ce6f8a92",
       "countryCode": "IN",
       "languages": [
         "en",
@@ -43,7 +43,7 @@
       "displayName": "United States Pack",
       "version": "1.0.0",
       "file": "us.pack.json",
-      "sha256": "sha256-eb675d86f08faa3e5fdeeb28f8187de85ec4cb4da910d816658eb2e6af0c4d88",
+      "sha256": "sha256-977e5fe80fe9a1a16a6b3da9547a3f2379035d9e39d1c33184d6c62e04b09807",
       "countryCode": "US",
       "languages": [
         "en"

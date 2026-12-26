@@ -2,7 +2,6 @@ package com.impactflowlabs.cardkeeper.util.pipeline
 
 import com.google.common.truth.Truth.assertThat
 import com.impactflowlabs.cardkeeper.pipeline.PipelineDependencySorter
-import com.impactflowlabs.cardkeeper.pipeline.PipelineJsonParser
 import com.impactflowlabs.cardkeeper.pipeline.PipelineStep
 import com.impactflowlabs.cardkeeper.pipeline.RegexExtractor
 import com.impactflowlabs.cardkeeper.pipeline.RejectIfEvaluator
@@ -176,5 +175,11 @@ class PanCardPipelineAssetTest {
             .containsExactly("01-01-1985")
         assertThat(RegexExtractor.extractAll("Date of Incorporation: 25/11/2010", dobRegex))
             .containsExactly("25/11/2010")
+    }
+
+    @Test
+    fun `holder_name and father_name fallbacks cover validate and reject_if failures`() {
+        assertThat(spec.extractions.getValue("holder_name").fallback?.onStepFail).isEqualTo("validate")
+        assertThat(spec.extractions.getValue("father_name").fallback?.onStepFail).isEqualTo("validate")
     }
 }

@@ -1,7 +1,6 @@
 package com.impactflowlabs.cardkeeper.util.pipeline
 
 import com.google.common.truth.Truth.assertThat
-import com.impactflowlabs.cardkeeper.pipeline.PipelineJsonParser
 import com.impactflowlabs.cardkeeper.pipeline.PipelineStep
 import com.impactflowlabs.cardkeeper.pipeline.RegexExtractor
 import com.impactflowlabs.cardkeeper.pipeline.RejectIfEvaluator
@@ -72,5 +71,10 @@ class InsuranceCardPipelineAssetTest {
             .filter { ValidateEvaluator.isValid(it, holderValidate) }
             .filterNot { RejectIfEvaluator.shouldReject(it, holderReject, emptyMap()) }
         assertThat(accepted).containsExactly("Jane Doe")
+    }
+
+    @Test
+    fun `plan_name fallback covers validate failures`() {
+        assertThat(spec.extractions.getValue("plan_name").fallback?.onStepFail).isEqualTo("validate")
     }
 }

@@ -32,6 +32,22 @@ class FieldMaskFormatterTest {
     }
 
     @Test
+    fun `masks modern and legacy EPIC formats consistently with EPIC mask pattern`() {
+        assertEquals(
+            "XXX••••567",
+            FieldMaskFormatter.mask("ABC1234567", "XXX••••###", sensitive = true)
+        )
+        assertEquals(
+            "XXX••••456",
+            FieldMaskFormatter.mask("MH/14/123456", "XXX••••###", sensitive = true)
+        )
+        assertEquals(
+            "XXX••••001",
+            FieldMaskFormatter.mask("DL/01/001/000001", "XXX••••###", sensitive = true)
+        )
+    }
+
+    @Test
     fun `returns raw value when sensitive is false and applies fallback mask without pattern`() {
         assertEquals("Jane Doe", FieldMaskFormatter.mask("Jane Doe", "XXXX", sensitive = false))
         assertEquals("••••0366", FieldMaskFormatter.mask("12340366", null, sensitive = true))
