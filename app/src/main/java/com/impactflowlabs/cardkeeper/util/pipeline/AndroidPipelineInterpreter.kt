@@ -7,6 +7,7 @@ import com.google.mlkit.vision.text.TextRecognizer
 import com.impactflowlabs.cardkeeper.pipeline.BinLookupEvaluator
 import com.impactflowlabs.cardkeeper.pipeline.ExtractionSpec
 import com.impactflowlabs.cardkeeper.pipeline.FieldPipeline
+import com.impactflowlabs.cardkeeper.pipeline.OcrLineBox
 import com.impactflowlabs.cardkeeper.pipeline.PipelineDependencySorter
 import com.impactflowlabs.cardkeeper.pipeline.PipelineStep
 import com.impactflowlabs.cardkeeper.pipeline.RegexExtractor
@@ -72,7 +73,6 @@ class AndroidPipelineInterpreter(
             "crop" -> failedOp in CROP_FALLBACK_TRIGGERS
             else -> false
         }
-
         if (!shouldRetry) return null
 
         val fallbackSteps = fallback.fallbackSteps
@@ -86,10 +86,7 @@ class AndroidPipelineInterpreter(
         return runSteps(fieldId, retrySteps, context, traces, recordTraces, isFallback = true).value
     }
 
-    private data class RunOutcome(
-        val value: String?,
-        val failedOp: String?
-    )
+    private data class RunOutcome(val value: String?, val failedOp: String?)
 
     private suspend fun runSteps(
         fieldId: String,
@@ -100,8 +97,9 @@ class AndroidPipelineInterpreter(
         isFallback: Boolean
     ): RunOutcome {
         var workingBitmap: Bitmap? = null
+        var workingLineBoxes: List<OcrLineBox> = emptyList()
         var workingLines: List<String> = emptyList()
-        var candidates: List<String> = emptyList()
+        var candidates: List<PipelineCandidate> = emptyList()
 
         try {
             for (step in steps) {
@@ -112,10 +110,8 @@ class AndroidPipelineInterpreter(
                     is PipelineStep.Crop -> {
                         val source = context.sourceBitmap
                         val fullText = context.cachedFullFrameText
-                        if (source == null || fullText == null) {
-                            passed = false
-                        } else {
-                            val cropped = AnchorCropOp.cropAroundAnchor(
+                        val cropped = if (source != null && fullText != null) {
+                            AnchorCropOp.cropAroundAnchor(
                                 source = source,
                                 fullText = fullText,
                                 anchor = step.anchor,
@@ -123,12 +119,14 @@ class AndroidPipelineInterpreter(
                                 paddingPx = step.paddingPx,
                                 expandRightFactor = step.expandRightFactor
                             )
-                            if (cropped == null) {
-                                passed = false
-                            } else {
-                                workingBitmap?.recycle()
-                                workingBitmap = cropped
-                            }
+                        } else {
+                            null
+                        }
+                        if (cropped == null) {
+                            passed = false
+                        } else {
+                            workingBitmap?.recycle()
+                            workingBitmap = cropped
                         }
                     }
 
@@ -147,26 +145,24 @@ class AndroidPipelineInterpreter(
                         val useCachedFullFrame = step.scope.equals("full", ignoreCase = true) ||
                             (workingBitmap == null && context.cachedFullFrameText != null)
                         if (useCachedFullFrame) {
-                            val lines = context.cachedOrderedLines
-                            if (lines.isEmpty()) {
-                                passed = false
-                            } else {
-                                workingLines = lines
-                                candidates = listOf(lines.joinToString("\n"))
-                            }
+                            workingLineBoxes = context.cachedLineBoxes
+                            workingLines = context.cachedOrderedLines
                         } else {
                             val targetBitmap = workingBitmap ?: context.sourceBitmap
-                            val fullText = if (targetBitmap != null) {
-                                textRecognizer.process(InputImage.fromBitmap(targetBitmap, 0)).await()
-                            } else {
-                                null
+                            val fullText = targetBitmap?.let {
+                                textRecognizer.process(InputImage.fromBitmap(it, 0)).await()
                             }
                             if (fullText == null || fullText.text.isNullOrBlank()) {
-                                passed = false
+                                workingLineBoxes = emptyList()
+                                workingLines = emptyList()
                             } else {
-                                workingLines = OcrTextLayoutOp.orderedLines(fullText)
-                                candidates = listOf(workingLines.joinToString("\n"))
+                                workingLineBoxes = OcrTextLayoutOp.orderedLineBoxes(fullText)
+                                workingLines = workingLineBoxes.map { it.text }
                             }
+                        }
+                        passed = workingLines.isNotEmpty()
+                        if (passed) {
+                            candidates = listOf(PipelineCandidate(workingLines.joinToString("\n")))
                         }
                     }
 
@@ -175,59 +171,54 @@ class AndroidPipelineInterpreter(
                         if (fullText == null) {
                             passed = false
                         } else {
-                            workingLines = PositionFilterOp.filterLines(
+                            workingLineBoxes = PositionFilterOp.filterLineBoxes(
                                 fullText = fullText,
                                 bitmapHeight = context.sourceBitmap?.height,
                                 region = step.region,
-                                cachedLines = context.cachedOrderedLines
+                                cachedLineBoxes = context.cachedLineBoxes
                             )
-                            candidates = workingLines
+                            workingLines = workingLineBoxes.map { it.text }
+                            candidates = workingLineBoxes.map { PipelineCandidate(it.text, it) }
                             passed = workingLines.isNotEmpty()
                         }
                     }
 
                     is PipelineStep.RegexMatch -> {
-                        if (workingLines.isEmpty()) {
-                            passed = false
-                        } else {
-                            // Evaluate per-line first (preserves line-anchored patterns like ^...$), then full join
-                            val lineMatches = workingLines.flatMap { line ->
-                                RegexExtractor.extractAll(line, step)
-                            }
-                            val allMatches = if (lineMatches.isNotEmpty()) {
-                                lineMatches.distinct()
-                            } else {
-                                RegexExtractor.extractAll(workingLines.joinToString("\n"), step)
-                            }
-                            candidates = allMatches
-                            passed = candidates.isNotEmpty()
-                        }
+                        candidates = matchRegexWithProvenance(workingLines, workingLineBoxes, step)
+                        passed = candidates.isNotEmpty()
                     }
 
                     is PipelineStep.BinLookup -> {
                         val refValue = context.extractedFields[step.refField]
-                        val scheme = if (refValue != null) {
-                            BinLookupEvaluator.resolve(refValue, step.ranges)
-                        } else {
-                            null
-                        }
+                        val scheme = refValue?.let { BinLookupEvaluator.resolve(it, step.ranges) }
                         if (scheme == null) {
                             passed = false
                         } else {
-                            candidates = listOf(scheme)
+                            candidates = listOf(PipelineCandidate(scheme))
                         }
                     }
 
                     is PipelineStep.Validate -> {
-                        candidates = candidates.filter {
-                            ValidateEvaluator.isValid(it, step, context.extractedFields)
+                        val isChecksum = ValidateEvaluator.isChecksumRule(step.rule)
+                        candidates = candidates.mapNotNull { candidate ->
+                            val accepted = ValidateEvaluator.evaluateWithRepair(
+                                candidate = candidate.value,
+                                step = step,
+                                extractedFields = context.extractedFields
+                            )
+                            accepted?.let { candidate.copy(value = it, checksumPassed = isChecksum || candidate.checksumPassed) }
                         }
+                        passed = candidates.isNotEmpty()
+                    }
+
+                    is PipelineStep.AnchorScore -> {
+                        candidates = AnchorScoreOp.filterAndRank(candidates, context.cachedLineBoxes, step)
                         passed = candidates.isNotEmpty()
                     }
 
                     is PipelineStep.RejectIf -> {
                         candidates = candidates.filterNot {
-                            RejectIfEvaluator.shouldReject(it, step, context.extractedFields)
+                            RejectIfEvaluator.shouldReject(it.value, step, context.extractedFields)
                         }
                         passed = candidates.isNotEmpty()
                     }
@@ -245,12 +236,10 @@ class AndroidPipelineInterpreter(
                     )
                 }
 
-                if (!passed) {
-                    return RunOutcome(value = null, failedOp = step.opName)
-                }
+                if (!passed) return RunOutcome(value = null, failedOp = step.opName)
             }
 
-            return RunOutcome(value = candidates.firstOrNull(), failedOp = null)
+            return RunOutcome(value = candidates.firstOrNull()?.value, failedOp = null)
         } finally {
             if (workingBitmap != null && workingBitmap !== context.sourceBitmap) {
                 workingBitmap.recycle()
@@ -258,10 +247,27 @@ class AndroidPipelineInterpreter(
         }
     }
 
-    private fun applyOverride(
-        steps: List<PipelineStep>,
-        override: StepOverride
-    ): List<PipelineStep> {
+    private fun matchRegexWithProvenance(
+        workingLines: List<String>,
+        workingLineBoxes: List<OcrLineBox>,
+        step: PipelineStep.RegexMatch
+    ): List<PipelineCandidate> {
+        if (workingLines.isEmpty()) return emptyList()
+        val boxAligned = workingLineBoxes.size == workingLines.size
+        // Evaluate per-line first (preserves line-anchored patterns and source bounding box), then full join
+        val lineMatches = workingLines.flatMapIndexed { index, line ->
+            val box = if (boxAligned) workingLineBoxes[index] else null
+            RegexExtractor.extractAll(line, step).map { PipelineCandidate(it, box) }
+        }
+        return if (lineMatches.isNotEmpty()) {
+            lineMatches.distinctBy { it.value to it.lineBox }
+        } else {
+            RegexExtractor.extractAll(workingLines.joinToString("\n"), step)
+                .map { PipelineCandidate(it, null) }
+        }
+    }
+
+    private fun applyOverride(steps: List<PipelineStep>, override: StepOverride): List<PipelineStep> {
         if (override.stepIndex !in steps.indices) return steps
         return steps.mapIndexed { idx, step ->
             if (idx != override.stepIndex) {
@@ -270,6 +276,12 @@ class AndroidPipelineInterpreter(
                 when (step) {
                     is PipelineStep.Crop -> step.copy(paddingPx = override.paddingPx ?: step.paddingPx)
                     is PipelineStep.Threshold -> step.copy(value = override.value ?: step.value)
+                    is PipelineStep.AnchorScore -> step.copy(
+                        maxDistanceRatio = override.maxDistanceRatio ?: step.maxDistanceRatio,
+                        scoring = override.minAutoFillScore?.let {
+                            step.scoring.copy(minAutoFillScore = it)
+                        } ?: step.scoring
+                    )
                     else -> step
                 }
             }
@@ -278,6 +290,6 @@ class AndroidPipelineInterpreter(
 
     private companion object {
         val VALIDATE_FALLBACK_TRIGGERS = setOf("validate", "reject_if", "regex")
-        val CROP_FALLBACK_TRIGGERS = setOf("crop", "ocr", "regex", "validate", "reject_if")
+        val CROP_FALLBACK_TRIGGERS = setOf("crop", "ocr", "regex", "validate", "anchor_score", "reject_if")
     }
 }

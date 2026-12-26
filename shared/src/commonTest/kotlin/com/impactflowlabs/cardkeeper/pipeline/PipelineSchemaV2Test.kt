@@ -140,4 +140,63 @@ class PipelineSchemaV2Test {
         assertTrue(ValidateEvaluator.isValid("021000021", step))
         assertFalse(ValidateEvaluator.isValid("021000022", step))
     }
+
+    @Test
+    fun `parses anchor_score, ocrRepair, and StepOverride extensions while staying v2 compatible`() {
+        val raw = """
+            {
+              "schemaVersion": 2,
+              "extractions": {
+                "uid": {
+                  "steps": [
+                    { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+                    { "op": "regex", "pattern": "\\b([2-9]\\d{11})\\b", "captureGroup": 1 },
+                    {
+                      "op": "validate",
+                      "rule": "verhoeff",
+                      "ocrRepair": {
+                        "enabled": true,
+                        "maxEdits": 2,
+                        "charMap": { "O": "0", "I": "1" }
+                      }
+                    },
+                    {
+                      "op": "anchor_score",
+                      "keywords": ["aadhaar", "uidai"],
+                      "preferredDirections": ["ABOVE", "LEFT"],
+                      "maxDistanceRatio": 2.5,
+                      "scoring": {
+                        "regexWeight": 0.30,
+                        "checksumWeight": 0.45,
+                        "anchorWeight": 0.25,
+                        "minAutoFillScore": 0.75
+                      }
+                    }
+                  ],
+                  "fallback": {
+                    "onStepFail": "anchor_score",
+                    "override": {
+                      "stepIndex": 3,
+                      "maxDistanceRatio": 4.0,
+                      "minAutoFillScore": 0.70
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        val spec = PipelineJsonParser.parse(raw)
+        val pipeline = spec.extractions.getValue("uid")
+        val validateStep = pipeline.steps[2] as PipelineStep.Validate
+        val anchorStep = pipeline.steps[3] as PipelineStep.AnchorScore
+        val override = pipeline.fallback!!.override!!
+
+        assertEquals("verhoeff", validateStep.rule)
+        assertTrue(validateStep.ocrRepair!!.enabled)
+        assertEquals(2, validateStep.ocrRepair.maxEdits)
+        assertEquals(listOf("aadhaar", "uidai"), anchorStep.keywords)
+        assertEquals(4.0, override.maxDistanceRatio)
+        assertEquals(0.70, override.minAutoFillScore)
+    }
 }
