@@ -77,6 +77,24 @@ Violating any rule below is a blocking PR defect:
 - **Bitmap Memory Discipline:** Recycle every intermediate cropped/thresholded `Bitmap` immediately after its step completes to prevent OOM crashes on mid-range Android devices.
 - **Latency Budget:** End-to-end credit card scan (card number + CVV) must stay under **400ms** on mid-tier hardware.
 
+### 3.4 Capture & Scanner Fallback Chains
+Keep both capture pipelines aligned with this explicit offline-safe fallback hierarchy:
+
+1. **Document Photo Capture (`AddItemRoute` / `DynamicAddDocumentRoute`):**
+   - **Primary:** Google Play Services ML Kit Document Scanner (`GmsDocumentScanning`).
+   - **Fallback 1:** In-app CameraX capture (`DocumentCameraCaptureScreen`), saving frames in memory (no unencrypted temp files) with centered card cropping and immediate recycling of intermediate bitmaps.
+   - **Fallback 2:** System gallery image picker (`ActivityResultContracts.GetContent("image/*")`), invoked both from the CameraX HUD and from the `CameraUnavailableFallback` card when camera binding fails.
+2. **QR / Barcode Capture (`BarcodeScannerScreen`):**
+   - **Live Primary:** CameraX (`1920x1080` target, `STRATEGY_KEEP_ONLY_LATEST`) + ML Kit Barcode Scanning (`enableAllPotentialBarcodes()`, `ZoomSuggestionOptions` auto-zoom), plus pinch-to-zoom, zoom preset toggle, tap-to-focus, and torch toggle.
+   - **Live Fallback (dense QR):** ZXing (`TRY_HARDER`) on the raw Y-plane luminance buffer when ML Kit misses in `QR_CODE` mode (throttled to `1000ms` to protect frame latency).
+   - **Camera Unavailable Fallback:** When `bindToLifecycle(...)` fails, show a `CameraUnavailableFallback` card with direct `"Choose from Gallery"` and `"Enter Manually"` actions.
+   - **Gallery Fallback:** Photo picker icon on the scanner HUD (and unavailable card) decodes images up to `2048px` max side (`computeInSampleSize`), runs ML Kit Barcode first, then falls back to ZXing (`TRY_HARDER`) on the decoded bitmap.
+   - **Last Resort:** Dismiss scanner for manual entry.
+3. **Privacy & Biometric Hygiene:**
+   - Set `(context.applicationContext as? CardKeeperApplication)?.isExternalActionActive = true` before launching external pickers/scanners so biometric lock does not interrupt returning users.
+   - Never log raw barcode/QR payloads or extracted field values (log format and length only).
+   - Guard single-shot emission with `AtomicBoolean` across live analyzer and gallery threads.
+
 ---
 
 ## 4. Region Pack & Custom Template Contract (Waves 2–4)
