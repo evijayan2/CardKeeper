@@ -79,12 +79,13 @@ jobs:
         run: |
           mkdir -p distribution/whatsnew
           printf '%s\n' "$CHANGELOG_TEXT" > temp_changelog.txt
-          CLEAN_NOTES=$(sed -E 's/[#\*`]//g' temp_changelog.txt | grep -v '^$' | head -n 15 | tr '\n' ' ' | cut -c 1-490)
+          # Strip markdown emphasis/headers but keep line breaks so bullets render as separate lines in Play Store.
+          CLEAN_NOTES=$(sed -E 's/^#{1,6}[[:space:]]*//; s/[`*]//g' temp_changelog.txt | grep -v '^[[:space:]]*$' | head -n 20)
           rm -f temp_changelog.txt
           if [ -z "$CLEAN_NOTES" ]; then
-            CLEAN_NOTES="Release ${{ steps.release_meta.outputs.tag }}: Bug fixes and performance improvements."
+            CLEAN_NOTES="Release ${{ steps.release_meta.outputs.tag }}:\nBug fixes and performance improvements."
           fi
-          echo "$CLEAN_NOTES" > distribution/whatsnew/whatsnew-en-US
+          printf '%s\n' "$CLEAN_NOTES" > distribution/whatsnew/whatsnew-en-US
           echo "Generated whatsnew-en-US:"
           cat distribution/whatsnew/whatsnew-en-US
 
