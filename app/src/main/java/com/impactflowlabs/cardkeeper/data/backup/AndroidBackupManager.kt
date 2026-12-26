@@ -414,6 +414,9 @@ class AndroidBackupManager(
             data.rewardCards.forEach { insertRewardCard(it) }
         }
         container.organizationRepository.replaceAssignments(validOrganizationAssignments(data))
+        // Keep the unified document_records index in sync with restored legacy rows so
+        // ViewDocumentRoute can resolve `legacy:<kind>:<id>` routes immediately.
+        container.legacyDocumentMigrationManager.performMigration()
     }
 
     private fun validOrganizationAssignments(data: BackupData): List<OrganizationAssignment> {

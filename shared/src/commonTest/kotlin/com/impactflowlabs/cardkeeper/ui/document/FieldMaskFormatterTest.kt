@@ -26,8 +26,12 @@ class FieldMaskFormatterTest {
             FieldMaskFormatter.mask("4532 0151 1283 0366", "•••• •••• •••• ####", sensitive = true)
         )
         assertEquals(
-            "712",
-            FieldMaskFormatter.mask("712", "###", sensitive = true)
+            "•••",
+            FieldMaskFormatter.mask("712", "•••", sensitive = true)
+        )
+        assertEquals(
+            "•••",
+            FieldMaskFormatter.mask("1234", "•••", sensitive = true)
         )
     }
 

@@ -42,6 +42,7 @@ import java.nio.file.Files
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
+import com.impactflowlabs.cardkeeper.util.LegacyDocumentMigrationManager
 import com.impactflowlabs.cardkeeper.util.PasswordKdf
 
 private val backupJson = Json { ignoreUnknownKeys = true }
@@ -72,6 +73,7 @@ class AndroidBackupManagerTest {
         every { observeAll() } returns flowOf(emptyList())
     }
     private val organizationRepository = mockk<OrganizationRepository>(relaxed = true)
+    private val legacyDocumentMigrationManager = mockk<LegacyDocumentMigrationManager>(relaxed = true)
     private val panCardRepository = mockk<PanCardRepository>(relaxed = true) {
         every { allPanCards } returns flowOf(emptyList())
     }
@@ -90,6 +92,7 @@ class AndroidBackupManagerTest {
         every { greenCardRepository } returns this@AndroidBackupManagerTest.greenCardRepository
         every { identityRepository } returns this@AndroidBackupManagerTest.identityRepository
         every { insuranceCardRepository } returns this@AndroidBackupManagerTest.insuranceCardRepository
+        every { legacyDocumentMigrationManager } returns this@AndroidBackupManagerTest.legacyDocumentMigrationManager
         every { organizationRepository } returns this@AndroidBackupManagerTest.organizationRepository
         every { panCardRepository } returns this@AndroidBackupManagerTest.panCardRepository
         every { passportRepository } returns this@AndroidBackupManagerTest.passportRepository
@@ -129,6 +132,7 @@ class AndroidBackupManagerTest {
 
         coVerify(exactly = 0) { organizationRepository.clear() }
         coVerify(exactly = 1) { organizationRepository.replaceAssignments(listOf(assignment)) }
+        coVerify(exactly = 1) { legacyDocumentMigrationManager.performMigration(any()) }
     }
 
     @Test

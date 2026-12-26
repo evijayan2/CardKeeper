@@ -12,7 +12,7 @@
   "documentTypeFiles": [
     {
       "file": "global/credit_card.json",
-      "sha256": "sha256-6dff86459ec8c3d712be005e8a3950eb643f8d142e057022ba4d907ef03cb6b2"
+      "sha256": "sha256-a43a7ef1bcfa0e3228bcdd2eaf51dbea604244b85de511d8be35b7cae3bbb982"
     },
     {
       "file": "global/passport.json",

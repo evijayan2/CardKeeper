@@ -42,7 +42,7 @@
       "key": "cvv",
       "label": "CVV",
       "sensitive": true,
-      "maskPattern": "###",
+      "maskPattern": "•••",
       "displayOrder": 4,
       "cardFaceSlot": "secondary",
       "inputType": "masked_id",

@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -33,6 +34,7 @@ import com.impactflowlabs.cardkeeper.ui.common.CardKeeperScanButtons
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperTextField
 import com.impactflowlabs.cardkeeper.ui.common.MonthYearVisualTransformation
 
+@Stable
 class FinancialFormState(
     initialAccount: FinancialAccount? = null,
     initialType: AccountType? = null
@@ -298,9 +300,10 @@ fun FinancialForm(
                                         onValueChange = { if (it.length <= 4) state.cvv = it },
                                         label = "CVV/CVC",
                                         modifier = Modifier.weight(1f),
-                                        visualTransformation =
-                                                if (state.cvvVisible) VisualTransformation.None
-                                                else PasswordVisualTransformation(),
+                                        visualTransformation = remember(state.cvvVisible) {
+                                            if (state.cvvVisible) VisualTransformation.None
+                                            else PasswordVisualTransformation()
+                                        },
                                         keyboardOptions =
                                                 KeyboardOptions(keyboardType = KeyboardType.Number),
                                         trailingIcon = {
@@ -332,9 +335,10 @@ fun FinancialForm(
                                         onValueChange = { state.pin = it },
                                         label = "Card PIN",
                                         modifier = Modifier.weight(1f),
-                                        visualTransformation =
-                                                if (state.pinVisible) VisualTransformation.None
-                                                else PasswordVisualTransformation(),
+                                        visualTransformation = remember(state.pinVisible) {
+                                            if (state.pinVisible) VisualTransformation.None
+                                            else PasswordVisualTransformation()
+                                        },
                                         keyboardOptions =
                                                 KeyboardOptions(
                                                         keyboardType = KeyboardType.NumberPassword

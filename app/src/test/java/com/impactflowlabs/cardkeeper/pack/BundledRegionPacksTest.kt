@@ -79,6 +79,30 @@ class BundledRegionPacksTest {
     }
 
     @Test
+    fun `credit card CVV is sensitive with a fully masking pattern`() {
+        val index = RegionPackParser.parseIndex(File(packsDir, "pack-index.json").readText(Charsets.UTF_8))
+        val registry = RegionPackLoader(
+            clientSchemaVersion = CURRENT_SCHEMA_VERSION,
+            clientCapabilities = emptySet(),
+            verifyChecksums = true
+        ).loadEnabledPacks(
+            index = index,
+            enabledPackIds = setOf("global"),
+            readDocumentTypeBytes = { relPath -> File(packsDir, relPath).readBytes() }
+        ) { entry ->
+            File(packsDir, entry.file).readBytes()
+        }
+
+        assertThat(registry.failures).isEmpty()
+        val cvv = registry.getDocumentType("global:credit_card")!!.definition.fields.first { it.key == "cvv" }
+        assertThat(cvv.sensitive).isTrue()
+        assertThat(cvv.maskPattern).isNotNull()
+        assertThat(cvv.maskPattern!!.contains('#')).isFalse()
+        assertThat(com.impactflowlabs.cardkeeper.ui.document.FieldMaskFormatter.mask("712", cvv.maskPattern, sensitive = true))
+            .isEqualTo("•••")
+    }
+
+    @Test
     fun `tampered split document type file is rejected by SHA-256 verification`() {
         val index = RegionPackParser.parseIndex(File(packsDir, "pack-index.json").readText(Charsets.UTF_8))
         val registry = RegionPackLoader(
