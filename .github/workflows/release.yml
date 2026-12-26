@@ -92,7 +92,7 @@ jobs:
           echo "Generated whatsnew-en-US:"
           cat distribution/whatsnew/whatsnew-en-US
 
-      - name: Upload to Google Play beta track
+      - name: Upload to Google Play internal testing
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
@@ -100,7 +100,7 @@ jobs:
           releaseFiles: app/build/outputs/bundle/release/Kards-${{ steps.release_meta.outputs.tag }}.aab
           mappingFile: app/build/outputs/mapping/release/mapping.txt
           debugSymbols: app/build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib
-          tracks: beta
+          tracks: internal
           status: completed
           releaseName: ${{ steps.release_meta.outputs.tag }}
           whatsNewDirectory: distribution/whatsnew
@@ -125,8 +125,8 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git fetch origin wave-2
-          git checkout -B wave-2 origin/wave-2
+          git fetch origin main
+          git checkout -B main origin/main
           
           # Extract current values
           CURRENT_VERSION_CODE=$(grep 'versionCode =' app/build.gradle.kts | awk '{print $3}')
@@ -137,13 +137,9 @@ jobs:
           # Increment values
           NEW_VERSION_CODE=$((CURRENT_VERSION_CODE + 1))
           
-          # Only bump the version name for stable releases; keep prerelease (e.g. 2.0.0-beta) unchanged.
-          if [[ "$CURRENT_VERSION_NAME" == *-* ]]; then
-            NEW_VERSION_NAME="$CURRENT_VERSION_NAME"
-          else
-            IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT_VERSION_NAME"
-            NEW_VERSION_NAME="$MAJOR.$MINOR.$((PATCH + 1))"
-          fi
+          # Increment the patch component for stable 1.0.x releases.
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT_VERSION_NAME"
+          NEW_VERSION_NAME="$MAJOR.$MINOR.$((PATCH + 1))"
           
           echo "New Version: $NEW_VERSION_NAME ($NEW_VERSION_CODE)"
           
@@ -151,7 +147,7 @@ jobs:
           sed -i "s/versionCode = $CURRENT_VERSION_CODE/versionCode = $NEW_VERSION_CODE/" app/build.gradle.kts
           sed -i "s/versionName = \"$CURRENT_VERSION_NAME\"/versionName = \"$NEW_VERSION_NAME\"/" app/build.gradle.kts
           
-          # Commit and Push back to the wave-2 branch
+          # Commit and Push
           git add app/build.gradle.kts
           git commit -m "chore: bump version to $NEW_VERSION_NAME [skip ci]"
-          git push origin HEAD:refs/heads/wave-2
+          git push origin HEAD:refs/heads/main
