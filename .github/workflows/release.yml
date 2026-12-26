@@ -83,7 +83,7 @@ jobs:
         run: |
           mkdir -p distribution/whatsnew
           printf '%s\n' "$CHANGELOG_TEXT" > temp_changelog.txt
-          CLEAN_NOTES=$(sed -E 's/[#\*`]//g' temp_changelog.txt | grep -v '^$' | head -n 15 | tr '\n' ' ' | cut -c 1-490)
+          CLEAN_NOTES=$(sed -E 's/^#{1,6}[[:space:]]*//; s/[`*]//g' temp_changelog.txt | grep -v '^[[:space:]]*$' | head -n 20)
           rm -f temp_changelog.txt
           if [ -z "$CLEAN_NOTES" ]; then
             CLEAN_NOTES="Release ${{ steps.release_meta.outputs.tag }}: Bug fixes and performance improvements."
