@@ -31,9 +31,15 @@ object VerhoeffValidator {
 
     private val invTable = intArrayOf(0, 4, 3, 2, 1, 5, 6, 7, 8, 9)
 
+    const val DEFAULT_MIN_LENGTH = 11
+
     /** Returns `true` when [digits] has at least 2 ASCII digits and passes Verhoeff mod check. */
-    fun isValid(digits: String): Boolean {
-        if (digits.length < 2 || !digits.all { it in '0'..'9' }) return false
+    fun isValid(digits: String): Boolean = isValid(digits, minLength = 2, maxLength = null)
+
+    /** Returns `true` when [digits] satisfies length bounds and passes Verhoeff mod check. */
+    fun isValid(digits: String, minLength: Int, maxLength: Int? = null): Boolean {
+        if (digits.length < minLength || (maxLength != null && digits.length > maxLength)) return false
+        if (!digits.all { it in '0'..'9' }) return false
         var c = 0
         for (i in digits.indices) {
             val digit = digits[digits.length - 1 - i] - '0'
@@ -83,8 +89,13 @@ object OcrRepairEngine {
     }
 
     /**
-     * Returns [rawCandidate] if already valid, a minimum-edit repaired candidate that passes
-     * [validator] within [OcrRepairConfig.maxEdits], or `null` when no valid repair exists.
+     * Returns [rawCandidate] if already valid, the first minimum-edit repaired candidate (in
+     * left-to-right position order) that passes [validator] within [OcrRepairConfig.maxEdits],
+     * or `null` when no valid repair exists.
+     *
+     * Note: When multiple distinct confusable combinations satisfy the checksum at the same
+     * edit count, the first position-order match wins. Acceptable for Wave 2 (<= 2 edits, <= 8
+     * positions); revisit with per-character confusion priors if false repairs surface in golden tests.
      */
     fun repairAndValidate(
         rawCandidate: String,

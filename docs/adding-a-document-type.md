@@ -73,7 +73,8 @@ Minimal manual/barcode template:
 - **`extractions`** (optional, for `mlkit_text` OCR):
   - Supported `op` values: `crop`, `threshold`, `ocr`, `position_filter`, `regex`, `bin_lookup`, `validate`, `anchor_score`, `reject_if`.
   - Supported `position_filter.region`: `anywhere`, `upper_portion`, `lower_portion`.
-  - Supported `ocr.scope`: `full`, `working` (`engine`: `mlkit_text`).
+  - **Schema v2 (v2.1 additive extensions):** `extractionSchemaVersion` remains `2` for backward compatibility; `anchor_score`, `validate.ocrRepair`, `ocr.scope: "block"`, and `StepOverride` anchor fields are supported additively without breaking existing v2 packs.
+  - Supported `ocr.scope`: `full`, `working`, `block` (`engine`: `mlkit_text`; `block` keeps ML Kit `TextBlock` boundaries unmerged for multi-column layouts).
   - Supported `validate.rule`: `luhn`, `aba_routing`, `verhoeff`, `regex`, `length_by_type`, `text_constraints`.
   - Optional `validate.ocrRepair`: `{ "enabled": true, "maxEdits": 0..2, "charMap": { "O": "0", ... } }` (checksum rules only: `luhn`, `aba_routing`, `verhoeff`; accepts repairs only when the checksum passes, and throws `UnsupportedPipelineException` if enabled on a non-checksum rule).
   - `regex.minDigits` / `maxDigits` coupling with `ocrRepair`: `minDigits` counts **only ASCII digits** after `strip`, while the regex itself enforces total character length. For example, `aadhaar.json` sets `minDigits: 10` safely only because all three regexes match exactly 12 characters—allowing up to 2 OCR-confused letters (`O`, `I`, `l`, `S`, `B`) to reach `ocrRepair`. Never pair a lower `minDigits` with a `\d{12}`-only or variable-length regex, or shorter false positives will slip through.

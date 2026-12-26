@@ -194,7 +194,7 @@ object ValidateEvaluator {
         val validator: (String) -> Boolean = when (step.rule.lowercase()) {
             "luhn" -> { value -> LuhnValidator.isValid(value) }
             "aba_routing" -> { value -> AbaRoutingValidator.isValid(value) }
-            "verhoeff" -> { value -> VerhoeffValidator.isValid(value) }
+            "verhoeff" -> { value -> VerhoeffValidator.isValid(value, step.minLength ?: VerhoeffValidator.DEFAULT_MIN_LENGTH, step.maxLength) }
             "regex" -> {
                 val pattern = step.pattern
                     ?: throw UnsupportedPipelineException("Validate rule 'regex' requires a pattern.")

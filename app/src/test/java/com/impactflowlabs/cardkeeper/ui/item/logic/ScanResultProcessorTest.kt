@@ -186,4 +186,82 @@ class ScanResultProcessorTest {
         assertThat(panState.rawDob).isEqualTo("15081992")
         assertThat(panState.dob).isEqualTo("15/08/1992")
     }
+
+    @Test
+    fun `aadhaar back and front scans populate address without overwriting existing address`() {
+        val backBitmap = mockk<Bitmap>()
+        val frontBitmap = mockk<Bitmap>()
+        val dynamicScanner = mockk<com.impactflowlabs.cardkeeper.scanning.DynamicDocumentScanner>()
+        coEvery {
+            dynamicScanner.scan(
+                com.impactflowlabs.cardkeeper.scanning.DynamicDocumentScanner.TYPE_AADHAAR,
+                backBitmap
+            )
+        } returns mapOf(
+            "uid" to "234567890123",
+            "address" to "S/O: Ramesh Kumar,\n12 MG Road, Bengaluru - 560038",
+            "pincode" to "560038"
+        )
+        coEvery {
+            dynamicScanner.scan(
+                com.impactflowlabs.cardkeeper.scanning.DynamicDocumentScanner.TYPE_AADHAAR,
+                frontBitmap
+            )
+        } returns mapOf(
+            "holder_name" to "AARAV KUMAR",
+            "address" to "Should not overwrite back address",
+            "pincode" to "999999"
+        )
+
+        val proc = ScanResultProcessor(
+            paymentScanner = mockk(),
+            rewardsScanner = mockk(),
+            identityScanner = mockk(),
+            driverLicenseScanner = mockk(),
+            passportScanner = mockk(),
+            greenCardScanner = mockk(),
+            dynamicScanner = dynamicScanner
+        )
+
+        val aadharState = AadharCardFormState(null)
+        runBlocking {
+            proc.process(
+                bitmap = backBitmap,
+                path = "aadhaar_back.jpg",
+                category = 5,
+                isBack = true,
+                financialState = FinancialFormState(),
+                rewardsState = RewardsFormState(),
+                identityState = IdentityFormState(null),
+                passportState = PassportFormState(null),
+                greenCardState = GreenCardFormState(null),
+                aadharCardState = aadharState,
+                giftCardState = GiftCardFormState(null),
+                panCardState = PanCardFormState(null),
+                insuranceState = InsuranceCardFormState(),
+                customCardState = CustomCardFormState(null)
+            )
+            proc.process(
+                bitmap = frontBitmap,
+                path = "aadhaar_front.jpg",
+                category = 5,
+                isBack = false,
+                financialState = FinancialFormState(),
+                rewardsState = RewardsFormState(),
+                identityState = IdentityFormState(null),
+                passportState = PassportFormState(null),
+                greenCardState = GreenCardFormState(null),
+                aadharCardState = aadharState,
+                giftCardState = GiftCardFormState(null),
+                panCardState = PanCardFormState(null),
+                insuranceState = InsuranceCardFormState(),
+                customCardState = CustomCardFormState(null)
+            )
+        }
+
+        assertThat(aadharState.uid).isEqualTo("234567890123")
+        assertThat(aadharState.holderName).isEqualTo("AARAV KUMAR")
+        assertThat(aadharState.address).isEqualTo("S/O: Ramesh Kumar,\n12 MG Road, Bengaluru - 560038")
+        assertThat(aadharState.pincode).isEqualTo("560038")
+    }
 }

@@ -14,6 +14,7 @@ data class OcrLineBox(
     val bottom: Int
 ) {
     val height: Int get() = (bottom - top).coerceAtLeast(1)
+    /** Exact vertical center matching Android `Rect.exactCenterY()` semantics without integer truncation. */
     val centerY: Double get() = (top + bottom) / 2.0
 }
 
@@ -77,16 +78,28 @@ object SpatialAnchorScorer {
 
     /**
      * Combines regex match, checksum pass, and spatial anchor proximity into a weighted score.
+     * When [checksumApplicable] is `false` (no checksum step in the pipeline), the remaining
+     * regex and anchor weights are renormalized over `1.0` so default thresholds remain usable
+     * for non-checksum fields (e.g., names, dates, labels).
      */
     fun computeTotalScore(
         regexPassed: Boolean,
         checksumPassed: Boolean,
         anchorScore: Double,
-        weights: AnchorScoringWeights
+        weights: AnchorScoringWeights,
+        checksumApplicable: Boolean = true
     ): Double {
+        val clampedAnchor = anchorScore.coerceIn(0.0, 1.0)
+        if (!checksumApplicable) {
+            val activeWeight = weights.regexWeight + weights.anchorWeight
+            if (activeWeight <= 0.0) return 0.0
+            val r = if (regexPassed) weights.regexWeight else 0.0
+            val a = clampedAnchor * weights.anchorWeight
+            return (r + a) / activeWeight
+        }
         val r = if (regexPassed) weights.regexWeight else 0.0
         val c = if (checksumPassed) weights.checksumWeight else 0.0
-        val a = anchorScore.coerceIn(0.0, 1.0) * weights.anchorWeight
+        val a = clampedAnchor * weights.anchorWeight
         return r + c + a
     }
 

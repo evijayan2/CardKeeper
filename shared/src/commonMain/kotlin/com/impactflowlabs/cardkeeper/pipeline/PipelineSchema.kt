@@ -106,6 +106,7 @@ sealed class PipelineStep {
         val defaultLength: Int? = null,
         val minWords: Int? = null,
         val maxWords: Int? = null,
+        // Also enforced by verhoeff (defaults to VerhoeffValidator.DEFAULT_MIN_LENGTH when omitted).
         val minLength: Int? = null,
         val maxLength: Int? = null,
         val noDigits: Boolean = false,
@@ -196,6 +197,113 @@ object PipelineJsonParser {
                 "Unsupported pipeline schemaVersion=${spec.schemaVersion}; max supported is $CURRENT_SCHEMA_VERSION."
             )
         }
+        validateSpec(spec)
         return spec
+    }
+
+    private val ALLOWED_OCR_SCOPES = setOf("full", "working", "block")
+    private val ALLOWED_ANCHOR_DIRECTIONS = setOf("ABOVE", "LEFT")
+    private val ALLOWED_CHECKSUM_RULES = setOf("luhn", "aba_routing", "verhoeff")
+
+    private fun validateSpec(spec: ExtractionSpec) {
+        spec.extractions.forEach { (fieldId, pipeline) ->
+            validateSteps("extractions.$fieldId.steps", pipeline.steps)
+            pipeline.fallback?.let { fallback ->
+                fallback.fallbackSteps?.let { validateSteps("extractions.$fieldId.fallback.fallbackSteps", it) }
+                fallback.override?.let { validateOverride("extractions.$fieldId.fallback.override", pipeline.steps, it) }
+            }
+        }
+    }
+
+    private fun validateSteps(ctx: String, steps: List<PipelineStep>) {
+        steps.forEachIndexed { index, step ->
+            val stepCtx = "$ctx[$index]"
+            when (step) {
+                is PipelineStep.Ocr -> validateOcr(stepCtx, step)
+                is PipelineStep.AnchorScore -> validateAnchorScore(stepCtx, step)
+                is PipelineStep.Validate -> step.ocrRepair?.let { validateOcrRepair(stepCtx, step.rule, it) }
+                else -> Unit
+            }
+        }
+    }
+
+    private fun validateOcr(ctx: String, step: PipelineStep.Ocr) {
+        if (step.engine != "mlkit_text") {
+            throw UnsupportedPipelineException("$ctx (ocr): unsupported engine '${step.engine}'.")
+        }
+        if (step.scope.lowercase() !in ALLOWED_OCR_SCOPES) {
+            throw UnsupportedPipelineException("$ctx (ocr): invalid scope '${step.scope}'. Allowed: $ALLOWED_OCR_SCOPES.")
+        }
+    }
+
+    private fun validateAnchorScore(ctx: String, step: PipelineStep.AnchorScore) {
+        if (step.keywords.isEmpty() || step.keywords.any { it.isBlank() }) {
+            throw UnsupportedPipelineException("$ctx (anchor_score): requires non-empty 'keywords' without blank entries.")
+        }
+        if (step.preferredDirections.any { it !in ALLOWED_ANCHOR_DIRECTIONS }) {
+            throw UnsupportedPipelineException("$ctx (anchor_score): 'preferredDirections' must contain only $ALLOWED_ANCHOR_DIRECTIONS.")
+        }
+        if (!step.maxDistanceRatio.isFinite() || step.maxDistanceRatio <= 0.0) {
+            throw UnsupportedPipelineException("$ctx (anchor_score): 'maxDistanceRatio' must be finite and > 0.")
+        }
+        validateWeight("$ctx.scoring.regexWeight", step.scoring.regexWeight)
+        validateWeight("$ctx.scoring.checksumWeight", step.scoring.checksumWeight)
+        validateWeight("$ctx.scoring.anchorWeight", step.scoring.anchorWeight)
+        validateWeight("$ctx.scoring.minAutoFillScore", step.scoring.minAutoFillScore)
+    }
+
+    private fun validateWeight(label: String, value: Double) {
+        if (!value.isFinite() || value !in 0.0..1.0) {
+            throw UnsupportedPipelineException("$label must be finite and in 0.0..1.0.")
+        }
+    }
+
+    private fun validateOcrRepair(ctx: String, rule: String, repair: OcrRepairConfig) {
+        if (repair.enabled && rule.lowercase() !in ALLOWED_CHECKSUM_RULES) {
+            throw UnsupportedPipelineException("$ctx (validate.ocrRepair): requires a checksum rule in $ALLOWED_CHECKSUM_RULES.")
+        }
+        if (repair.maxEdits !in 0..2) {
+            throw UnsupportedPipelineException("$ctx (validate.ocrRepair): 'maxEdits' must be in 0..2.")
+        }
+        repair.charMap.forEach { (k, v) ->
+            if (k.length != 1 || v.length != 1) {
+                throw UnsupportedPipelineException("$ctx (validate.ocrRepair.charMap): entries must map single characters.")
+            }
+        }
+    }
+
+    private fun validateOverride(ctx: String, steps: List<PipelineStep>, override: StepOverride) {
+        if (override.stepIndex !in steps.indices) {
+            throw UnsupportedPipelineException("$ctx: stepIndex=${override.stepIndex} out of bounds (steps size=${steps.size}).")
+        }
+        val target = steps[override.stepIndex]
+        when (target) {
+            is PipelineStep.Crop -> {
+                if (override.value != null || override.maxDistanceRatio != null || override.minAutoFillScore != null) {
+                    throw UnsupportedPipelineException("$ctx: target 'crop' only supports 'paddingPx'.")
+                }
+                if (override.paddingPx != null && override.paddingPx < 0) {
+                    throw UnsupportedPipelineException("$ctx: 'paddingPx' must be >= 0.")
+                }
+            }
+            is PipelineStep.Threshold -> {
+                if (override.paddingPx != null || override.maxDistanceRatio != null || override.minAutoFillScore != null) {
+                    throw UnsupportedPipelineException("$ctx: target 'threshold' only supports 'value'.")
+                }
+                if (override.value != null && override.value !in 0..255) {
+                    throw UnsupportedPipelineException("$ctx: 'value' must be in 0..255.")
+                }
+            }
+            is PipelineStep.AnchorScore -> {
+                if (override.paddingPx != null || override.value != null) {
+                    throw UnsupportedPipelineException("$ctx: target 'anchor_score' only supports 'maxDistanceRatio'/'minAutoFillScore'.")
+                }
+                if (override.maxDistanceRatio != null && (!override.maxDistanceRatio.isFinite() || override.maxDistanceRatio <= 0.0)) {
+                    throw UnsupportedPipelineException("$ctx: 'maxDistanceRatio' must be finite and > 0.")
+                }
+                override.minAutoFillScore?.let { validateWeight("$ctx.minAutoFillScore", it) }
+            }
+            else -> throw UnsupportedPipelineException("$ctx: target op '${target.opName}' does not support override.")
+        }
     }
 }

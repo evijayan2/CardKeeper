@@ -27,6 +27,69 @@ object OcrTextLayoutOp {
     fun orderedLineBoxes(lines: List<Text.Line>): List<OcrLineBox> =
         mergeRows(lines)
 
+    internal data class RawLine(
+        val text: String,
+        val left: Int,
+        val top: Int,
+        val right: Int,
+        val bottom: Int,
+        val centerY: Float = (top + bottom) * 0.5f
+    )
+
+    internal data class RawBlock(
+        val top: Int,
+        val left: Int,
+        val lines: List<RawLine>
+    )
+
+    fun orderedBlockLines(fullText: Text): List<String> =
+        orderedBlockLineBoxes(fullText).map { it.text }
+
+    /**
+     * Preserves ML Kit [Text.TextBlock] boundaries without merging lines across separate blocks,
+     * ordering blocks top-to-bottom (tie-broken left-to-right) and lines inside each block in
+     * vertical reading order. Prevents cross-column interleaving on multi-column layouts.
+     */
+    fun orderedBlockLineBoxes(fullText: Text): List<OcrLineBox> =
+        flattenBlocks(
+            fullText.textBlocks.map { block ->
+                val blockBox = block.boundingBox
+                RawBlock(
+                    top = blockBox?.top ?: 0,
+                    left = blockBox?.left ?: 0,
+                    lines = block.lines.map { line ->
+                        val box = line.boundingBox
+                        RawLine(
+                            text = line.text,
+                            left = box?.left ?: 0,
+                            top = box?.top ?: 0,
+                            right = box?.right ?: 0,
+                            bottom = box?.bottom ?: 0,
+                            centerY = box?.exactCenterY() ?: 0f
+                        )
+                    }
+                )
+            }
+        )
+
+    internal fun flattenBlocks(blocks: List<RawBlock>): List<OcrLineBox> =
+        blocks
+            .sortedWith(compareBy<RawBlock> { it.top }.thenBy { it.left })
+            .flatMap { block ->
+                block.lines
+                    .filter { it.text.isNotBlank() }
+                    .sortedWith(compareBy<RawLine> { it.centerY }.thenBy { it.left })
+                    .map { line ->
+                        OcrLineBox(
+                            text = line.text.trim(),
+                            left = line.left,
+                            top = line.top,
+                            right = line.right,
+                            bottom = line.bottom
+                        )
+                    }
+            }
+
     private fun mergeRows(lines: List<Text.Line>): List<OcrLineBox> {
         val positioned = lines.map { PositionedLine(it.text.trim(), it.boundingBox) }
             .filter { it.text.isNotEmpty() }

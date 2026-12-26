@@ -38,7 +38,7 @@ def allowedFieldScanActions = ['barcode', 'qr', 'pdf417'] as Set
 def allowedScans = ['photo', 'qr', 'barcode', 'pdf417'] as Set
 def allowedOps = ['crop', 'threshold', 'ocr', 'position_filter', 'regex', 'bin_lookup', 'validate', 'anchor_score', 'reject_if'] as Set
 def allowedRegions = ['anywhere', 'upper_portion', 'lower_portion'] as Set
-def allowedOcrScopes = ['full', 'working'] as Set
+def allowedOcrScopes = ['full', 'working', 'block'] as Set
 def allowedValidateRules = ['luhn', 'aba_routing', 'verhoeff', 'regex', 'length_by_type', 'text_constraints'] as Set
 def allowedChecksumRules = ['luhn', 'aba_routing', 'verhoeff'] as Set
 def allowedAnchorDirections = ['ABOVE', 'LEFT'] as Set
@@ -350,6 +350,47 @@ def validateDocument = { String docCtx, Map doc, Set<String> seenTypeIds, List<S
                         def hasFallbackSteps = pipeline.fallback.fallbackSteps instanceof List && !pipeline.fallback.fallbackSteps.isEmpty()
                         if (!hasOverride && !hasFallbackSteps) {
                             errors << "${pCtx}.fallback: requires either 'override' or non-empty 'fallbackSteps'"
+                        }
+                        if (hasOverride) {
+                            def ov = pipeline.fallback.override
+                            def ovCtx = "${pCtx}.fallback.override"
+                            if (!(pipeline.steps instanceof List) || ov.stepIndex == null) {
+                                errors << "${ovCtx}: requires integer 'stepIndex' referencing pipeline steps"
+                            } else {
+                                def idx = ov.stepIndex as int
+                                if (idx < 0 || idx >= pipeline.steps.size()) {
+                                    errors << "${ovCtx}: stepIndex=${idx} out of bounds (steps size=${pipeline.steps.size()})"
+                                } else {
+                                    def targetOp = pipeline.steps[idx]?.op?.toString()
+                                    if (targetOp == 'crop') {
+                                        if (ov.value != null || ov.maxDistanceRatio != null || ov.minAutoFillScore != null) {
+                                            errors << "${ovCtx}: target 'crop' only supports 'paddingPx'"
+                                        }
+                                        if (ov.paddingPx != null && (ov.paddingPx as int) < 0) {
+                                            errors << "${ovCtx}: 'paddingPx' must be >= 0"
+                                        }
+                                    } else if (targetOp == 'threshold') {
+                                        if (ov.paddingPx != null || ov.maxDistanceRatio != null || ov.minAutoFillScore != null) {
+                                            errors << "${ovCtx}: target 'threshold' only supports 'value'"
+                                        }
+                                        if (ov.value != null && ((ov.value as int) < 0 || (ov.value as int) > 255)) {
+                                            errors << "${ovCtx}: 'value' must be in 0..255"
+                                        }
+                                    } else if (targetOp == 'anchor_score') {
+                                        if (ov.paddingPx != null || ov.value != null) {
+                                            errors << "${ovCtx}: target 'anchor_score' only supports 'maxDistanceRatio'/'minAutoFillScore'"
+                                        }
+                                        if (ov.maxDistanceRatio != null && (ov.maxDistanceRatio as double) <= 0.0) {
+                                            errors << "${ovCtx}: 'maxDistanceRatio' must be > 0"
+                                        }
+                                        if (ov.minAutoFillScore != null && ((ov.minAutoFillScore as double) < 0.0 || (ov.minAutoFillScore as double) > 1.0)) {
+                                            errors << "${ovCtx}: 'minAutoFillScore' must be in 0.0..1.0"
+                                        }
+                                    } else {
+                                        errors << "${ovCtx}: target op '${targetOp}' does not support override (allowed: crop, threshold, anchor_score)"
+                                    }
+                                }
+                            }
                         }
                         if (hasFallbackSteps) {
                             validateSteps("${pCtx}.fallback.fallbackSteps", pipeline.fallback.fallbackSteps, allKeys, extKeyStr, deps, errors)

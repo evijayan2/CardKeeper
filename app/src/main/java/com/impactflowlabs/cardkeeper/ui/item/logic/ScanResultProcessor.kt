@@ -166,6 +166,12 @@ class ScanResultProcessor(
                 if (uid.isNotEmpty() && aadharCardState.uid.isEmpty()) {
                     aadharCardState.uid = uid
                 }
+                fields["address"]?.takeIf { it.isNotEmpty() && aadharCardState.address.isEmpty() }?.let {
+                    aadharCardState.address = it
+                }
+                fields["pincode"]?.takeIf { it.isNotEmpty() && aadharCardState.pincode.isEmpty() }?.let {
+                    aadharCardState.pincode = it
+                }
             }
             6 -> {
                 giftCardState.backPath = path
@@ -290,6 +296,12 @@ class ScanResultProcessor(
                 }
                 fields["sex"]?.takeIf { it.isNotEmpty() && aadharCardState.gender.isEmpty() }?.let {
                     aadharCardState.gender = it
+                }
+                fields["address"]?.takeIf { it.isNotEmpty() && aadharCardState.address.isEmpty() }?.let {
+                    aadharCardState.address = it
+                }
+                fields["pincode"]?.takeIf { it.isNotEmpty() && aadharCardState.pincode.isEmpty() }?.let {
+                    aadharCardState.pincode = it
                 }
             }
             6 -> {

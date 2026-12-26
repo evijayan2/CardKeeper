@@ -168,4 +168,16 @@ class ChecksumValidatorsTest {
             )
         )
     }
+
+    @Test
+    fun `validate verhoeff enforces default minimum length and honors explicit min and max length`() {
+        val shortValid = "2" + VerhoeffValidator.computeCheckDigit("2")
+        assertTrue(VerhoeffValidator.isValid(shortValid))
+        assertFalse(ValidateEvaluator.isValid(shortValid, PipelineStep.Validate(rule = "verhoeff")))
+        assertTrue(ValidateEvaluator.isValid(shortValid, PipelineStep.Validate(rule = "verhoeff", minLength = 2, maxLength = 4)))
+
+        val twelveDigitValid = syntheticVerhoeffId("23456789012")
+        assertTrue(ValidateEvaluator.isValid(twelveDigitValid, PipelineStep.Validate(rule = "verhoeff")))
+        assertFalse(ValidateEvaluator.isValid(twelveDigitValid, PipelineStep.Validate(rule = "verhoeff", maxLength = 11)))
+    }
 }

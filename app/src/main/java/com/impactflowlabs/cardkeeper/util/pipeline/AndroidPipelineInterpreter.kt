@@ -4,15 +4,16 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognizer
+import com.impactflowlabs.cardkeeper.pipeline.AnchorScoreOp
 import com.impactflowlabs.cardkeeper.pipeline.BinLookupEvaluator
 import com.impactflowlabs.cardkeeper.pipeline.ExtractionSpec
 import com.impactflowlabs.cardkeeper.pipeline.FieldPipeline
 import com.impactflowlabs.cardkeeper.pipeline.OcrLineBox
+import com.impactflowlabs.cardkeeper.pipeline.PipelineCandidate
 import com.impactflowlabs.cardkeeper.pipeline.PipelineDependencySorter
 import com.impactflowlabs.cardkeeper.pipeline.PipelineStep
 import com.impactflowlabs.cardkeeper.pipeline.RegexExtractor
 import com.impactflowlabs.cardkeeper.pipeline.RejectIfEvaluator
-import com.impactflowlabs.cardkeeper.pipeline.StepOverride
 import com.impactflowlabs.cardkeeper.pipeline.ValidateEvaluator
 import kotlinx.coroutines.tasks.await
 
@@ -79,7 +80,7 @@ class AndroidPipelineInterpreter(
         val override = fallback.override
         val retrySteps = when {
             !fallbackSteps.isNullOrEmpty() -> fallbackSteps
-            override != null -> applyOverride(pipeline.steps, override)
+            override != null -> StepOverrideApplier.apply(pipeline.steps, override)
             else -> return null
         }
 
@@ -100,6 +101,8 @@ class AndroidPipelineInterpreter(
         var workingLineBoxes: List<OcrLineBox> = emptyList()
         var workingLines: List<String> = emptyList()
         var candidates: List<PipelineCandidate> = emptyList()
+        var hasChecksumStep = false
+        var preserveBlocks = false
 
         try {
             for (step in steps) {
@@ -142,11 +145,21 @@ class AndroidPipelineInterpreter(
                     }
 
                     is PipelineStep.Ocr -> {
+                        val isBlockScope = step.scope.equals("block", ignoreCase = true)
+                        preserveBlocks = isBlockScope
                         val useCachedFullFrame = step.scope.equals("full", ignoreCase = true) ||
                             (workingBitmap == null && context.cachedFullFrameText != null)
                         if (useCachedFullFrame) {
-                            workingLineBoxes = context.cachedLineBoxes
-                            workingLines = context.cachedOrderedLines
+                            workingLineBoxes = if (isBlockScope) {
+                                context.cachedBlockLineBoxes
+                            } else {
+                                context.cachedLineBoxes
+                            }
+                            workingLines = if (isBlockScope) {
+                                context.cachedBlockLines
+                            } else {
+                                context.cachedOrderedLines
+                            }
                         } else {
                             val targetBitmap = workingBitmap ?: context.sourceBitmap
                             val fullText = targetBitmap?.let {
@@ -156,7 +169,11 @@ class AndroidPipelineInterpreter(
                                 workingLineBoxes = emptyList()
                                 workingLines = emptyList()
                             } else {
-                                workingLineBoxes = OcrTextLayoutOp.orderedLineBoxes(fullText)
+                                workingLineBoxes = if (isBlockScope) {
+                                    OcrTextLayoutOp.orderedBlockLineBoxes(fullText)
+                                } else {
+                                    OcrTextLayoutOp.orderedLineBoxes(fullText)
+                                }
                                 workingLines = workingLineBoxes.map { it.text }
                             }
                         }
@@ -175,7 +192,8 @@ class AndroidPipelineInterpreter(
                                 fullText = fullText,
                                 bitmapHeight = context.sourceBitmap?.height,
                                 region = step.region,
-                                cachedLineBoxes = context.cachedLineBoxes
+                                cachedLineBoxes = if (preserveBlocks) context.cachedBlockLineBoxes else context.cachedLineBoxes,
+                                preserveBlocks = preserveBlocks
                             )
                             workingLines = workingLineBoxes.map { it.text }
                             candidates = workingLineBoxes.map { PipelineCandidate(it.text, it) }
@@ -200,19 +218,32 @@ class AndroidPipelineInterpreter(
 
                     is PipelineStep.Validate -> {
                         val isChecksum = ValidateEvaluator.isChecksumRule(step.rule)
+                        if (isChecksum) hasChecksumStep = true
                         candidates = candidates.mapNotNull { candidate ->
                             val accepted = ValidateEvaluator.evaluateWithRepair(
                                 candidate = candidate.value,
                                 step = step,
                                 extractedFields = context.extractedFields
                             )
-                            accepted?.let { candidate.copy(value = it, checksumPassed = isChecksum || candidate.checksumPassed) }
+                            accepted?.let {
+                                // Clear checksumPassed if a non-checksum validator ever transforms the value.
+                                candidate.copy(
+                                    value = it,
+                                    checksumPassed = if (isChecksum) true else candidate.checksumPassed && (it == candidate.value),
+                                    repaired = candidate.repaired || (it != candidate.value)
+                                )
+                            }
                         }
                         passed = candidates.isNotEmpty()
                     }
 
                     is PipelineStep.AnchorScore -> {
-                        candidates = AnchorScoreOp.filterAndRank(candidates, context.cachedLineBoxes, step)
+                        candidates = AnchorScoreOp.filterAndRank(
+                            candidates = candidates,
+                            allLineBoxes = workingLineBoxes,
+                            step = step,
+                            hasChecksumStep = hasChecksumStep
+                        )
                         passed = candidates.isNotEmpty()
                     }
 
@@ -264,27 +295,6 @@ class AndroidPipelineInterpreter(
         } else {
             RegexExtractor.extractAll(workingLines.joinToString("\n"), step)
                 .map { PipelineCandidate(it, null) }
-        }
-    }
-
-    private fun applyOverride(steps: List<PipelineStep>, override: StepOverride): List<PipelineStep> {
-        if (override.stepIndex !in steps.indices) return steps
-        return steps.mapIndexed { idx, step ->
-            if (idx != override.stepIndex) {
-                step
-            } else {
-                when (step) {
-                    is PipelineStep.Crop -> step.copy(paddingPx = override.paddingPx ?: step.paddingPx)
-                    is PipelineStep.Threshold -> step.copy(value = override.value ?: step.value)
-                    is PipelineStep.AnchorScore -> step.copy(
-                        maxDistanceRatio = override.maxDistanceRatio ?: step.maxDistanceRatio,
-                        scoring = override.minAutoFillScore?.let {
-                            step.scoring.copy(minAutoFillScore = it)
-                        } ?: step.scoring
-                    )
-                    else -> step
-                }
-            }
         }
     }
 

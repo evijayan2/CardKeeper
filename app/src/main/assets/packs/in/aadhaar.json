@@ -242,6 +242,105 @@
           ]
         }
       ]
+    },
+    "address": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "block"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\bAddress\\b[:;.\\s-]*([\\s\\S]{10,450}?\\bPin\\s*Code\\b[:;.\\s-]*[1-9][0-9]{2}\\s?[0-9]{3}\\b)",
+            "\\b((?:S|D|W|C)\\s*/\\s*[O0][:;.\\s-]+[\\s\\S]{10,450}?\\bPin\\s*Code\\b[:;.\\s-]*[1-9][0-9]{2}\\s?[0-9]{3}\\b)",
+            "\\bAddress\\b[:;.\\s-]*([\\s\\S]{10,450}?\\b[1-9][0-9]{2}\\s?[0-9]{3}\\b)",
+            "\\b((?:S|D|W|C)\\s*/\\s*[O0][:;.\\s-]+[\\s\\S]{10,450}?\\b[1-9][0-9]{2}\\s?[0-9]{3}\\b)"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 10,
+          "maxLength": 450
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\bdate\\s+of\\s+birth\\b",
+            "\\byear\\s+of\\s+birth\\b",
+            "\\bdob\\b",
+            "\\bhelp@uidai\\b",
+            "\\bwww\\.uidai\\b"
+          ]
+        }
+      ],
+      "fallback": {
+        "onStepFail": "regex",
+        "fallbackSteps": [
+          {
+            "op": "ocr",
+            "engine": "mlkit_text",
+            "scope": "block"
+          },
+          {
+            "op": "regex",
+            "caseInsensitive": true,
+            "captureGroup": 1,
+            "patterns": [
+              "\\bAddress\\b[:;.\\s-]*([^\\r\\n]*\\r?\\n[\\s\\S]{5,440}?)(?=\\r?\\n\\s*(?:1947|help@|www\\.|uidai|vid\\b|download\\s+date|issue\\s+date|enrol+ment|[2-9][0-9]{3}\\s[0-9]{4}\\s[0-9]{4})|\\z)"
+            ]
+          },
+          {
+            "op": "validate",
+            "rule": "text_constraints",
+            "minLength": 10,
+            "maxLength": 450
+          },
+          {
+            "op": "reject_if",
+            "rule": "matches_any",
+            "caseInsensitive": true,
+            "patterns": [
+              "\\bdate\\s+of\\s+birth\\b",
+              "\\byear\\s+of\\s+birth\\b",
+              "\\bdob\\b",
+              "\\bhelp@uidai\\b",
+              "\\bwww\\.uidai\\b"
+            ]
+          }
+        ]
+      }
+    },
+    "pincode": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "block"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "strip": "\\s+",
+          "patterns": [
+            "\\bPin\\s*Code\\b[:;.\\s-]*([1-9][0-9]{2}\\s?[0-9]{3})\\b",
+            "\\bPIN\\b[:;.\\s-]*([1-9][0-9]{2}\\s?[0-9]{3})\\b",
+            "\\bAddress\\b[:;.\\s-]*[\\s\\S]{10,450}?\\b([1-9][0-9]{2}\\s?[0-9]{3})\\b"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "regex",
+          "pattern": "^[1-9][0-9]{5}$"
+        }
+      ]
     }
   }
 }

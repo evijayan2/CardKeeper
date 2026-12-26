@@ -94,13 +94,13 @@ flowchart LR
 
 ---
 
-## Open Questions
+## Open Questions (Resolved)
 
-> [!IMPORTANT]
-> Please confirm these 3 decisions before implementation starts:
-> 1. **Checksum scope in Wave 2:** Ship only `verhoeff` now (used by `in:aadhaar`), OR include all global algorithms upfront (`verhoeff`, `damm`, `es_dni_mod23`, `br_cpf_mod11`, `mod97`, `luhn_any`)? *(Recommendation: `verhoeff` only now — avoids unused code and keeps Wave 2 minimal; add others when their country packs land in Wave 4.)*
-> 2. **`sourceRef` metadata field:** Add an optional `sourceRef: String?` field to `DocumentTypeDefinition` + `document-type.schema.json` now, OR wait until Wave 4's `upstream-manifest.json`? *(Recommendation: add optional `sourceRef` later in Wave 4 or now only if you want immediate provenance tracking, since adding it to existing JSONs changes their SHA-256 checksums.)*
-> 3. **Pack rollout in Wave 2:** Start by upgrading `in/aadhaar.json` only (minimal PR), OR also add `anchor_score` to `in/pan.json`, `in/voter_id.json`, and `us/ssn.json` in the same/follow-up PR? *(Recommendation: `in/aadhaar.json` first to validate the engine end-to-end, then tune other packs separately.)*
+> [!NOTE]
+> These 3 decisions were resolved during Wave 2 implementation (`KARDS-218`–`KARDS-220`):
+> 1. **Checksum scope in Wave 2:** **Resolved** — shipped `verhoeff` only (used by `in:aadhaar`); other global checksums (`damm`, `es_dni_mod23`, `br_cpf_mod11`, `mod97`, `luhn_any`) remain deferred until their country packs land in Wave 4.
+> 2. **`sourceRef` metadata field:** **Resolved** — deferred to Wave 4's `upstream-manifest.json` so existing pack SHA-256 checksums stay unchanged for now.
+> 3. **Pack rollout in Wave 2:** **Resolved** — upgraded `in/aadhaar.json` first (`KARDS-220`) to validate the engine end-to-end; other packs can adopt `anchor_score` in follow-up PRs.
 
 ---
 

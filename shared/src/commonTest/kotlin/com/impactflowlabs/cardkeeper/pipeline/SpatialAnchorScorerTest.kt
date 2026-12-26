@@ -71,4 +71,13 @@ class SpatialAnchorScorerTest {
         assertEquals(0.75, SpatialAnchorScorer.computeTotalScore(true, true, 0.0, weights), 1e-9)
         assertEquals(0.55, SpatialAnchorScorer.computeTotalScore(true, false, 1.0, weights), 1e-9)
     }
+
+    @Test
+    fun `computeTotalScore renormalizes regex and anchor weights when checksum is not applicable`() {
+        val weights = AnchorScoringWeights() // regex=0.30, checksum=0.45, anchor=0.25, minAutoFillScore=0.75
+        assertEquals(1.0, SpatialAnchorScorer.computeTotalScore(true, false, 1.0, weights, checksumApplicable = false), 1e-9)
+        assertTrue(SpatialAnchorScorer.computeTotalScore(true, false, 0.6, weights, checksumApplicable = false) >= weights.minAutoFillScore)
+        assertTrue(SpatialAnchorScorer.computeTotalScore(true, false, 0.0, weights, checksumApplicable = false) < weights.minAutoFillScore)
+        assertEquals(0.0, SpatialAnchorScorer.computeTotalScore(true, false, 1.0, AnchorScoringWeights(0.0, 0.45, 0.0, 0.75), checksumApplicable = false))
+    }
 }

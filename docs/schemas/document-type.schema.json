@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://cardkeeper.impactflowlabs.com/schemas/document-type.schema.json",
   "title": "Kards Document Type Definition",
-  "description": "Declarative schema for a single document type JSON file inside a Kards Region Pack (matches RegionPackSchema.kt and PipelineSchema.kt v2).",
+  "description": "Declarative schema for a single document type JSON file inside a Kards Region Pack (matches RegionPackSchema.kt and PipelineSchema.kt schemaVersion=2, including backward-compatible v2.1 additive extensions: anchor_score, ocrRepair, block OCR scope, and StepOverride anchor fields).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -363,7 +363,7 @@
       "properties": {
         "op": { "const": "ocr" },
         "engine": { "type": "string", "const": "mlkit_text", "default": "mlkit_text" },
-        "scope": { "type": "string", "enum": ["full", "working"], "default": "working" }
+        "scope": { "type": "string", "enum": ["full", "working", "block"], "default": "working" }
       }
     },
     "positionFilterStep": {

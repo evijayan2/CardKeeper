@@ -34,6 +34,12 @@ class ExtractionContext {
     var cachedOrderedLines: List<String> = emptyList()
         private set
 
+    var cachedBlockLineBoxes: List<OcrLineBox> = emptyList()
+        private set
+
+    var cachedBlockLines: List<String> = emptyList()
+        private set
+
     private val _extractedFields = mutableMapOf<String, String>()
     val extractedFields: Map<String, String> get() = _extractedFields
 
@@ -42,6 +48,8 @@ class ExtractionContext {
         cachedFullFrameText = fullFrameText
         cachedLineBoxes = fullFrameText?.let { OcrTextLayoutOp.orderedLineBoxes(it) } ?: emptyList()
         cachedOrderedLines = cachedLineBoxes.map { it.text }
+        cachedBlockLineBoxes = fullFrameText?.let { OcrTextLayoutOp.orderedBlockLineBoxes(it) } ?: emptyList()
+        cachedBlockLines = cachedBlockLineBoxes.map { it.text }
     }
 
     fun putField(fieldId: String, value: String) {
@@ -53,6 +61,8 @@ class ExtractionContext {
         cachedFullFrameText = null
         cachedLineBoxes = emptyList()
         cachedOrderedLines = emptyList()
+        cachedBlockLineBoxes = emptyList()
+        cachedBlockLines = emptyList()
     }
 
     fun resetSession() {
