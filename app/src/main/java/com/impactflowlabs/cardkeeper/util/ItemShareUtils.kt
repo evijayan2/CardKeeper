@@ -12,6 +12,8 @@ import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.FileProvider
 import androidx.fragment.app.FragmentActivity
+import com.impactflowlabs.cardkeeper.security.PasswordPolicy
+import com.impactflowlabs.cardkeeper.security.PasswordTier
 import com.impactflowlabs.cardkeeper.ui.export.ExportableImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -82,11 +84,13 @@ object ItemShareUtils {
             setPadding(pad, pad / 2, pad, 0)
         }
         val hintText = TextView(activity).apply {
-            text = "Protect this PDF with AES-256 encryption. Share the password via a separate channel."
+            text = "Protect this PDF with AES-256 encryption (min ${PasswordPolicy.PDF_MIN_LENGTH} characters). Share the password via a separate channel."
         }
         val passwordInput = EditText(activity).apply {
             hint = "Export Password"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_VARIATION_PASSWORD or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         }
         if (!ExportLocationProvider.hasLocationPermission(activity)) {
             ActivityCompat.requestPermissions(
@@ -98,23 +102,10 @@ object ItemShareUtils {
         container.addView(hintText)
         container.addView(passwordInput)
 
-        AlertDialog.Builder(activity)
+        val dialog = AlertDialog.Builder(activity)
             .setTitle("Export $itemTitle")
             .setView(container)
-            .setPositiveButton("Protect & Export") { _, _ ->
-                val pwd = passwordInput.text?.toString().orEmpty()
-                if (pwd.isBlank()) {
-                    Toast.makeText(activity, "Enter a password or choose Unprotected Export.", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
-                }
-                authenticateAndExport(
-                    activity = activity,
-                    itemTitle = itemTitle,
-                    items = validItems,
-                    securityConfig = PdfExportSecurityConfig(userPassword = pwd),
-                    includeLocation = true
-                )
-            }
+            .setPositiveButton("Protect & Export", null)
             .setNeutralButton("Export Without Password") { _, _ ->
                 authenticateAndExport(
                     activity = activity,
@@ -125,7 +116,30 @@ object ItemShareUtils {
                 )
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val pwd = passwordInput.text?.toString().orEmpty()
+                val validation = PasswordPolicy.validate(pwd, PasswordTier.PDF_EXPORT)
+                if (!validation.isValid) {
+                    passwordInput.error = validation.errorMessage
+                    return@setOnClickListener
+                }
+                validation.warningMessage?.let { tip ->
+                    Toast.makeText(activity, tip, Toast.LENGTH_SHORT).show()
+                }
+                dialog.dismiss()
+                authenticateAndExport(
+                    activity = activity,
+                    itemTitle = itemTitle,
+                    items = validItems,
+                    securityConfig = PdfExportSecurityConfig(userPassword = pwd),
+                    includeLocation = true
+                )
+            }
+        }
+        dialog.show()
     }
 
     private fun authenticateAndExport(

@@ -9,13 +9,34 @@ import javax.crypto.AEADBadTagException
 class FallbackRecoveryEnvelopeTest {
 
     @Test
-    fun `password policy enforces length, letter, digit, and special character`() {
+    fun `password policy enforces passphrase or complexity and rejects weak inputs`() {
         assertThat(FallbackPasswordPolicy.validate("Ab1!").isValid).isFalse()
         assertThat(FallbackPasswordPolicy.validate("12345678!").isValid).isFalse()
         assertThat(FallbackPasswordPolicy.validate("Abcdefgh!").isValid).isFalse()
         assertThat(FallbackPasswordPolicy.validate("Abcdefg1").isValid).isFalse()
+        assertThat(FallbackPasswordPolicy.validate("password123!").isValid).isFalse()
         assertThat(FallbackPasswordPolicy.validate("Kards@2026").isValid).isTrue()
+        assertThat(FallbackPasswordPolicy.validate("my safe vault phrase").isValid).isTrue()
         assertThat(FallbackPasswordPolicy.ZERO_SERVER_WARNING).contains("no servers")
+    }
+
+    @Test
+    fun `unwrap rejects out-of-range iterations and invalid salt or iv lengths`() {
+        val vmk = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        val valid = FallbackRecoveryCodec.wrapVmk(vmk, "Strong@Pass9", iterations = 1_000)
+
+        assertThrows<IllegalArgumentException> {
+            FallbackRecoveryCodec.unwrapVmk(valid.copy(iterations = 500), "Strong@Pass9")
+        }
+        assertThrows<IllegalArgumentException> {
+            FallbackRecoveryCodec.unwrapVmk(valid.copy(iterations = 5_000_000), "Strong@Pass9")
+        }
+        assertThrows<IllegalArgumentException> {
+            FallbackRecoveryCodec.unwrapVmk(valid.copy(saltBase64 = "AAAA"), "Strong@Pass9")
+        }
+        assertThrows<IllegalArgumentException> {
+            FallbackRecoveryCodec.unwrapVmk(valid.copy(ivBase64 = "AAAA"), "Strong@Pass9")
+        }
     }
 
     @Test

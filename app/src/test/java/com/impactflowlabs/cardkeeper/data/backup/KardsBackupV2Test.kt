@@ -108,4 +108,59 @@ class KardsBackupV2Test {
         )
         assertThat(imported.map { it.id }).containsExactly("uuid-in-1")
     }
+
+    @Test
+    fun `decodeInMemory rejects tampered headers with invalid version, kdf, cipher, or iterations`() {
+        val archive = KardsBackupV2Codec.encode(
+            records = listOf(globalCard),
+            selectedPackIds = setOf("global"),
+            passphrase = "correct horse battery staple",
+            iterations = 1_000
+        )
+        val headerLen = java.nio.ByteBuffer.wrap(archive, 8, 4).int
+        val headerJson = archive.copyOfRange(12, 12 + headerLen).decodeToString()
+        val ciphertext = archive.copyOfRange(12 + headerLen, archive.size)
+
+        fun rebuild(newHeaderJson: String): ByteArray {
+            val hb = newHeaderJson.encodeToByteArray()
+            return java.io.ByteArrayOutputStream().use { out ->
+                out.write("KARDSV2\n".encodeToByteArray())
+                out.write(java.nio.ByteBuffer.allocate(4).putInt(hb.size).array())
+                out.write(hb)
+                out.write(ciphertext)
+                out.toByteArray()
+            }
+        }
+
+        assertThrows<IllegalArgumentException> {
+            KardsBackupV2Codec.decodeInMemory(
+                rebuild(headerJson.replace("\"iterations\":1000", "\"iterations\":10")),
+                "correct horse battery staple"
+            )
+        }
+        assertThrows<IllegalArgumentException> {
+            KardsBackupV2Codec.decodeInMemory(
+                rebuild(headerJson.replace("\"iterations\":1000", "\"iterations\":9000000")),
+                "correct horse battery staple"
+            )
+        }
+        assertThrows<IllegalArgumentException> {
+            KardsBackupV2Codec.decodeInMemory(
+                rebuild(headerJson.replace("\"backupVersion\":2", "\"backupVersion\":99")),
+                "correct horse battery staple"
+            )
+        }
+        assertThrows<IllegalArgumentException> {
+            KardsBackupV2Codec.decodeInMemory(
+                rebuild(headerJson.replace("PBKDF2-HMAC-SHA256", "MD5")),
+                "correct horse battery staple"
+            )
+        }
+        assertThrows<IllegalArgumentException> {
+            KardsBackupV2Codec.decodeInMemory(
+                rebuild(headerJson.replace("AES-256-GCM", "AES-128-ECB")),
+                "correct horse battery staple"
+            )
+        }
+    }
 }

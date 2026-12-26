@@ -60,9 +60,12 @@ import com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentTypeMapper
 import com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver
 import com.impactflowlabs.cardkeeper.di.AppContainer
 import com.impactflowlabs.cardkeeper.pack.loadBundledPackRegistry
+import com.impactflowlabs.cardkeeper.ui.export.ExportOptionsDialog
+import com.impactflowlabs.cardkeeper.ui.export.ExportableImage
 import com.impactflowlabs.cardkeeper.ui.item.generateBarcodeBitmap
 import com.impactflowlabs.cardkeeper.util.BiometricAuthHelper
 import com.impactflowlabs.cardkeeper.util.ItemShareUtils
+import com.impactflowlabs.cardkeeper.util.PdfExportSecurityConfig
 import com.impactflowlabs.cardkeeper.util.SecureClipboardHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
@@ -157,7 +160,37 @@ fun ViewDocumentRoute(
     val exportImages = remember(record, extraExportImages) {
         record?.let(LegacyDocumentTypeMapper::exportImagePairs).orEmpty() + extraExportImages
     }
+    var showExportOptionsDialog by remember(recordId) { mutableStateOf(false) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
+
+    if (showExportOptionsDialog && record != null) {
+        val exportableImages = remember(exportImages) {
+            exportImages.mapIndexed { idx, (label, path) ->
+                ExportableImage(id = "img_$idx", label = label, encryptedPath = path)
+            }
+        }
+        ExportOptionsDialog(
+            itemTitle = record.displayTitle,
+            availableImages = exportableImages,
+            isProUser = false,
+            onDismiss = { showExportOptionsDialog = false },
+            onConfirmExport = { request ->
+                showExportOptionsDialog = false
+                val securityConfig = if (request.passwordProtect) {
+                    PdfExportSecurityConfig(userPassword = request.userPassword)
+                } else {
+                    null
+                }
+                ItemShareUtils.shareSelectedImagesAsPdf(
+                    context = context,
+                    itemTitle = record.displayTitle,
+                    selectedImages = request.selectedImages,
+                    securityConfig = securityConfig,
+                    includeLocation = request.includeLocation
+                )
+            }
+        )
+    }
 
     if (showDeleteConfirmation && record != null && repository != null) {
         AlertDialog(
@@ -195,13 +228,7 @@ fun ViewDocumentRoute(
                 },
                 actions = {
                     if (record != null && exportImages.isNotEmpty()) {
-                        IconButton(onClick = {
-                            ItemShareUtils.shareItemAsPdf(
-                                context = context,
-                                itemTitle = record.displayTitle,
-                                imagePaths = exportImages
-                            )
-                        }) {
+                        IconButton(onClick = { showExportOptionsDialog = true }) {
                             Icon(Icons.Default.Share, contentDescription = "Share as PDF")
                         }
                     }

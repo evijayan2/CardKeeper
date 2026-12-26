@@ -207,6 +207,7 @@ class PdfExportManager(
                 applyPdfMetadataAndEncryptionInMemory(context, rawPdfBytes, metadata, securityConfig)
             }
 
+            cleanupStaleExportFiles(context.cacheDir)
             val pdfFile = File(context.cacheDir, "kards_export_${System.currentTimeMillis()}.pdf")
             FileOutputStream(pdfFile).use { outputStream ->
                 outputStream.write(finalBytes)
@@ -216,6 +217,24 @@ class PdfExportManager(
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    private fun cleanupStaleExportFiles(
+        cacheDir: File,
+        nowMillis: Long = System.currentTimeMillis(),
+        maxAgeMs: Long = EXPORT_CACHE_MAX_AGE_MS
+    ) {
+        cacheDir.listFiles { file ->
+            file.isFile && file.name.startsWith("kards_export_") && file.extension.equals("pdf", ignoreCase = true)
+        }?.forEach { file ->
+            if (nowMillis - file.lastModified() >= maxAgeMs) {
+                file.delete()
+            }
+        }
+    }
+
+    companion object {
+        private const val EXPORT_CACHE_MAX_AGE_MS: Long = 10 * 60 * 1000L
     }
 
     private fun loadAndDecryptBitmap(path: String): Bitmap? {

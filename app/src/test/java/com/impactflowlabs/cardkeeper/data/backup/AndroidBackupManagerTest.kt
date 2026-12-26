@@ -8,9 +8,11 @@ import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
 import com.impactflowlabs.cardkeeper.data.entity.InsuranceCardType
 import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.data.model.BackupData
+import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.data.model.OrganizationAssignment
 import com.impactflowlabs.cardkeeper.data.repository.AadharCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.CustomCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository
 import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
 import com.impactflowlabs.cardkeeper.data.repository.GiftCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.GreenCardRepository
@@ -27,11 +29,20 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
 import java.nio.file.Files
+import javax.crypto.AEADBadTagException
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import com.impactflowlabs.cardkeeper.util.PasswordKdf
 
 private val backupJson = Json { ignoreUnknownKeys = true }
 
@@ -57,6 +68,9 @@ class AndroidBackupManagerTest {
     private val insuranceCardRepository = mockk<InsuranceCardRepository>(relaxed = true) {
         every { allInsuranceCards } returns flowOf(emptyList())
     }
+    private val documentRecordRepository = mockk<DocumentRecordRepository>(relaxed = true) {
+        every { observeAll() } returns flowOf(emptyList())
+    }
     private val organizationRepository = mockk<OrganizationRepository>(relaxed = true)
     private val panCardRepository = mockk<PanCardRepository>(relaxed = true) {
         every { allPanCards } returns flowOf(emptyList())
@@ -70,6 +84,7 @@ class AndroidBackupManagerTest {
     private val container = mockk<AppContainer> {
         every { aadharCardRepository } returns this@AndroidBackupManagerTest.aadharRepository
         every { customCardRepository } returns this@AndroidBackupManagerTest.customCardRepository
+        every { documentRecordRepository } returns this@AndroidBackupManagerTest.documentRecordRepository
         every { financialRepository } returns this@AndroidBackupManagerTest.financialRepository
         every { giftCardRepository } returns this@AndroidBackupManagerTest.giftCardRepository
         every { greenCardRepository } returns this@AndroidBackupManagerTest.greenCardRepository
@@ -213,5 +228,97 @@ class AndroidBackupManagerTest {
         assertEquals(setOf("in"), detectRegionalPackIds(indiaOnly))
         assertEquals(setOf("us"), detectRegionalPackIds(usOnly))
         assertEquals(setOf("in", "us"), detectRegionalPackIds(mixed))
+    }
+
+    @Test
+    fun `hardened v1 backup round-trips and rejects wrong password or tampered ciphertext`() {
+        val plain = "synthetic-backup-zip-payload".toByteArray()
+        val encrypted = encryptBackupArchiveBytes(plain, "correct horse battery", iterations = 1_000)
+
+        assertTrue(BACKUP_V1_HARDENED_MAGIC.indices.all { encrypted[it] == BACKUP_V1_HARDENED_MAGIC[it] })
+        assertArrayEquals(plain, decryptBackupArchiveBytes(encrypted, "correct horse battery"))
+
+        assertThrows<AEADBadTagException> {
+            decryptBackupArchiveBytes(encrypted, "wrong horse battery")
+        }
+
+        val tampered = encrypted.copyOf().apply { this[lastIndex] = (this[lastIndex].toInt() xor 0xFF).toByte() }
+        assertThrows<AEADBadTagException> {
+            decryptBackupArchiveBytes(tampered, "correct horse battery")
+        }
+    }
+
+    @Test
+    fun `decryptBackupArchiveBytes preserves backward compatibility with legacy 65536-iteration backups`() {
+        val plain = "legacy-v1-payload".toByteArray()
+        val salt = PasswordKdf.generateSalt()
+        val iv = PasswordKdf.generateIv()
+        val key = PasswordKdf.deriveAesKey("Legacy@Pass1", salt, LEGACY_BACKUP_V1_ITERATIONS)
+        val cipher = Cipher.getInstance(PasswordKdf.CIPHER_TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(PasswordKdf.GCM_TAG_LENGTH_BITS, iv))
+        val ciphertext = cipher.doFinal(plain)
+
+        val legacyBytes = ByteArrayOutputStream().use { out ->
+            out.write(salt)
+            out.write(iv)
+            out.write(ciphertext)
+            out.toByteArray()
+        }
+
+        assertArrayEquals(plain, decryptBackupArchiveBytes(legacyBytes, "Legacy@Pass1"))
+    }
+
+    @Test
+    fun `decryptBackupArchiveBytes rejects tampered hardened header iterations`() {
+        val plain = "payload".toByteArray()
+        val encrypted = encryptBackupArchiveBytes(plain, "correct horse battery", iterations = 1_000)
+        val mutated = encrypted.copyOf()
+        ByteBuffer.wrap(mutated, BACKUP_V1_HARDENED_MAGIC.size, 4).putInt(10)
+
+        assertThrows<IllegalArgumentException> {
+            decryptBackupArchiveBytes(mutated, "correct horse battery")
+        }
+    }
+
+    @Test
+    fun `importBackupV2 restores new DocumentRecords, deduplicates existing ids, and rejects wrong password`() = runTest {
+        val existing = DocumentRecord(
+            id = "uuid-existing",
+            qualifiedTypeId = "global:credit_card",
+            packId = "global",
+            category = "finance",
+            displayTitle = "Existing",
+            fieldsJson = "{}",
+            createdAt = 1L,
+            updatedAt = 1L
+        )
+        val incomingIndia = DocumentRecord(
+            id = "uuid-in-new",
+            qualifiedTypeId = "in:aadhaar",
+            packId = "in",
+            category = "identity",
+            displayTitle = "New Aadhaar",
+            fieldsJson = "{}",
+            createdAt = 2L,
+            updatedAt = 2L
+        )
+        every { documentRecordRepository.observeAll() } returns flowOf(listOf(existing))
+
+        val archive = KardsBackupV2Codec.encode(
+            records = listOf(existing, incomingIndia),
+            selectedPackIds = setOf("global", "in"),
+            passphrase = "correct horse battery",
+            iterations = 1_000
+        )
+
+        val badResult = manager.importBackupV2(archive, "wrong horse battery")
+        assertTrue(badResult.isFailure)
+        coVerify(exactly = 0) { documentRecordRepository.upsert(any()) }
+
+        val okResult = manager.importBackupV2(archive, "correct horse battery")
+        assertTrue(okResult.isSuccess)
+        assertEquals(setOf("in"), okResult.getOrNull())
+        coVerify(exactly = 1) { documentRecordRepository.upsert(incomingIndia) }
+        coVerify(exactly = 0) { documentRecordRepository.upsert(existing) }
     }
 }

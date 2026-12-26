@@ -1,33 +1,23 @@
 package com.impactflowlabs.cardkeeper.util
 
-import java.security.SecureRandom
+import com.impactflowlabs.cardkeeper.security.PasswordPolicy
+import com.impactflowlabs.cardkeeper.security.PasswordTier
 import java.util.Base64
 import javax.crypto.Cipher
-import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
-import javax.crypto.spec.SecretKeySpec
 
 /**
- * Password complexity contract for the mandatory App Fallback Master Password.
+ * Compatibility facade over [PasswordPolicy] for the App Fallback Master Password tier.
  */
 object FallbackPasswordPolicy {
-    const val MIN_LENGTH: Int = 8
-    const val ZERO_SERVER_WARNING: String =
-        "Kards has no servers or cloud accounts. If you forget this fallback password and lose device keystore access, your encrypted vault cannot be recovered."
+    const val MIN_LENGTH: Int = PasswordPolicy.STRICT_MIN_LENGTH
+    const val ZERO_SERVER_WARNING: String = PasswordPolicy.ZERO_SERVER_WARNING
 
     data class ValidationResult(val isValid: Boolean, val errorMessage: String? = null)
 
-    fun validate(password: String): ValidationResult = when {
-        password.length < MIN_LENGTH ->
-            ValidationResult(false, "Password must be at least $MIN_LENGTH characters.")
-        password.none { it.isLetter() } ->
-            ValidationResult(false, "Password must include at least one letter.")
-        password.none { it.isDigit() } ->
-            ValidationResult(false, "Password must include at least one number.")
-        password.none { !it.isLetterOrDigit() && !it.isWhitespace() } ->
-            ValidationResult(false, "Password must include at least one special character.")
-        else -> ValidationResult(true)
+    fun validate(password: String): ValidationResult {
+        val result = PasswordPolicy.validate(password, PasswordTier.FALLBACK_MASTER)
+        return ValidationResult(result.isValid, result.errorMessage)
     }
 }
 
@@ -42,12 +32,11 @@ data class WrappedVmkEnvelope(
 )
 
 /**
- * Wraps and unwraps the 32-byte VMK using PBKDF2-HMAC-SHA256 (>= 310,000 iterations)
- * + random 16-byte salt + AES-256-GCM.
+ * Wraps and unwraps the 32-byte VMK using centralized [PasswordKdf] (PBKDF2-HMAC-SHA256,
+ * 600,000 iterations by default) + random 16-byte salt + AES-256-GCM.
  */
 object FallbackRecoveryCodec {
-    const val DEFAULT_PBKDF2_ITERATIONS: Int = 310_000
-    private val random = SecureRandom()
+    const val DEFAULT_PBKDF2_ITERATIONS: Int = PasswordKdf.DEFAULT_ITERATIONS
 
     fun wrapVmk(
         vmk: ByteArray,
@@ -55,14 +44,14 @@ object FallbackRecoveryCodec {
         iterations: Int = DEFAULT_PBKDF2_ITERATIONS
     ): WrappedVmkEnvelope {
         require(vmk.size == 32) { "VMK must be exactly 32 bytes (256-bit)." }
-        require(iterations >= 1_000) { "PBKDF2 iterations too low." }
+        PasswordKdf.validateIterations(iterations)
 
-        val salt = ByteArray(16).also(random::nextBytes)
-        val iv = ByteArray(12).also(random::nextBytes)
-        val kek = deriveKek(password, salt, iterations)
+        val salt = PasswordKdf.generateSalt()
+        val iv = PasswordKdf.generateIv()
+        val kek = PasswordKdf.deriveAesKey(password, salt, iterations)
 
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, kek, GCMParameterSpec(128, iv))
+        val cipher = Cipher.getInstance(PasswordKdf.CIPHER_TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, kek, GCMParameterSpec(PasswordKdf.GCM_TAG_LENGTH_BITS, iv))
         val wrapped = cipher.doFinal(vmk)
 
         return WrappedVmkEnvelope(
@@ -74,20 +63,18 @@ object FallbackRecoveryCodec {
     }
 
     fun unwrapVmk(envelope: WrappedVmkEnvelope, password: String): ByteArray {
+        require(password.isNotEmpty()) { "Fallback password must not be empty." }
+        PasswordKdf.validateIterations(envelope.iterations)
+
         val salt = Base64.getDecoder().decode(envelope.saltBase64)
         val iv = Base64.getDecoder().decode(envelope.ivBase64)
+        PasswordKdf.validateSaltAndIv(salt, iv)
         val wrapped = Base64.getDecoder().decode(envelope.wrappedBase64)
-        val kek = deriveKek(password, salt, envelope.iterations)
+        val kek = PasswordKdf.deriveAesKey(password, salt, envelope.iterations)
 
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, kek, GCMParameterSpec(128, iv))
+        val cipher = Cipher.getInstance(PasswordKdf.CIPHER_TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, kek, GCMParameterSpec(PasswordKdf.GCM_TAG_LENGTH_BITS, iv))
         return cipher.doFinal(wrapped)
-    }
-
-    private fun deriveKek(password: String, salt: ByteArray, iterations: Int): SecretKeySpec {
-        val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, 256)
-        return SecretKeySpec(factory.generateSecret(spec).encoded, "AES")
     }
 }
 

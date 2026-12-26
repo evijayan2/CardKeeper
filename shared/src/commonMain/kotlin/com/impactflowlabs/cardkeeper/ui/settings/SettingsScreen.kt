@@ -45,8 +45,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.impactflowlabs.cardkeeper.security.PasswordPolicy
+import com.impactflowlabs.cardkeeper.security.PasswordTier
+import com.impactflowlabs.cardkeeper.ui.components.HardenedPasswordField
+import com.impactflowlabs.cardkeeper.ui.components.PasswordStrengthMeter
 import com.impactflowlabs.cardkeeper.ui.viewmodel.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -399,7 +402,11 @@ fun PasswordDialog(
 ) {
     val password = remember { mutableStateOf("") }
     val confirmPassword = remember { mutableStateOf("") }
+    val showPassword = remember { mutableStateOf(false) }
     val error = remember { mutableStateOf<String?>(null) }
+    val validation = remember(password.value) {
+        PasswordPolicy.validate(password.value, PasswordTier.BACKUP)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -408,38 +415,39 @@ fun PasswordDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = if (isExport)
-                        "Enter a password to encrypt your backup ZIP file."
+                        "Enter a password to encrypt your backup archive."
                     else
                         "Enter the password to decrypt the backup file."
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 val textFieldColors = settingsTextFieldColors()
-                OutlinedTextField(
+                HardenedPasswordField(
                     value = password.value,
                     onValueChange = {
                         password.value = it
                         error.value = null
                     },
-                    label = { Text("Password") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    singleLine = true,
-                    colors = textFieldColors,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Password",
+                    showPassword = showPassword.value,
+                    onToggleVisibility = { showPassword.value = !showPassword.value },
+                    colors = textFieldColors
                 )
+                if (isExport && password.value.isNotEmpty()) {
+                    PasswordStrengthMeter(
+                        strength = validation.strength,
+                        hint = if (!validation.isValid) validation.errorMessage else null
+                    )
+                }
                 if (isExport) {
-                    OutlinedTextField(
+                    HardenedPasswordField(
                         value = confirmPassword.value,
                         onValueChange = {
                             confirmPassword.value = it
                             error.value = null
                         },
-                        label = { Text("Confirm Password") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        singleLine = true,
-                        colors = textFieldColors,
-                        modifier = Modifier.fillMaxWidth()
+                        label = "Confirm Password",
+                        showPassword = showPassword.value,
+                        colors = textFieldColors
                     )
                 }
                 (error.value ?: externalError)?.let {
@@ -450,11 +458,17 @@ fun PasswordDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (isExport && password.value != confirmPassword.value) {
-                         error.value = "Passwords do not match"
-                         return@TextButton
-                    }
-                    if (password.value.isEmpty()) {
+                    if (isExport) {
+                        val check = PasswordPolicy.validateConfirmation(
+                            password.value,
+                            confirmPassword.value,
+                            PasswordTier.BACKUP
+                        )
+                        if (!check.isValid) {
+                            error.value = check.errorMessage
+                            return@TextButton
+                        }
+                    } else if (password.value.isEmpty()) {
                         error.value = "Password cannot be empty"
                         return@TextButton
                     }

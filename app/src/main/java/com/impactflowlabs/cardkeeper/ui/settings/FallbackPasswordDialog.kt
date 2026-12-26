@@ -4,90 +4,95 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.impactflowlabs.cardkeeper.util.FallbackPasswordPolicy
+import com.impactflowlabs.cardkeeper.security.PasswordPolicy
+import com.impactflowlabs.cardkeeper.security.PasswordTier
+import com.impactflowlabs.cardkeeper.ui.components.HardenedPasswordField
+import com.impactflowlabs.cardkeeper.ui.components.PasswordStrengthMeter
 import com.impactflowlabs.cardkeeper.util.KeyManager
+import kotlinx.coroutines.launch
 
 /**
  * Dialog for configuring or updating the App Fallback Master Password
  * wrapping the vault's 32-byte VMK (independent of `.kards` backup passphrases).
+ * Runs PBKDF2 derivation off the main thread.
  */
 @Composable
 fun FallbackPasswordDialog(
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSaved: () -> Unit = onDismiss,
+    dismissLabel: String = "Cancel",
+    allowOutsideDismiss: Boolean = true
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val isAlreadyConfigured = remember(context) { KeyManager.hasFallbackPassword(context) }
+    val validation = remember(password) {
+        PasswordPolicy.validate(password, PasswordTier.FALLBACK_MASTER)
+    }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (allowOutsideDismiss && !isSaving) onDismiss() },
         title = {
             Text(if (isAlreadyConfigured) "Update Fallback Password" else "Set Fallback Master Password")
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = FallbackPasswordPolicy.ZERO_SERVER_WARNING,
+                    text = PasswordPolicy.ZERO_SERVER_WARNING,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 val textFieldColors = settingsTextFieldColors()
-                OutlinedTextField(
+                HardenedPasswordField(
                     value = password,
                     onValueChange = {
                         password = it
                         errorMessage = null
                     },
-                    label = { Text("Fallback Password") },
-                    singleLine = true,
-                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(onClick = { showPassword = !showPassword }) {
-                            Icon(
-                                imageVector = if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                contentDescription = if (showPassword) "Hide" else "Show"
-                            )
-                        }
-                    },
-                    colors = textFieldColors,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Fallback Password",
+                    showPassword = showPassword,
+                    onToggleVisibility = { showPassword = !showPassword },
+                    enabled = !isSaving,
+                    colors = textFieldColors
                 )
-                OutlinedTextField(
+                if (password.isNotEmpty()) {
+                    PasswordStrengthMeter(
+                        strength = validation.strength,
+                        hint = if (!validation.isValid) validation.errorMessage else null
+                    )
+                }
+                HardenedPasswordField(
                     value = confirmPassword,
                     onValueChange = {
                         confirmPassword = it
                         errorMessage = null
                     },
-                    label = { Text("Confirm Password") },
-                    singleLine = true,
-                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    colors = textFieldColors,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Confirm Password",
+                    showPassword = showPassword,
+                    enabled = !isSaving,
+                    colors = textFieldColors
                 )
                 errorMessage?.let { msg ->
                     Text(
@@ -99,25 +104,134 @@ fun FallbackPasswordDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
-                if (password != confirmPassword) {
-                    errorMessage = "Passwords do not match."
-                    return@Button
+            Button(
+                enabled = !isSaving,
+                onClick = {
+                    val check = PasswordPolicy.validateConfirmation(
+                        password,
+                        confirmPassword,
+                        PasswordTier.FALLBACK_MASTER
+                    )
+                    if (!check.isValid) {
+                        errorMessage = check.errorMessage
+                        return@Button
+                    }
+                    isSaving = true
+                    errorMessage = null
+                    val candidate = password
+                    scope.launch {
+                        val result = KeyManager.setupOrUpdateFallbackPasswordAsync(context, candidate)
+                        isSaving = false
+                        if (result.isValid) {
+                            password = ""
+                            confirmPassword = ""
+                            Toast.makeText(context, "Fallback password saved.", Toast.LENGTH_SHORT).show()
+                            onSaved()
+                        } else {
+                            errorMessage = result.errorMessage
+                        }
+                    }
                 }
-                val result = KeyManager.setupOrUpdateFallbackPassword(context, password)
-                if (result.isValid) {
-                    Toast.makeText(context, "Fallback password saved.", Toast.LENGTH_SHORT).show()
-                    onDismiss()
+            ) {
+                if (isSaving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp
+                    )
                 } else {
-                    errorMessage = result.errorMessage
+                    Text("Save")
                 }
-            }) {
-                Text("Save")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+            TextButton(enabled = !isSaving, onClick = onDismiss) {
+                Text(dismissLabel)
+            }
+        }
+    )
+}
+
+/**
+ * Dialog shown when Android Keystore invalidation requires unlocking via the
+ * App Fallback Master Password. Runs PBKDF2 derivation off the main thread.
+ */
+@Composable
+fun FallbackRecoveryDialog(
+    onRecovered: () -> Unit,
+    onExit: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    var isRecovering by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text("Vault Recovery Required") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Your device lock screen or biometrics changed. Enter your Fallback Master Password to unlock Kards.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HardenedPasswordField(
+                    value = password,
+                    onValueChange = {
+                        password = it
+                        errorMessage = null
+                    },
+                    label = "Fallback Master Password",
+                    showPassword = showPassword,
+                    onToggleVisibility = { showPassword = !showPassword },
+                    enabled = !isRecovering,
+                    colors = settingsTextFieldColors()
+                )
+                errorMessage?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !isRecovering && password.isNotEmpty(),
+                onClick = {
+                    isRecovering = true
+                    errorMessage = null
+                    val candidate = password
+                    scope.launch {
+                        val result = KeyManager.recoverAndRewrapKeystoreAsync(context, candidate)
+                        isRecovering = false
+                        if (result.isSuccess) {
+                            password = ""
+                            Toast.makeText(context, "Vault recovered.", Toast.LENGTH_SHORT).show()
+                            onRecovered()
+                        } else {
+                            errorMessage = result.exceptionOrNull()?.message
+                                ?: "Incorrect fallback password."
+                        }
+                    }
+                }
+            ) {
+                if (isRecovering) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Recover Vault")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !isRecovering, onClick = onExit) {
+                Text("Exit")
             }
         }
     )

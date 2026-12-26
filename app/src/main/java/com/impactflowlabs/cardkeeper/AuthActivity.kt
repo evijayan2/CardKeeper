@@ -8,10 +8,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.security.keystore.KeyPermanentlyInvalidatedException
-import android.text.InputType
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +29,8 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences
+import com.impactflowlabs.cardkeeper.ui.settings.FallbackPasswordDialog
+import com.impactflowlabs.cardkeeper.ui.settings.FallbackRecoveryDialog
 import com.impactflowlabs.cardkeeper.ui.theme.CardKeeperTheme
 import com.impactflowlabs.cardkeeper.util.KeyManager
 import com.impactflowlabs.cardkeeper.util.RegionDeviceHelper
@@ -41,6 +39,12 @@ import java.util.Locale
 import java.util.concurrent.Executor
 import javax.crypto.AEADBadTagException
 
+private enum class AuthFallbackDialogState {
+    NONE,
+    SETUP,
+    RECOVERY
+}
+
 class AuthActivity : FragmentActivity() {
 
     private lateinit var executor: Executor
@@ -48,6 +52,7 @@ class AuthActivity : FragmentActivity() {
     private lateinit var promptInfo: BiometricPrompt.PromptInfo
     private var pendingInitialPackId: String? = null
     private var shouldPersistInitialPack: Boolean = false
+    private var fallbackDialogState by mutableStateOf(AuthFallbackDialogState.NONE)
 
     private val requestPermissionsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
@@ -122,7 +127,7 @@ class AuthActivity : FragmentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    val isKeyCreated = KeyManager.isKeyCreated(this)
+                    val isKeyCreated = remember { KeyManager.isKeyCreated(this) }
                     
                     if (isKeyCreated) {
                         Box(contentAlignment = Alignment.Center) {
@@ -130,7 +135,9 @@ class AuthActivity : FragmentActivity() {
                         }
                         
                         LaunchedEffect(Unit) {
-                             checkAndAuthenticate()
+                            if (fallbackDialogState == AuthFallbackDialogState.NONE) {
+                                checkAndAuthenticate()
+                            }
                         }
                     } else {
                         var includeSuggestedPack by remember { mutableStateOf(suggestedEntry != null) }
@@ -149,6 +156,29 @@ class AuthActivity : FragmentActivity() {
                                 finishAffinity()
                             }
                         )
+                    }
+
+                    when (fallbackDialogState) {
+                        AuthFallbackDialogState.SETUP -> FallbackPasswordDialog(
+                            dismissLabel = "Later",
+                            allowOutsideDismiss = false,
+                            onDismiss = {
+                                fallbackDialogState = AuthFallbackDialogState.NONE
+                                launchMainActivity()
+                            },
+                            onSaved = {
+                                fallbackDialogState = AuthFallbackDialogState.NONE
+                                launchMainActivity()
+                            }
+                        )
+                        AuthFallbackDialogState.RECOVERY -> FallbackRecoveryDialog(
+                            onRecovered = {
+                                fallbackDialogState = AuthFallbackDialogState.NONE
+                                launchMainActivity()
+                            },
+                            onExit = { finishAffinity() }
+                        )
+                        AuthFallbackDialogState.NONE -> Unit
                     }
                 }
             }
@@ -216,7 +246,7 @@ class AuthActivity : FragmentActivity() {
             // This will either generate new key or fetch existing one
             KeyManager.getOrCreatePassphrase(applicationContext)
             if (!KeyManager.hasFallbackPassword(applicationContext)) {
-                showFallbackSetupDialog()
+                fallbackDialogState = AuthFallbackDialogState.SETUP
             } else {
                 launchMainActivity()
             }
@@ -226,53 +256,14 @@ class AuthActivity : FragmentActivity() {
             showFallbackRecoveryDialog()
         } catch (e: UnrecoverableKeyException) {
             showFallbackRecoveryDialog()
-        } catch (e: Exception) {
-            Toast.makeText(this, "Failed to unlock storage: ${e.message}", Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Failed to unlock secure storage. Please try again.", Toast.LENGTH_LONG).show()
         }
     }
 
     private fun launchMainActivity() {
         startActivity(Intent(this, MainActivity::class.java))
         finish()
-    }
-
-    private fun showFallbackSetupDialog() {
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = (20 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad / 2, pad, 0)
-        }
-        val warning = TextView(this).apply {
-            text = com.impactflowlabs.cardkeeper.util.FallbackPasswordPolicy.ZERO_SERVER_WARNING
-        }
-        val passwordInput = EditText(this).apply {
-            hint = "Fallback Master Password"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        container.addView(warning)
-        container.addView(passwordInput)
-
-        AlertDialog.Builder(this)
-            .setTitle("Set Fallback Master Password")
-            .setView(container)
-            .setCancelable(false)
-            .setPositiveButton("Save & Continue") { _, _ ->
-                val result = KeyManager.setupOrUpdateFallbackPassword(
-                    applicationContext,
-                    passwordInput.text?.toString().orEmpty()
-                )
-                if (result.isValid) {
-                    Toast.makeText(this, "Fallback password saved.", Toast.LENGTH_SHORT).show()
-                    launchMainActivity()
-                } else {
-                    Toast.makeText(this, result.errorMessage ?: "Invalid password.", Toast.LENGTH_LONG).show()
-                    showFallbackSetupDialog()
-                }
-            }
-            .setNegativeButton("Later") { _, _ ->
-                launchMainActivity()
-            }
-            .show()
     }
 
     private fun showFallbackRecoveryDialog() {
@@ -285,35 +276,7 @@ class AuthActivity : FragmentActivity() {
             showSecurityRequiredDialog()
             return
         }
-
-        val input = EditText(this).apply {
-            hint = "Fallback Master Password"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Vault Recovery Required")
-            .setMessage("Your device lock screen or biometrics changed. Enter your Fallback Master Password to unlock Kards.")
-            .setView(input)
-            .setCancelable(false)
-            .setPositiveButton("Recover Vault") { _, _ ->
-                val result = KeyManager.recoverAndRewrapKeystore(
-                    applicationContext,
-                    input.text?.toString().orEmpty()
-                )
-                if (result.isSuccess) {
-                    Toast.makeText(this, "Vault recovered.", Toast.LENGTH_SHORT).show()
-                    launchMainActivity()
-                } else {
-                    Toast.makeText(
-                        this,
-                        result.exceptionOrNull()?.message ?: "Incorrect fallback password.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    showFallbackRecoveryDialog()
-                }
-            }
-            .setNegativeButton("Exit") { _, _ -> finishAffinity() }
-            .show()
+        fallbackDialogState = AuthFallbackDialogState.RECOVERY
     }
 
     private fun unlockAndProceed() {

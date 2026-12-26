@@ -212,15 +212,18 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                 }
                 currentPassword.value?.let { password ->
                     scope.launch {
-                        Toast.makeText(context, "Backing up...", Toast.LENGTH_SHORT).show()
-                        val app = context.applicationContext as CardKeeperApplication
-                        val result = app.container.backupManager.exportData(password, uri)
-                        if (result.isSuccess) {
-                            Toast.makeText(context, "Backup Successful!", Toast.LENGTH_LONG).show()
-                        } else {
-                            Toast.makeText(context, "Backup Failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                        try {
+                            Toast.makeText(context, "Backing up...", Toast.LENGTH_SHORT).show()
+                            val app = context.applicationContext as CardKeeperApplication
+                            val result = app.container.backupManager.exportData(password, uri)
+                            if (result.isSuccess) {
+                                Toast.makeText(context, "Backup Successful!", Toast.LENGTH_LONG).show()
+                            } else {
+                                Toast.makeText(context, "Backup Failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                            }
+                        } finally {
+                            currentPassword.value = null // Always clear password
                         }
-                        currentPassword.value = null // Clear password
                     }
                 }
             }
@@ -361,23 +364,26 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                 }
                 val (_, onVerified) = request
                 scope.launch {
-                    Toast.makeText(context, "Backing up before disabling...", Toast.LENGTH_SHORT).show()
-                    val app = context.applicationContext as CardKeeperApplication
-                    val result = app.container.backupManager.exportData(password, uri)
-                    val nonEmpty = result.isSuccess && isBackupOutputNonEmpty(context, uri)
-                    if (nonEmpty) {
-                        Toast.makeText(context, "Backup verified. Disabling region pack.", Toast.LENGTH_LONG).show()
-                        onVerified()
-                    } else {
-                        val reason = result.exceptionOrNull()?.message ?: "backup file was empty"
-                        Toast.makeText(
-                            context,
-                            "Backup failed ($reason). Region pack was not disabled.",
-                            Toast.LENGTH_LONG
-                        ).show()
+                    try {
+                        Toast.makeText(context, "Backing up before disabling...", Toast.LENGTH_SHORT).show()
+                        val app = context.applicationContext as CardKeeperApplication
+                        val result = app.container.backupManager.exportData(password, uri)
+                        val nonEmpty = result.isSuccess && isBackupOutputNonEmpty(context, uri)
+                        if (nonEmpty) {
+                            Toast.makeText(context, "Backup verified. Disabling region pack.", Toast.LENGTH_LONG).show()
+                            onVerified()
+                        } else {
+                            val reason = result.exceptionOrNull()?.message ?: "backup file was empty"
+                            Toast.makeText(
+                                context,
+                                "Backup failed ($reason). Region pack was not disabled.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    } finally {
+                        pendingBackupRequest.value = null
+                        pendingBackupPassword.value = null
                     }
-                    pendingBackupRequest.value = null
-                    pendingBackupPassword.value = null
                 }
             }
 

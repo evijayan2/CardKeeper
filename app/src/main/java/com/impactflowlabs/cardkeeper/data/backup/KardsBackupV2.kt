@@ -1,35 +1,32 @@
 package com.impactflowlabs.cardkeeper.data.backup
 
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+import com.impactflowlabs.cardkeeper.util.PasswordKdf
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
-import java.security.SecureRandom
 import java.util.Base64
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import javax.crypto.Cipher
-import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
-import javax.crypto.spec.SecretKeySpec
 
 /** Outer unencrypted `.kards` v2 header. Must NEVER contain region IDs, counts, or PII. */
 @Serializable
 data class BackupEnvelopeHeader(
     val backupVersion: Int = 2,
-    val kdf: String = "PBKDF2-HMAC-SHA256",
+    val kdf: String = PasswordKdf.ALGORITHM_ID,
     val iterations: Int = DEFAULT_PBKDF2_ITERATIONS,
     val saltBase64: String,
     val ivBase64: String,
-    val cipher: String = "AES-256-GCM"
+    val cipher: String = PasswordKdf.CIPHER_ID
 ) {
     companion object {
-        const val DEFAULT_PBKDF2_ITERATIONS: Int = 210_000
+        const val DEFAULT_PBKDF2_ITERATIONS: Int = PasswordKdf.DEFAULT_ITERATIONS
     }
 }
 
@@ -132,8 +129,10 @@ object RegionImportPlanner {
  */
 object KardsBackupV2Codec {
     private val MAGIC = "KARDSV2\n".encodeToByteArray()
-    private val json = Json { ignoreUnknownKeys = true }
-    private val random = SecureRandom()
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
 
     fun isV2(bytes: ByteArray): Boolean {
         if (bytes.size < MAGIC.size + 4) return false
@@ -148,7 +147,8 @@ object KardsBackupV2Codec {
         createdAtEpochMs: Long = System.currentTimeMillis(),
         iterations: Int = BackupEnvelopeHeader.DEFAULT_PBKDF2_ITERATIONS
     ): ByteArray {
-        require(passphrase.isNotEmpty()) { "Backup passphrase must not be empty" }
+        require(passphrase.isNotBlank()) { "Backup passphrase must not be empty" }
+        PasswordKdf.validateIterations(iterations)
 
         val partitioned = records
             .filter { it.packId in selectedPackIds }
@@ -169,11 +169,11 @@ object KardsBackupV2Codec {
             baos.toByteArray()
         }
 
-        val salt = ByteArray(16).also(random::nextBytes)
-        val iv = ByteArray(12).also(random::nextBytes)
-        val key = deriveKey(passphrase, salt, iterations)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
+        val salt = PasswordKdf.generateSalt()
+        val iv = PasswordKdf.generateIv()
+        val key = PasswordKdf.deriveAesKey(passphrase, salt, iterations)
+        val cipher = Cipher.getInstance(PasswordKdf.CIPHER_TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(PasswordKdf.GCM_TAG_LENGTH_BITS, iv))
         val ciphertext = cipher.doFinal(zipBytes)
 
         val header = BackupEnvelopeHeader(
@@ -194,6 +194,7 @@ object KardsBackupV2Codec {
 
     fun decodeInMemory(bytes: ByteArray, passphrase: String): DecryptedBackupV2 {
         require(isV2(bytes)) { "Input is not a valid .kards v2 archive" }
+        require(passphrase.isNotEmpty()) { "Backup passphrase must not be empty" }
         val headerLen = ByteBuffer.wrap(bytes, MAGIC.size, 4).int
         val headerStart = MAGIC.size + 4
         val headerEnd = headerStart + headerLen
@@ -202,13 +203,15 @@ object KardsBackupV2Codec {
         val header = json.decodeFromString<BackupEnvelopeHeader>(
             bytes.copyOfRange(headerStart, headerEnd).decodeToString()
         )
+        validateHeader(header)
         val salt = Base64.getDecoder().decode(header.saltBase64)
         val iv = Base64.getDecoder().decode(header.ivBase64)
+        PasswordKdf.validateSaltAndIv(salt, iv)
         val ciphertext = bytes.copyOfRange(headerEnd, bytes.size)
 
-        val key = deriveKey(passphrase, salt, header.iterations)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+        val key = PasswordKdf.deriveAesKey(passphrase, salt, header.iterations)
+        val cipher = Cipher.getInstance(PasswordKdf.CIPHER_TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(PasswordKdf.GCM_TAG_LENGTH_BITS, iv))
         val plainZip = cipher.doFinal(ciphertext)
 
         var payload: BackupV2Payload? = null
@@ -235,9 +238,10 @@ object KardsBackupV2Codec {
         )
     }
 
-    private fun deriveKey(passphrase: String, salt: ByteArray, iterations: Int): SecretKeySpec {
-        val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        val spec = PBEKeySpec(passphrase.toCharArray(), salt, iterations, 256)
-        return SecretKeySpec(factory.generateSecret(spec).encoded, "AES")
+    private fun validateHeader(header: BackupEnvelopeHeader) {
+        require(header.backupVersion == 2) { "Unsupported .kards backup version: ${header.backupVersion}" }
+        require(header.kdf == PasswordKdf.ALGORITHM_ID) { "Unsupported backup KDF algorithm." }
+        require(header.cipher == PasswordKdf.CIPHER_ID) { "Unsupported backup cipher algorithm." }
+        PasswordKdf.validateIterations(header.iterations)
     }
 }
