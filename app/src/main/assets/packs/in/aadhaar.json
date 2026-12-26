@@ -88,22 +88,72 @@
         {
           "op": "regex",
           "patterns": [
-            "\\b(\\d{4}\\s\\d{4}\\s\\d{4})\\b",
-            "\\b(\\d{12})\\b"
+            "\\b([2-9][0-9]{3}\\s[0-9]{4}\\s[0-9]{4})\\b",
+            "\\b([2-9][0-9]{11})\\b",
+            "\\b([2-9][0-9OolISB]{3}[\\s-]?[0-9OolISB]{4}[\\s-]?[0-9OolISB]{4})\\b"
           ],
           "captureGroup": 1,
-          "strip": "\\s+",
-          "minDigits": 12,
+          "strip": "[\\s-]+",
+          "minDigits": 10,
           "maxDigits": 12
+        },
+        {
+          "op": "validate",
+          "rule": "verhoeff",
+          "ocrRepair": {
+            "enabled": true,
+            "maxEdits": 2,
+            "charMap": {
+              "O": "0",
+              "o": "0",
+              "I": "1",
+              "l": "1",
+              "S": "5",
+              "B": "8"
+            }
+          }
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "aadhaar",
+            "aadhar",
+            "uidai",
+            "unique identification",
+            "government of india",
+            "dob",
+            "year of birth"
+          ],
+          "preferredDirections": [
+            "ABOVE",
+            "LEFT"
+          ],
+          "maxDistanceRatio": 2.5,
+          "scoring": {
+            "regexWeight": 0.3,
+            "checksumWeight": 0.45,
+            "anchorWeight": 0.25,
+            "minAutoFillScore": 0.85
+          }
         },
         {
           "op": "reject_if",
           "rule": "matches_any",
           "patterns": [
-            "^0{12}$"
+            "^0{12}$",
+            "^1800",
+            "^1947$"
           ]
         }
-      ]
+      ],
+      "fallback": {
+        "onStepFail": "anchor_score",
+        "override": {
+          "stepIndex": 3,
+          "maxDistanceRatio": 4.0,
+          "minAutoFillScore": 0.75
+        }
+      }
     },
     "dob": {
       "steps": [

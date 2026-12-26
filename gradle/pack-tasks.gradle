@@ -36,10 +36,12 @@ def allowedSlots = ['primary', 'secondary'] as Set
 def allowedInputTypes = ['text', 'multiline', 'date', 'phone', 'masked_id'] as Set
 def allowedFieldScanActions = ['barcode', 'qr', 'pdf417'] as Set
 def allowedScans = ['photo', 'qr', 'barcode', 'pdf417'] as Set
-def allowedOps = ['crop', 'threshold', 'ocr', 'position_filter', 'regex', 'bin_lookup', 'validate', 'reject_if'] as Set
+def allowedOps = ['crop', 'threshold', 'ocr', 'position_filter', 'regex', 'bin_lookup', 'validate', 'anchor_score', 'reject_if'] as Set
 def allowedRegions = ['anywhere', 'upper_portion', 'lower_portion'] as Set
 def allowedOcrScopes = ['full', 'working'] as Set
-def allowedValidateRules = ['luhn', 'aba_routing', 'regex', 'length_by_type', 'text_constraints'] as Set
+def allowedValidateRules = ['luhn', 'aba_routing', 'verhoeff', 'regex', 'length_by_type', 'text_constraints'] as Set
+def allowedChecksumRules = ['luhn', 'aba_routing', 'verhoeff'] as Set
+def allowedAnchorDirections = ['ABOVE', 'LEFT'] as Set
 def allowedRejectRules = ['equals_suffix', 'equals_field', 'matches_any', 'substring_of', 'contained_in'] as Set
 def semverPattern = ~/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
 def typeIdPattern = ~/^[a-z][a-z0-9_]*$/
@@ -143,6 +145,55 @@ def validateSteps = { String context, List steps, Set<String> allExtractionKeys,
                     if (ref == currentField) errors << "${stepCtx} (validate): field cannot reference itself"
                     else if (ref in allExtractionKeys) depsOut << ref
                     else errors << "${stepCtx} (validate): refField '${ref}' not found in extractions"
+                }
+                if (step.ocrRepair != null) {
+                    if (!(step.ocrRepair instanceof Map)) {
+                        errors << "${stepCtx} (validate): 'ocrRepair' must be an object"
+                    } else {
+                        if (step.ocrRepair.enabled != false && rule && !(rule in allowedChecksumRules)) {
+                            errors << "${stepCtx} (validate.ocrRepair): 'ocrRepair' is only allowed with checksum rules ${allowedChecksumRules}"
+                        }
+                        def maxEdits = step.ocrRepair.maxEdits
+                        if (maxEdits != null && ((maxEdits as int) < 0 || (maxEdits as int) > 2)) {
+                            errors << "${stepCtx} (validate.ocrRepair): 'maxEdits' must be in 0..2"
+                        }
+                        if (step.ocrRepair.charMap != null) {
+                            if (!(step.ocrRepair.charMap instanceof Map)) {
+                                errors << "${stepCtx} (validate.ocrRepair): 'charMap' must be an object"
+                            } else {
+                                step.ocrRepair.charMap.each { k, v ->
+                                    if (k.toString().length() != 1 || v.toString().length() != 1) {
+                                        errors << "${stepCtx} (validate.ocrRepair.charMap): entries must map single chars ('${k}' -> '${v}')"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                break
+            case 'anchor_score':
+                if (!(step.keywords instanceof List) || step.keywords.isEmpty() || step.keywords.any { !it?.toString()?.trim() }) {
+                    errors << "${stepCtx} (anchor_score): requires non-empty 'keywords' array"
+                }
+                if (step.preferredDirections != null) {
+                    if (!(step.preferredDirections instanceof List) || step.preferredDirections.any { !(it.toString() in allowedAnchorDirections) }) {
+                        errors << "${stepCtx} (anchor_score): 'preferredDirections' must contain only ${allowedAnchorDirections}"
+                    }
+                }
+                if (step.maxDistanceRatio != null && (step.maxDistanceRatio as double) <= 0) {
+                    errors << "${stepCtx} (anchor_score): 'maxDistanceRatio' must be > 0"
+                }
+                if (step.scoring != null) {
+                    if (!(step.scoring instanceof Map)) {
+                        errors << "${stepCtx} (anchor_score): 'scoring' must be an object"
+                    } else {
+                        ['regexWeight', 'checksumWeight', 'anchorWeight', 'minAutoFillScore'].each { wk ->
+                            def wv = step.scoring[wk]
+                            if (wv != null && ((wv as double) < 0.0 || (wv as double) > 1.0)) {
+                                errors << "${stepCtx} (anchor_score.scoring.${wk}): must be in 0.0..1.0"
+                            }
+                        }
+                    }
                 }
                 break
             case 'reject_if':

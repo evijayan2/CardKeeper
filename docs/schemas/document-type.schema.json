@@ -265,6 +265,7 @@
             "regex",
             "bin_lookup",
             "validate",
+            "anchor_score",
             "reject_if"
           ]
         },
@@ -305,6 +306,15 @@
           "type": ["integer", "null"],
           "minimum": 0,
           "maximum": 255
+        },
+        "maxDistanceRatio": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0
+        },
+        "minAutoFillScore": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },
@@ -317,6 +327,7 @@
         { "$ref": "#/$defs/regexStep" },
         { "$ref": "#/$defs/binLookupStep" },
         { "$ref": "#/$defs/validateStep" },
+        { "$ref": "#/$defs/anchorScoreStep" },
         { "$ref": "#/$defs/rejectIfStep" }
       ]
     },
@@ -425,6 +436,7 @@
           "enum": [
             "luhn",
             "aba_routing",
+            "verhoeff",
             "regex",
             "length_by_type",
             "text_constraints"
@@ -442,7 +454,13 @@
         "maxWords": { "type": ["integer", "null"], "minimum": 1 },
         "minLength": { "type": ["integer", "null"], "minimum": 0 },
         "maxLength": { "type": ["integer", "null"], "minimum": 1 },
-        "noDigits": { "type": "boolean", "default": false }
+        "noDigits": { "type": "boolean", "default": false },
+        "ocrRepair": {
+          "anyOf": [
+            { "$ref": "#/$defs/ocrRepairConfig" },
+            { "type": "null" }
+          ]
+        }
       },
       "allOf": [
         {
@@ -450,6 +468,48 @@
           "then": { "required": ["pattern"] }
         }
       ]
+    },
+    "ocrRepairConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "maxEdits": { "type": "integer", "minimum": 0, "maximum": 2, "default": 2 },
+        "charMap": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 1 },
+          "default": {}
+        }
+      }
+    },
+    "anchorScoreStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "keywords"],
+      "properties": {
+        "op": { "const": "anchor_score" },
+        "keywords": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "preferredDirections": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["ABOVE", "LEFT"] },
+          "default": ["ABOVE", "LEFT"]
+        },
+        "maxDistanceRatio": { "type": "number", "exclusiveMinimum": 0, "default": 2.5 },
+        "scoring": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "regexWeight": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.30 },
+            "checksumWeight": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.45 },
+            "anchorWeight": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.25 },
+            "minAutoFillScore": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.75 }
+          }
+        }
+      }
     },
     "rejectIfStep": {
       "type": "object",

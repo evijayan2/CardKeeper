@@ -1,5 +1,7 @@
 # **Kards: Global ID & Passport OCR Validation Guide**
 
+> **Schema Alignment Note (Wave 2 Core — `#60`/`#62`/`#61`):** The canonical pack format in this repo is defined by [document-type.schema.json](schemas/document-type.schema.json) (`typeId`, `displayName`, `fields[].key`, integer `CURRENT_SCHEMA_VERSION = 2`, `additionalProperties: false`). Unknown `validate.rule` values **fail closed** by throwing `UnsupportedPipelineException`. Wave 2 implements `verhoeff`, bounded checksum-gated `ocrRepair`, `OcrLineBox`, and `anchor_score` (Latin/English keywords while ML Kit uses `TextRecognizerOptions.DEFAULT_OPTIONS`). Extra checksums (`damm`, `es_dni_mod23`, `br_cpf_mod11`, `mod97`), ReDoS linting/timeouts (`#42`), community registry CI (`#52`), and weekly upstream monitoring (`#56`) are scheduled for Waves 3–4.
+
 # **1\. Executive Summary & Pipeline Architecture**
 
 Kards already handles machine-readable standards offline via ICAO 9303 MRZ parsing (passports and modern ID cards) and AAMVA PDF417 barcode scanning (US/Canada driver's licenses). For visual-inspection-zone (VIZ) documents that rely on ML Kit OCR and regex extraction inside CardTextAnalyzer.kt, raw regex alone produces false positives on noisy captures and requires ongoing manual maintenance as countries change document formats.

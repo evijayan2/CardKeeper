@@ -71,14 +71,17 @@ Minimal manual/barcode template:
   - `scanAction` (optional): `"barcode"`, `"qr"`, or `"pdf417"` to show a field-level scanner icon button in the dynamic form.
 - **`supportedScans`**: `"photo"`, `"qr"`, `"barcode"`, `"pdf417"`.
 - **`extractions`** (optional, for `mlkit_text` OCR):
-  - Supported `op` values: `crop`, `threshold`, `ocr`, `position_filter`, `regex`, `bin_lookup`, `validate`, `reject_if`.
+  - Supported `op` values: `crop`, `threshold`, `ocr`, `position_filter`, `regex`, `bin_lookup`, `validate`, `anchor_score`, `reject_if`.
   - Supported `position_filter.region`: `anywhere`, `upper_portion`, `lower_portion`.
   - Supported `ocr.scope`: `full`, `working` (`engine`: `mlkit_text`).
-  - Supported `validate.rule`: `luhn`, `aba_routing`, `regex`, `length_by_type`, `text_constraints`.
+  - Supported `validate.rule`: `luhn`, `aba_routing`, `verhoeff`, `regex`, `length_by_type`, `text_constraints`.
+  - Optional `validate.ocrRepair`: `{ "enabled": true, "maxEdits": 0..2, "charMap": { "O": "0", ... } }` (checksum rules only: `luhn`, `aba_routing`, `verhoeff`; accepts repairs only when the checksum passes, and throws `UnsupportedPipelineException` if enabled on a non-checksum rule).
+  - `regex.minDigits` / `maxDigits` coupling with `ocrRepair`: `minDigits` counts **only ASCII digits** after `strip`, while the regex itself enforces total character length. For example, `aadhaar.json` sets `minDigits: 10` safely only because all three regexes match exactly 12 characters—allowing up to 2 OCR-confused letters (`O`, `I`, `l`, `S`, `B`) to reach `ocrRepair`. Never pair a lower `minDigits` with a `\d{12}`-only or variable-length regex, or shorter false positives will slip through.
+  - `anchor_score`: scores candidates by proximity to Latin/English `keywords` (`preferredDirections`: uppercase `ABOVE`, `LEFT`, plus `maxDistanceRatio` and `scoring` weights vs `minAutoFillScore`). Note that if `regexWeight + checksumWeight >= minAutoFillScore`, zero-anchor candidates will still pass—set `minAutoFillScore` above `regexWeight + checksumWeight` when anchor proximity should filter rather than only re-rank. Gracefully degrades when line bounding boxes are unavailable.
   - Supported `reject_if.rule`: `equals_suffix`, `equals_field`, `matches_any`, `substring_of`, `contained_in`.
   - Avoid brittle `^...$` anchors against multi-line ML Kit output; prefer `\b...\b` and `"caseInsensitive": true`.
   - Dependencies declared via `refField` are topologically sorted automatically; cycles and self-references are rejected.
-  - `fallback` supports at most one retry pass (`maxRetries`: `0` or `1`) using either `fallbackSteps` or `override`.
+  - `fallback` supports at most one retry pass (`maxRetries`: `0` or `1`) using either `fallbackSteps` or `override` (`paddingPx`, `value`, `maxDistanceRatio`, `minAutoFillScore`).
 
 ### 2. Register in `<packId>.pack.json` and `pack-index.json`
 
