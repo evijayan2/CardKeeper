@@ -33,7 +33,7 @@ object OcrTextLayoutOp {
         if (positioned.isEmpty()) return emptyList()
 
         val sorted = positioned.sortedWith(
-            compareBy<PositionedLine> { it.box?.centerY() ?: 0f }
+            compareBy<PositionedLine> { it.box?.exactCenterY() ?: 0f }
                 .thenBy { it.box?.left ?: 0 }
         )
 
@@ -64,8 +64,6 @@ object OcrTextLayoutOp {
         val anchorBox = row.firstOrNull()?.box ?: return false
         val candidateBox = candidate.box ?: return false
         val height = maxOf(anchorBox.height(), candidateBox.height()).toFloat()
-        return abs(anchorBox.centerY() - candidateBox.centerY()) <= height * 0.45f
+        return abs(anchorBox.exactCenterY() - candidateBox.exactCenterY()) <= height * 0.45f
     }
-
-    private fun Rect.centerY(): Float = (top + bottom) / 2f
 }
