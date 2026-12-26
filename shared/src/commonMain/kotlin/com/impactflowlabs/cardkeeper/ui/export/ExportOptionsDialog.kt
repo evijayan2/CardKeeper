@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -22,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.security.PasswordPolicy
 import com.impactflowlabs.cardkeeper.security.PasswordTier
+import com.impactflowlabs.cardkeeper.ui.common.cardKeeperTextFieldColors
 import com.impactflowlabs.cardkeeper.ui.components.HardenedPasswordField
 import com.impactflowlabs.cardkeeper.ui.components.PasswordStrengthMeter
 
@@ -76,7 +79,10 @@ fun ExportOptionsDialog(
         onDismissRequest = onDismiss,
         title = { Text("Export $itemTitle") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 if (validImages.size > 1) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -143,7 +149,8 @@ fun ExportOptionsDialog(
                         label = "Export Password",
                         showPassword = showPassword,
                         onToggleVisibility = { showPassword = !showPassword },
-                        isError = userPassword.isNotEmpty() && !passwordValidation.isValid
+                        isError = userPassword.isNotEmpty() && !passwordValidation.isValid,
+                        colors = cardKeeperTextFieldColors()
                     )
                     if (userPassword.isNotEmpty()) {
                         PasswordStrengthMeter(
