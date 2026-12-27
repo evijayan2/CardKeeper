@@ -12,7 +12,7 @@
 
 ## Version and build
 
-- [ ] Set the intended `versionName` before tagging a release (currently `1.0.1`)
+- [ ] Set the intended `versionName` before tagging a release (currently `2.0.1-beta`)
 - [ ] Increase `versionCode` for every Play upload
 - [ ] Verify the uploaded bundle appears in Play Console Internal testing
 - [ ] Test an uploaded bundle through Play Console Internal testing
