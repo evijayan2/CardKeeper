@@ -9,5 +9,7 @@ data class SearchResult(
         val iconRes: Int? = null,
         val logoUrl: String? = null,
         val secondaryText: String? = null,
-        val expiryDate: String? = null
+        val expiryDate: String? = null,
+        val recordId: String? = null,
+        val category: String? = null
 )

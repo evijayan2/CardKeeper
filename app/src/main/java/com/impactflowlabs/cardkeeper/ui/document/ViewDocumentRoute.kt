@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -61,7 +62,11 @@ import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentTypeMapper
 import com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver
 import com.impactflowlabs.cardkeeper.di.AppContainer
+import com.impactflowlabs.cardkeeper.pack.FALLBACK_CAPTURE_MODES
+import com.impactflowlabs.cardkeeper.pack.RegionPackParser
+import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.pack.loadBundledPackRegistry
+import com.impactflowlabs.cardkeeper.pipeline.CURRENT_SCHEMA_VERSION
 import com.impactflowlabs.cardkeeper.ui.export.ExportOptionsDialog
 import com.impactflowlabs.cardkeeper.ui.export.ExportableImage
 import com.impactflowlabs.cardkeeper.ui.item.generateBarcodeBitmap
@@ -70,7 +75,12 @@ import com.impactflowlabs.cardkeeper.util.BiometricAuthHelper
 import com.impactflowlabs.cardkeeper.util.ItemShareUtils
 import com.impactflowlabs.cardkeeper.util.PdfExportSecurityConfig
 import com.impactflowlabs.cardkeeper.util.SecureClipboardHelper
+import com.impactflowlabs.cardkeeper.util.allImageRefs
+import com.impactflowlabs.cardkeeper.util.appCardImagesDirectory
+import com.impactflowlabs.cardkeeper.util.canonicalImageKey
+import com.impactflowlabs.cardkeeper.util.deleteOwnedImageIfUnreferenced
 import com.impactflowlabs.cardkeeper.util.passportExtraExportImagePaths
+import com.impactflowlabs.cardkeeper.worker.ExpiryIndexStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
@@ -117,14 +127,32 @@ fun ViewDocumentRoute(
                 "add_document?qualifiedTypeId=${Uri.encode(it.qualifiedTypeId)}&recordId=${Uri.encode(it.id)}"
             }
     }
-    val resolvedType = remember(context, record?.packId, record?.qualifiedTypeId, record?.category) {
-        val target = record ?: return@remember null
-        if (target.qualifiedTypeId == "custom:card") {
-            return@remember runCatching { customCardDocumentType(target.category) }.getOrNull()
+    val resolvedTypeState by produceState<Pair<Boolean, ResolvedDocumentType?>>(
+        initialValue = (record != null) to null,
+        context,
+        record?.packId,
+        record?.qualifiedTypeId,
+        record?.category,
+        record?.schemaSnapshotJson
+    ) {
+        val target = record
+        if (target == null) {
+            value = false to null
+            return@produceState
         }
-        loadBundledPackRegistry(context, setOf(target.packId))
-            ?.getDocumentType(target.qualifiedTypeId)
+        val loaded = withContext(Dispatchers.IO) {
+            if (target.qualifiedTypeId == "custom:card") {
+                runCatching { customCardDocumentType(target.category) }.getOrNull()
+            } else {
+                loadBundledPackRegistry(context.applicationContext, setOf(target.packId))
+                    ?.getDocumentType(target.qualifiedTypeId)
+                    ?: decodeSchemaSnapshot(target)
+            }
+        }
+        value = false to loaded
     }
+    val isSchemaLoading = resolvedTypeState.first
+    val resolvedType = resolvedTypeState.second
     var extraImagePaths by remember(recordId) { mutableStateOf<List<String>>(emptyList()) }
     var extraExportImages by remember(recordId) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var extraPagesLabel by remember(recordId) { mutableStateOf("Additional pages") }
@@ -266,8 +294,30 @@ fun ViewDocumentRoute(
                         showDeleteConfirmation = false
                         scope.launch {
                             withContext(Dispatchers.IO) {
-                                repository.deleteById(record.id)
-                                deleteLegacyBackingRecord(container, record.id)
+                                val imageDirectory = appCardImagesDirectory(context)
+                                val deleteBlock: suspend () -> Unit = {
+                                    // Delete DB rows before files so an interrupted cleanup can
+                                    // only leave orphaned files, never dangling record references.
+                                    val legacyImagePaths = container
+                                        ?.let { deleteLegacyBackingRecord(it, record.id) }
+                                        .orEmpty()
+                                    repository.deleteById(record.id)
+                                    runCatching { ExpiryIndexStore(context).removeByDocumentId(record.id) }
+                                        .onFailure { err ->
+                                            android.util.Log.w(
+                                                "ViewDocumentRoute",
+                                                "Expiry index removal failed: ${err.javaClass.simpleName}"
+                                            )
+                                        }
+                                    val remainingRefs = repository.getAll()
+                                        .flatMap { it.allImageRefs() }
+                                        .mapTo(mutableSetOf()) { canonicalImageKey(it, imageDirectory) }
+                                    (record.allImageRefs() + legacyImagePaths).forEach { path ->
+                                        deleteOwnedImageIfUnreferenced(path, imageDirectory, remainingRefs)
+                                    }
+                                }
+                                val lock = container?.vaultWriteLock
+                                if (lock != null) lock.runExclusively(deleteBlock) else deleteBlock()
                             }
                             navigateBack()
                         }
@@ -314,7 +364,14 @@ fun ViewDocumentRoute(
             )
         }
     ) { padding ->
-        if (record == null || resolvedType == null) {
+        if (record != null && isSchemaLoading) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.material3.CircularProgressIndicator()
+            }
+        } else if (record == null || resolvedType == null) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
                 contentAlignment = Alignment.Center
@@ -470,69 +527,90 @@ fun ViewDocumentRoute(
     }
 }
 
-private suspend fun deleteLegacyBackingRecord(container: AppContainer, recordId: String) {
-    val key = LegacyRecordRouteResolver.parse(recordId) ?: return
-    when (key.kind) {
+/**
+ * Deletes the legacy-table backing row for a legacy route and returns all image paths it
+ * referenced so the caller can safely clean up files after DB deletion.
+ */
+private suspend fun deleteLegacyBackingRecord(container: AppContainer, recordId: String): Set<String> {
+    val key = LegacyRecordRouteResolver.parse(recordId) ?: return emptySet()
+    fun paths(
+        front: String? = null,
+        back: String? = null,
+        logo: String? = null,
+        extras: List<String> = emptyList()
+    ): Set<String> = buildSet {
+        front?.takeIf { it.isNotBlank() }?.let(::add)
+        back?.takeIf { it.isNotBlank() }?.let(::add)
+        logo?.takeIf { it.isNotBlank() }?.let(::add)
+        extras.filter { it.isNotBlank() }.forEach(::add)
+    }
+    return when (key.kind) {
         LegacyRecordRouteResolver.KIND_IDENTITY -> {
-            container.identityRepository.getDocumentById(key.id)?.let {
-                container.identityRepository.deleteDocument(it)
-            }
+            val entity = container.identityRepository.getDocumentById(key.id)
+            entity?.let { container.identityRepository.deleteDocument(it) }
             container.organizationRepository.deleteAssignment("identity", key.id)
+            paths(entity?.frontImagePath, entity?.backImagePath)
         }
         LegacyRecordRouteResolver.KIND_PASSPORT -> {
-            container.passportRepository.getPassport(key.id).firstOrNull()?.let {
-                container.passportRepository.delete(it)
-            }
+            val entity = container.passportRepository.getPassport(key.id).firstOrNull()
+            entity?.let { container.passportRepository.delete(it) }
             container.organizationRepository.deleteAssignment("passport", key.id)
+            paths(entity?.frontImagePath, entity?.backImagePath, extras = entity?.extraImagePaths.orEmpty())
         }
         LegacyRecordRouteResolver.KIND_GREEN_CARD -> {
-            container.greenCardRepository.getGreenCard(key.id).firstOrNull()?.let {
-                container.greenCardRepository.delete(it)
-            }
+            val entity = container.greenCardRepository.getGreenCard(key.id).firstOrNull()
+            entity?.let { container.greenCardRepository.delete(it) }
             container.organizationRepository.deleteAssignment("greencard", key.id)
+            paths(entity?.frontImagePath, entity?.backImagePath)
         }
         LegacyRecordRouteResolver.KIND_AADHAAR -> {
-            container.aadharCardRepository.getAadharCard(key.id).firstOrNull()?.let {
-                container.aadharCardRepository.delete(it)
-            }
+            val entity = container.aadharCardRepository.getAadharCard(key.id).firstOrNull()
+            entity?.let { container.aadharCardRepository.delete(it) }
             container.organizationRepository.deleteAssignment("aadhar", key.id)
+            paths(entity?.frontImagePath, entity?.backImagePath)
         }
         LegacyRecordRouteResolver.KIND_PAN -> {
-            container.panCardRepository.getPanCard(key.id).firstOrNull()?.let {
-                container.panCardRepository.delete(it)
-            }
+            val entity = container.panCardRepository.getPanCard(key.id).firstOrNull()
+            entity?.let { container.panCardRepository.delete(it) }
             container.organizationRepository.deleteAssignment("pancard", key.id)
+            paths(entity?.frontImagePath, entity?.backImagePath)
         }
         LegacyRecordRouteResolver.KIND_INSURANCE -> {
-            container.insuranceCardRepository.getInsuranceCard(key.id).firstOrNull()?.let {
-                container.insuranceCardRepository.delete(it)
-            }
+            val entity = container.insuranceCardRepository.getInsuranceCard(key.id).firstOrNull()
+            entity?.let { container.insuranceCardRepository.delete(it) }
             container.organizationRepository.deleteAssignment("insurance", key.id)
+            paths(entity?.frontImagePath, entity?.backImagePath)
         }
         LegacyRecordRouteResolver.KIND_FINANCIAL -> {
-            container.financialRepository.getAccountById(key.id)?.let {
-                container.financialRepository.deleteAccount(it)
-            }
+            val entity = container.financialRepository.getAccountById(key.id)
+            entity?.let { container.financialRepository.deleteAccount(it) }
             container.organizationRepository.deleteAssignment("financial", key.id)
+            paths(entity?.frontImagePath, entity?.backImagePath, entity?.logoImagePath)
         }
         LegacyRecordRouteResolver.KIND_GIFT_CARD -> {
-            container.giftCardRepository.getGiftCardById(key.id)?.let {
-                container.giftCardRepository.deleteGiftCard(it)
-            }
+            val entity = container.giftCardRepository.getGiftCardById(key.id)
+            entity?.let { container.giftCardRepository.deleteGiftCard(it) }
             container.organizationRepository.deleteAssignment("giftcard", key.id)
+            paths(entity?.frontImagePath, entity?.backImagePath, entity?.logoImagePath)
         }
         LegacyRecordRouteResolver.KIND_REWARDS -> {
-            container.rewardCardRepository.getRewardCardById(key.id)?.let {
-                container.rewardCardRepository.deleteRewardCard(it)
-            }
+            val entity = container.rewardCardRepository.getRewardCardById(key.id)
+            entity?.let { container.rewardCardRepository.deleteRewardCard(it) }
             container.organizationRepository.deleteAssignment("rewards", key.id)
+            paths(entity?.frontImagePath, entity?.backImagePath, entity?.logoImagePath)
         }
         LegacyRecordRouteResolver.KIND_CUSTOM_CARD -> {
-            container.customCardRepository.getCustomCardById(key.id)?.let {
-                container.customCardRepository.deleteCustomCard(it)
-            }
+            val entity = container.customCardRepository.getCustomCardById(key.id)
+            entity?.let { container.customCardRepository.deleteCustomCard(it) }
             container.organizationRepository.deleteAssignment("customcard", key.id)
+            paths(
+                entity?.frontImagePath,
+                entity?.backImagePath,
+                entity?.logoImagePath,
+                entity?.extraImagePaths.orEmpty()
+            )
         }
+        else -> emptySet()
     }
 }
 
@@ -543,4 +621,35 @@ private fun Context.findFragmentActivity(): FragmentActivity? {
         ctx = if (ctx is ContextWrapper) ctx.baseContext else null
     }
     return null
+}
+
+/** Falls back to a record's stored `schemaSnapshotJson` when its pack definition is unavailable. */
+internal fun decodeSchemaSnapshot(
+    record: com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+): ResolvedDocumentType? {
+    val raw = record.schemaSnapshotJson?.takeIf { it.isNotBlank() } ?: return null
+    val definition = runCatching {
+        RegionPackParser.parseSchemaSnapshot(
+            packId = record.packId,
+            qualifiedTypeId = record.qualifiedTypeId,
+            rawJson = raw
+        )
+    }.getOrNull() ?: return null
+    if (definition.category != record.category) return null
+    if (definition.extractionSchemaVersion < 1) return null
+    val schemaUnsupported = definition.extractionSchemaVersion > CURRENT_SCHEMA_VERSION
+    return ResolvedDocumentType(
+        packId = record.packId,
+        packVersion = "snapshot",
+        qualifiedTypeId = record.qualifiedTypeId,
+        definition = definition,
+        effectiveCaptureModes = if (schemaUnsupported) FALLBACK_CAPTURE_MODES else definition.captureModes,
+        effectiveSupportedScans = if (schemaUnsupported) listOf("photo") else definition.supportedScans,
+        isDegraded = schemaUnsupported,
+        degradationReason = if (schemaUnsupported) {
+            "Requires schema v${definition.extractionSchemaVersion} (client supports v$CURRENT_SCHEMA_VERSION)"
+        } else {
+            null
+        }
+    )
 }

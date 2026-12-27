@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.impactflowlabs.cardkeeper.pack.resolveUserPreferencesRepository
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -29,14 +30,30 @@ class ExpirationCheckWorker(
     override suspend fun doWork(): Result {
         Log.d(TAG, "Starting zero-PII ExpirationCheckWorker")
 
+        // UserPreferencesRepository uses DataStore only (never touches SQLCipher / KeyManager).
+        val prefs = resolveUserPreferencesRepository(applicationContext)?.exportPreferences()
+        if (prefs?.notificationsEnabled == false) {
+            return Result.success()
+        }
+
         val store = ExpiryIndexStore(applicationContext)
         val entries = store.getAll()
         if (entries.isEmpty()) {
             return Result.success()
         }
 
+        val globalReminderDays = prefs?.let {
+            listOfNotNull(it.reminder1Days, it.reminder2Days, it.reminder3Days)
+                .filter { days -> days >= 0 }
+                .distinct()
+        }?.takeIf { it.isNotEmpty() }
+
         val today = LocalDate.now(ZoneOffset.UTC)
-        val evaluation = ExpiryReminderEvaluator.evaluate(entries, today)
+        val evaluation = ExpiryReminderEvaluator.evaluate(
+            entries = entries,
+            today = today,
+            globalReminderDays = globalReminderDays
+        )
 
         if (evaluation.dueMessages.isNotEmpty()) {
             sendNotification(evaluation.dueMessages, evaluation.badgeCount)

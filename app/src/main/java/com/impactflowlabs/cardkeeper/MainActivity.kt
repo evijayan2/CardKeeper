@@ -32,11 +32,23 @@ class MainActivity : FragmentActivity() {
             }
         }
         
-        // Trigger background migrations
+        // Trigger background migrations atomically so backup export/restore cannot interleave
+        // between image repair and legacy-document mirror reconstruction.
         val app = application as CardKeeperApplication
         lifecycleScope.launch {
-            app.container.imageMigrationManager.performMigration()
-            app.container.legacyDocumentMigrationManager.performMigration()
+            try {
+                app.container.vaultWriteLock.runExclusively {
+                    app.container.imageMigrationManager.performMigrationLocked()
+                    app.container.legacyDocumentMigrationManager.performMigrationLocked()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e(
+                    "MainActivity",
+                    "Startup migration failed: ${e.javaClass.simpleName}"
+                )
+            }
         }
 
         setContent {

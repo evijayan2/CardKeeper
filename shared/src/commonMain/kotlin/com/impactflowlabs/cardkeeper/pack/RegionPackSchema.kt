@@ -1,10 +1,14 @@
 package com.impactflowlabs.cardkeeper.pack
 
 import com.impactflowlabs.cardkeeper.pipeline.CURRENT_SCHEMA_VERSION
+import com.impactflowlabs.cardkeeper.pipeline.PipelineJsonParser
+import com.impactflowlabs.cardkeeper.pipeline.UnsupportedPipelineException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 
 /** The four immutable top-level categories enforced across Kards. */
 val ALLOWED_DOCUMENT_CATEGORIES: Set<String> = setOf("finance", "identity", "travel", "rewards")
@@ -224,6 +228,40 @@ object RegionPackParser {
         return doc
     }
 
+    /**
+     * Parses and policy-validates a stored `schemaSnapshotJson` payload for a document record.
+     * Snapshots can originate from imported encrypted backups, so they are treated as untrusted
+     * JSON and must both pass document-type validation and match the record's [qualifiedTypeId].
+     */
+    fun parseSchemaSnapshot(
+        packId: String,
+        qualifiedTypeId: String,
+        rawJson: String
+    ): DocumentTypeDefinition {
+        if (packId.isBlank()) {
+            throw PackValidationException("Snapshot packId must not be blank.")
+        }
+        val doc = parseDocumentType(packId, rawJson)
+        if (doc.qualifiedTypeId(packId) != qualifiedTypeId) {
+            throw PackValidationException(
+                "Snapshot type '${doc.typeId}' does not match record qualifiedTypeId '$qualifiedTypeId'."
+            )
+        }
+        val rawExtractions = doc.extractions
+        if (rawExtractions != null && doc.extractionSchemaVersion <= CURRENT_SCHEMA_VERSION) {
+            val envelope = buildJsonObject {
+                put("schemaVersion", JsonPrimitive(doc.extractionSchemaVersion))
+                put("extractions", rawExtractions)
+            }
+            try {
+                PipelineJsonParser.parse(envelope.toString())
+            } catch (e: UnsupportedPipelineException) {
+                throw PackValidationException("Invalid extraction pipeline in schema snapshot.", e)
+            }
+        }
+        return doc
+    }
+
     private fun validateManifest(manifest: RegionPackManifest) {
         if (manifest.packId.isBlank() || manifest.packId.contains(':')) {
             throw PackValidationException("Invalid packId '${manifest.packId}'.")
@@ -274,9 +312,20 @@ object RegionPackParser {
                 "Invalid category '${doc.category}' for '$packId:${doc.typeId}'. Allowed: $ALLOWED_DOCUMENT_CATEGORIES."
             )
         }
+        if (doc.extractionSchemaVersion < 1) {
+            throw PackValidationException(
+                "Invalid extractionSchemaVersion=${doc.extractionSchemaVersion} for '$packId:${doc.typeId}'."
+            )
+        }
+        val seenFieldKeys = mutableSetOf<String>()
         doc.fields.forEach { field ->
             if (field.key.isBlank()) {
                 throw PackValidationException("Empty field key in '$packId:${doc.typeId}'.")
+            }
+            if (!seenFieldKeys.add(field.key)) {
+                throw PackValidationException(
+                    "Duplicate field key '${field.key}' in '$packId:${doc.typeId}'."
+                )
             }
             if (field.cardFaceSlot !in ALLOWED_CARD_FACE_SLOTS) {
                 throw PackValidationException(

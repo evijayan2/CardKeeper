@@ -4,6 +4,17 @@ import com.impactflowlabs.cardkeeper.data.model.SearchResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+
+private val searchMetadataJson = Json { ignoreUnknownKeys = true }
+
+private fun parseSearchTags(tagsJson: String?): List<String> {
+        val raw = tagsJson?.takeIf { it.isNotBlank() } ?: return emptyList()
+        return runCatching { searchMetadataJson.decodeFromString<List<String>>(raw) }
+                .getOrDefault(emptyList())
+                .filter { it.isNotBlank() }
+}
 
 private fun formatSearchLastFour(value: String?): String {
         val normalized = value?.filterNot { it.isWhitespace() }.orEmpty()
@@ -21,7 +32,8 @@ class SearchRepository(
         private val rewardCardRepository: RewardCardRepository,
         private val giftCardRepository: GiftCardRepository,
         private val panCardRepository: PanCardRepository,
-        private val customCardRepository: CustomCardRepository? = null
+        private val customCardRepository: CustomCardRepository? = null,
+        private val documentRecordRepository: DocumentRecordRepository? = null
 ) {
         fun search(query: String): Flow<List<SearchResult>> {
                 val lowerQuery = query.lowercase().trim()
@@ -83,6 +95,7 @@ class SearchRepository(
                 val giftCardSearch = giftCardRepository.searchGiftCards(query)
                 val panCardSearch = panCardRepository.searchPanCards(query)
                 val customCardSearch = customCardRepository?.searchCustomCards(query) ?: flowOf(emptyList())
+                val dynamicDocsFlow = documentRecordRepository?.observeAll() ?: flowOf(emptyList())
 
                 // Also get all items for type-based search
                 val allFinancial = financialRepository.allAccounts
@@ -113,7 +126,8 @@ class SearchRepository(
                         allRewardCards,
                         allGiftCards,
                         allPanCards,
-                        allCustomCards
+                        allCustomCards,
+                        dynamicDocsFlow
                 ) { results ->
                         @Suppress("UNCHECKED_CAST")
                         val accounts =
@@ -174,6 +188,10 @@ class SearchRepository(
                         @Suppress("UNCHECKED_CAST")
                         val allCustomCardsList =
                                 results[17] as List<com.impactflowlabs.cardkeeper.data.entity.CustomCard>
+                        @Suppress("UNCHECKED_CAST")
+                        val allDynamicDocs =
+                                (results[18] as List<com.impactflowlabs.cardkeeper.data.model.DocumentRecord>)
+                                        .filterNot { it.id.startsWith("legacy:") }
 
                         val searchResults = mutableListOf<SearchResult>()
                         val addedIds =
@@ -388,13 +406,60 @@ class SearchRepository(
                                 }
                         }
 
+                        // Helper to add a dynamic DocumentRecord (metadata-only match over title/type/folder/decoded tags; never inspects sensitive field values)
+                        fun addDynamicDocumentResult(
+                                record: com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+                        ) {
+                                val key = "doc_${record.id}"
+                                if (key !in addedIds) {
+                                        addedIds.add(key)
+                                        val typeSlug = record.qualifiedTypeId.substringAfter(':')
+                                        val typeLabel = typeSlug.split('_')
+                                                .filter { it.isNotBlank() }
+                                                .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
+                                                .ifBlank { "Document" }
+                                        val categoryLabel = record.category.replaceFirstChar { it.uppercase() }
+                                        searchResults.add(
+                                                SearchResult(
+                                                        id = record.id.hashCode(),
+                                                        title = record.displayTitle,
+                                                        subtitle = listOfNotNull(
+                                                                typeLabel,
+                                                                record.folderName?.takeIf { it.isNotBlank() }
+                                                        ).joinToString(" • "),
+                                                        type = categoryLabel,
+                                                        originalType = typeSlug.uppercase(),
+                                                        logoUrl = record.frontImageRef,
+                                                        recordId = record.id,
+                                                        category = record.category
+                                                )
+                                        )
+                                }
+                        }
+
+                        fun matchesDynamicQuery(
+                                record: com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+                        ): Boolean {
+                                if (lowerQuery.isBlank()) return false
+                                return record.displayTitle.lowercase().contains(lowerQuery) ||
+                                        record.qualifiedTypeId.lowercase().contains(lowerQuery) ||
+                                        record.category.lowercase().contains(lowerQuery) ||
+                                        record.packId.lowercase().contains(lowerQuery) ||
+                                        record.folderName?.lowercase()?.contains(lowerQuery) == true ||
+                                        parseSearchTags(record.tagsJson).any { it.lowercase().contains(lowerQuery) }
+                        }
+
                         // If searching by type, return all items of that type
                         when (searchByType) {
                                 "greencard" -> allGreenCardsList.forEach { addGreenCardResult(it) }
                                 "passport" -> allPassportsList.forEach { addPassportResult(it) }
-                                "identity" -> allIdentities.forEach { addIdentityResult(it) }
+                                "identity" -> {
+                                        allIdentities.forEach { addIdentityResult(it) }
+                                        allDynamicDocs.filter { it.category == "identity" || matchesDynamicQuery(it) }
+                                                .forEach { addDynamicDocumentResult(it) }
+                                }
                                 "aadhar" -> allAadharCardsList.forEach { addAadharResult(it) }
-                                "finance" ->
+                                "finance" -> {
                                         allAccounts
                                                 .filter {
                                                         it.type !=
@@ -405,8 +470,15 @@ class SearchRepository(
                                                                                 .entity.AccountType
                                                                                 .LIBRARY_CARD
                                                 }
-                                                 .forEach { addFinancialResult(it) }
-                                "rewards" -> allRewardCardsList.forEach { addRewardResult(it) }
+                                                .forEach { addFinancialResult(it) }
+                                        allDynamicDocs.filter { it.category == "finance" || matchesDynamicQuery(it) }
+                                                .forEach { addDynamicDocumentResult(it) }
+                                }
+                                "rewards" -> {
+                                        allRewardCardsList.forEach { addRewardResult(it) }
+                                        allDynamicDocs.filter { it.category == "rewards" || matchesDynamicQuery(it) }
+                                                .forEach { addDynamicDocumentResult(it) }
+                                }
                                 "giftcard" -> allGiftCardsList.forEach { addGiftCardResult(it) }
                                 "pancard" -> allPanCardsList.forEach { addPanCardResult(it) }
                                 "custom" -> allCustomCardsList.forEach { addCustomCardResult(it) }
@@ -421,6 +493,8 @@ class SearchRepository(
                                         giftCards.forEach { addGiftCardResult(it) }
                                         panCards.forEach { addPanCardResult(it) }
                                         customCards.forEach { addCustomCardResult(it) }
+                                        allDynamicDocs.filter(::matchesDynamicQuery)
+                                                .forEach { addDynamicDocumentResult(it) }
                                 }
                         }
 

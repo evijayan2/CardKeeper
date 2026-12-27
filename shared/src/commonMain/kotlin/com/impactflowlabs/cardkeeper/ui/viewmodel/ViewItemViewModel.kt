@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class ViewItemViewModel(
     private val financialRepository: FinancialRepository,
@@ -38,7 +40,8 @@ class ViewItemViewModel(
     private val rewardCardRepository: RewardCardRepository,
     private val insuranceCardRepository: com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository,
     private val organizationRepository: OrganizationRepository,
-    private val customCardRepository: CustomCardRepository? = null
+    private val customCardRepository: CustomCardRepository? = null,
+    private val writeMutex: Mutex = Mutex()
 ) : ViewModel() {
 
     private val _selectedAccount = MutableStateFlow<FinancialAccount?>(null)
@@ -106,8 +109,10 @@ class ViewItemViewModel(
 
     fun deleteAccount(account: FinancialAccount) {
         viewModelScope.launch {
-            financialRepository.deleteAccount(account)
-            organizationRepository.deleteAssignment("financial", account.id)
+            writeMutex.withLock {
+                financialRepository.deleteAccount(account)
+                organizationRepository.deleteAssignment("financial", account.id)
+            }
         }
     }
 
@@ -131,8 +136,10 @@ class ViewItemViewModel(
 
     fun deleteGiftCard(giftCard: GiftCard) {
         viewModelScope.launch {
-            giftCardRepository.deleteGiftCard(giftCard)
-            organizationRepository.deleteAssignment("giftcard", giftCard.id)
+            writeMutex.withLock {
+                giftCardRepository.deleteGiftCard(giftCard)
+                organizationRepository.deleteAssignment("giftcard", giftCard.id)
+            }
         }
     }
 
@@ -142,8 +149,10 @@ class ViewItemViewModel(
 
     fun deleteIdentityDocument(document: IdentityDocument) {
         viewModelScope.launch {
-            identityRepository.deleteDocument(document)
-            organizationRepository.deleteAssignment("identity", document.id)
+            writeMutex.withLock {
+                identityRepository.deleteDocument(document)
+                organizationRepository.deleteAssignment("identity", document.id)
+            }
         }
     }
 
@@ -153,8 +162,10 @@ class ViewItemViewModel(
 
     fun deletePassport(passport: Passport) {
         viewModelScope.launch {
-            passportRepository.delete(passport)
-            organizationRepository.deleteAssignment("passport", passport.id)
+            writeMutex.withLock {
+                passportRepository.delete(passport)
+                organizationRepository.deleteAssignment("passport", passport.id)
+            }
         }
     }
 
@@ -164,8 +175,10 @@ class ViewItemViewModel(
 
     fun deleteGreenCard(greenCard: GreenCard) {
         viewModelScope.launch {
-            greenCardRepository.delete(greenCard)
-            organizationRepository.deleteAssignment("greencard", greenCard.id)
+            writeMutex.withLock {
+                greenCardRepository.delete(greenCard)
+                organizationRepository.deleteAssignment("greencard", greenCard.id)
+            }
         }
     }
 
@@ -175,8 +188,10 @@ class ViewItemViewModel(
 
     fun deleteAadharCard(aadharCard: AadharCard) {
         viewModelScope.launch {
-            aadharCardRepository.delete(aadharCard)
-            organizationRepository.deleteAssignment("aadhar", aadharCard.id)
+            writeMutex.withLock {
+                aadharCardRepository.delete(aadharCard)
+                organizationRepository.deleteAssignment("aadhar", aadharCard.id)
+            }
         }
     }
 
@@ -186,8 +201,10 @@ class ViewItemViewModel(
 
     fun deletePanCard(panCard: PanCard) {
         viewModelScope.launch {
-            panCardRepository.delete(panCard)
-            organizationRepository.deleteAssignment("pancard", panCard.id)
+            writeMutex.withLock {
+                panCardRepository.delete(panCard)
+                organizationRepository.deleteAssignment("pancard", panCard.id)
+            }
         }
     }
 
@@ -197,8 +214,10 @@ class ViewItemViewModel(
 
     fun deleteRewardCard(rewardCard: RewardCard) {
         viewModelScope.launch {
-            rewardCardRepository.deleteRewardCard(rewardCard)
-            organizationRepository.deleteAssignment("rewards", rewardCard.id)
+            writeMutex.withLock {
+                rewardCardRepository.deleteRewardCard(rewardCard)
+                organizationRepository.deleteAssignment("rewards", rewardCard.id)
+            }
         }
     }
 
@@ -210,8 +229,10 @@ class ViewItemViewModel(
 
     fun deleteInsuranceCard(insuranceCard: com.impactflowlabs.cardkeeper.data.entity.InsuranceCard) {
         viewModelScope.launch {
-            insuranceCardRepository.delete(insuranceCard)
-            organizationRepository.deleteAssignment("insurance", insuranceCard.id)
+            writeMutex.withLock {
+                insuranceCardRepository.delete(insuranceCard)
+                organizationRepository.deleteAssignment("insurance", insuranceCard.id)
+            }
         }
     }
 
@@ -223,8 +244,10 @@ class ViewItemViewModel(
 
     fun deleteCustomCard(customCard: CustomCard) {
         viewModelScope.launch {
-            customCardRepository?.deleteCustomCard(customCard)
-            organizationRepository.deleteAssignment("customcard", customCard.id)
+            writeMutex.withLock {
+                customCardRepository?.deleteCustomCard(customCard)
+                organizationRepository.deleteAssignment("customcard", customCard.id)
+            }
         }
     }
 }

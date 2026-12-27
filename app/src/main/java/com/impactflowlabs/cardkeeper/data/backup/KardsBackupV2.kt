@@ -1,12 +1,17 @@
 package com.impactflowlabs.cardkeeper.data.backup
 
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+import com.impactflowlabs.cardkeeper.pack.PackValidationException
+import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.util.PasswordKdf
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.util.Base64
 import java.util.zip.ZipEntry
@@ -14,6 +19,59 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+/** Hard upper bounds preventing memory exhaustion from tampered or oversized backup archives. */
+internal object BackupLimits {
+    const val MAX_ARCHIVE_BYTES: Int = 100 * 1024 * 1024
+    const val MAX_HEADER_BYTES: Int = 64 * 1024
+    const val MAX_ENTRY_BYTES: Int = 25 * 1024 * 1024
+    const val MAX_TOTAL_UNCOMPRESSED_BYTES: Int = 200 * 1024 * 1024
+    const val MAX_IMAGE_COUNT: Int = 500
+}
+
+/** Reads an input stream fully while rejecting payloads larger than [maxBytes]. */
+internal fun readLimitedBytes(
+    input: InputStream,
+    maxBytes: Int,
+    label: String = "Backup archive"
+): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(8 * 1024)
+    var total = 0
+    while (true) {
+        val read = input.read(buffer)
+        if (read < 0) break
+        total += read
+        if (total > maxBytes) {
+            out.reset()
+            throw IllegalArgumentException("$label exceeds the maximum allowed size.")
+        }
+        out.write(buffer, 0, read)
+    }
+    return out.toByteArray()
+}
+
+/** Reads one ZIP entry while rejecting entries larger than [maxBytes]. */
+internal fun ZipInputStream.readEntryBytesLimited(
+    maxBytes: Int,
+    label: String = "Backup entry"
+): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(8 * 1024)
+    var total = 0
+    while (true) {
+        val read = read(buffer)
+        if (read < 0) break
+        total += read
+        if (total > maxBytes) {
+            out.reset()
+            throw IllegalArgumentException("$label exceeds the maximum allowed size.")
+        }
+        out.write(buffer, 0, read)
+    }
+    return out.toByteArray()
+}
 
 /** Outer unencrypted `.kards` v2 header. Must NEVER contain region IDs, counts, or PII. */
 @Serializable
@@ -110,17 +168,78 @@ object RegionImportPlanner {
         )
     }
 
-    /** Filters incoming records for [selectedPackIds] and removes UUIDs already present locally. */
+    /**
+     * Filters incoming records for [selectedPackIds], drops reserved `legacy:` mirror IDs,
+     * rejects records whose `packId`/`qualifiedTypeId` disagree with the archive partition,
+     * and deduplicates IDs already present locally or repeated within the archive.
+     */
     fun filterRecordsForImport(
         payload: BackupV2Payload,
         selectedPackIds: Set<String>,
         existingRecordIds: Set<String>
     ): List<DocumentRecord> {
-        return payload.regions
-            .filterKeys { it in selectedPackIds }
-            .values
-            .flatten()
-            .filter { it.id !in existingRecordIds }
+        val seenIds = existingRecordIds.toMutableSet()
+        val result = mutableListOf<DocumentRecord>()
+        payload.regions.forEach { (regionPackId, records) ->
+            if (regionPackId !in selectedPackIds) return@forEach
+            records.forEach { record ->
+                if (record.id.startsWith("legacy:")) return@forEach
+                validateRecordForRegion(record, regionPackId)
+                if (seenIds.add(record.id)) {
+                    result.add(record)
+                }
+            }
+        }
+        return result
+    }
+
+    private fun validateRecordForRegion(record: DocumentRecord, regionPackId: String) {
+        require(regionPackId.isNotBlank() && !regionPackId.contains(':')) {
+            "Archive region packId is invalid."
+        }
+        require(record.id.isNotBlank()) { "Imported record id must not be blank." }
+        require(record.packId == regionPackId) {
+            "Imported record packId does not match its archive region."
+        }
+        val parts = record.qualifiedTypeId.split(':')
+        require(parts.size == 2 && parts[0] == record.packId && parts[1].isNotBlank()) {
+            "Imported record qualifiedTypeId does not match its packId."
+        }
+        validateImportedRecordPayloads(record)
+    }
+}
+
+/**
+ * Validates untrusted JSON payloads on an imported [DocumentRecord] before persistence.
+ * Rejects malformed or non-object `fieldsJson`, invalid `schemaSnapshotJson` (including bad
+ * regex/pipeline definitions or mismatched `qualifiedTypeId`), and category mismatches.
+ */
+internal fun validateImportedRecordPayloads(record: DocumentRecord) {
+    val fieldsElement = try {
+        Json.parseToJsonElement(record.fieldsJson)
+    } catch (e: SerializationException) {
+        throw IllegalArgumentException("Backup contains invalid document field data.", e)
+    } catch (e: IllegalArgumentException) {
+        throw IllegalArgumentException("Backup contains invalid document field data.", e)
+    }
+    require(fieldsElement is JsonObject) {
+        "Backup contains invalid document field data."
+    }
+
+    val snapshot = record.schemaSnapshotJson
+    if (!snapshot.isNullOrBlank()) {
+        val definition = try {
+            RegionPackParser.parseSchemaSnapshot(
+                packId = record.packId,
+                qualifiedTypeId = record.qualifiedTypeId,
+                rawJson = snapshot
+            )
+        } catch (e: PackValidationException) {
+            throw IllegalArgumentException("Backup contains an invalid document schema snapshot.", e)
+        }
+        require(definition.category == record.category) {
+            "Backup contains a document schema snapshot with a mismatched category."
+        }
     }
 }
 
@@ -158,8 +277,13 @@ object KardsBackupV2Codec {
         val zipBytes = ByteArrayOutputStream().use { baos ->
             ZipOutputStream(baos).use { zip ->
                 zip.putNextEntry(ZipEntry("data.json"))
-                zip.write(json.encodeToString(payload).encodeToByteArray())
-                zip.closeEntry()
+                val payloadBytes = json.encodeToString(payload).encodeToByteArray()
+                try {
+                    zip.write(payloadBytes)
+                } finally {
+                    payloadBytes.fill(0)
+                    zip.closeEntry()
+                }
                 images.forEach { (name, data) ->
                     zip.putNextEntry(ZipEntry("images/$name"))
                     zip.write(data)
@@ -171,10 +295,19 @@ object KardsBackupV2Codec {
 
         val salt = PasswordKdf.generateSalt()
         val iv = PasswordKdf.generateIv()
-        val key = PasswordKdf.deriveAesKey(passphrase, salt, iterations)
-        val cipher = Cipher.getInstance(PasswordKdf.CIPHER_TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(PasswordKdf.GCM_TAG_LENGTH_BITS, iv))
-        val ciphertext = cipher.doFinal(zipBytes)
+        val keyBytes = PasswordKdf.deriveAesKeyBytes(passphrase, salt, iterations)
+        val ciphertext = try {
+            val cipher = Cipher.getInstance(PasswordKdf.CIPHER_TRANSFORMATION)
+            cipher.init(
+                Cipher.ENCRYPT_MODE,
+                SecretKeySpec(keyBytes, "AES"),
+                GCMParameterSpec(PasswordKdf.GCM_TAG_LENGTH_BITS, iv)
+            )
+            cipher.doFinal(zipBytes)
+        } finally {
+            keyBytes.fill(0)
+            zipBytes.fill(0)
+        }
 
         val header = BackupEnvelopeHeader(
             iterations = iterations,
@@ -195,10 +328,14 @@ object KardsBackupV2Codec {
     fun decodeInMemory(bytes: ByteArray, passphrase: String): DecryptedBackupV2 {
         require(isV2(bytes)) { "Input is not a valid .kards v2 archive" }
         require(passphrase.isNotEmpty()) { "Backup passphrase must not be empty" }
+        require(bytes.size <= BackupLimits.MAX_ARCHIVE_BYTES) {
+            "Backup archive exceeds the maximum allowed size."
+        }
         val headerLen = ByteBuffer.wrap(bytes, MAGIC.size, 4).int
         val headerStart = MAGIC.size + 4
+        require(headerLen in 1..BackupLimits.MAX_HEADER_BYTES) { "Corrupt .kards v2 header length" }
         val headerEnd = headerStart + headerLen
-        require(headerLen > 0 && headerEnd <= bytes.size) { "Corrupt .kards v2 header length" }
+        require(headerEnd <= bytes.size) { "Corrupt .kards v2 header length" }
 
         val header = json.decodeFromString<BackupEnvelopeHeader>(
             bytes.copyOfRange(headerStart, headerEnd).decodeToString()
@@ -207,35 +344,117 @@ object KardsBackupV2Codec {
         val salt = Base64.getDecoder().decode(header.saltBase64)
         val iv = Base64.getDecoder().decode(header.ivBase64)
         PasswordKdf.validateSaltAndIv(salt, iv)
+        require(bytes.size - headerEnd >= PasswordKdf.GCM_TAG_LENGTH_BITS / 8) {
+            "Corrupt .kards v2 archive payload."
+        }
         val ciphertext = bytes.copyOfRange(headerEnd, bytes.size)
 
-        val key = PasswordKdf.deriveAesKey(passphrase, salt, header.iterations)
-        val cipher = Cipher.getInstance(PasswordKdf.CIPHER_TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(PasswordKdf.GCM_TAG_LENGTH_BITS, iv))
-        val plainZip = cipher.doFinal(ciphertext)
-
-        var payload: BackupV2Payload? = null
-        val images = linkedMapOf<String, ByteArray>()
-        ZipInputStream(ByteArrayInputStream(plainZip)).use { zip ->
-            var entry = zip.nextEntry
-            while (entry != null) {
-                val entryBytes = zip.readBytes()
-                when {
-                    entry.name == "data.json" -> {
-                        payload = json.decodeFromString<BackupV2Payload>(entryBytes.decodeToString())
-                    }
-                    entry.name.startsWith("images/") && !entry.isDirectory -> {
-                        images[entry.name.removePrefix("images/")] = entryBytes
-                    }
-                }
-                zip.closeEntry()
-                entry = zip.nextEntry
-            }
+        val keyBytes = PasswordKdf.deriveAesKeyBytes(passphrase, salt, header.iterations)
+        val plainZip = try {
+            val cipher = Cipher.getInstance(PasswordKdf.CIPHER_TRANSFORMATION)
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                SecretKeySpec(keyBytes, "AES"),
+                GCMParameterSpec(PasswordKdf.GCM_TAG_LENGTH_BITS, iv)
+            )
+            cipher.doFinal(ciphertext)
+        } finally {
+            keyBytes.fill(0)
+            ciphertext.fill(0)
+            salt.fill(0)
+            iv.fill(0)
         }
-        return DecryptedBackupV2(
-            payload = payload ?: throw IllegalArgumentException("Missing data.json in .kards v2 archive"),
-            images = images
-        )
+
+        return try {
+            decodeV2ZipPayload(plainZip)
+        } finally {
+            plainZip.fill(0)
+        }
+    }
+
+    /**
+     * Parses the decrypted v2 ZIP payload with strict limits, duplicate-image rejection,
+     * and zeroization of transient plaintext buffers.
+     */
+    internal fun decodeV2ZipPayload(
+        plainZip: ByteArray,
+        maxEntryBytes: Int = BackupLimits.MAX_ENTRY_BYTES,
+        maxTotalBytes: Int = BackupLimits.MAX_TOTAL_UNCOMPRESSED_BYTES,
+        maxImageCount: Int = BackupLimits.MAX_IMAGE_COUNT
+    ): DecryptedBackupV2 {
+        var payload: BackupV2Payload? = null
+        var seenDataJson = false
+        val images = linkedMapOf<String, ByteArray>()
+        var totalBytes = 0
+        try {
+            ZipInputStream(ByteArrayInputStream(plainZip)).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    if (entry.isDirectory) {
+                        zip.closeEntry()
+                        entry = zip.nextEntry
+                        continue
+                    }
+                    val entryName = entry.name
+                    val isData = entryName == "data.json"
+                    val isImage = entryName.startsWith("images/")
+                    if (!isData && !isImage) {
+                        zip.closeEntry()
+                        entry = zip.nextEntry
+                        continue
+                    }
+                    val remainingTotal = maxTotalBytes - totalBytes
+                    require(remainingTotal > 0) {
+                        "Backup archive exceeds the maximum total uncompressed size."
+                    }
+                    val allowed = minOf(maxEntryBytes, remainingTotal)
+                    val entryBytes = zip.readEntryBytesLimited(
+                        maxBytes = allowed,
+                        label = if (isData) "Backup metadata entry" else "Backup image entry"
+                    )
+                    totalBytes += entryBytes.size
+                    if (isData) {
+                        if (seenDataJson) {
+                            entryBytes.fill(0)
+                            throw IllegalArgumentException("Duplicate data.json entry in backup archive.")
+                        }
+                        seenDataJson = true
+                        try {
+                            payload = json.decodeFromString<BackupV2Payload>(entryBytes.decodeToString())
+                        } finally {
+                            entryBytes.fill(0)
+                        }
+                    } else {
+                        val imageName = entryName.removePrefix("images/")
+                        require(
+                            imageName.isNotBlank() &&
+                                imageName != "." &&
+                                imageName != ".." &&
+                                !imageName.contains('/') &&
+                                !imageName.contains('\\') &&
+                                !imageName.contains("..")
+                        ) { "Invalid image entry name in backup archive." }
+                        require(images.size < maxImageCount) {
+                            "Backup archive contains too many image entries."
+                        }
+                        require(imageName !in images) {
+                            "Duplicate image entry name in backup archive."
+                        }
+                        images[imageName] = entryBytes
+                    }
+                    zip.closeEntry()
+                    entry = zip.nextEntry
+                }
+            }
+        } catch (e: Throwable) {
+            images.values.forEach { it.fill(0) }
+            throw e
+        }
+        if (payload == null) {
+            images.values.forEach { it.fill(0) }
+            throw IllegalArgumentException("Missing data.json in .kards v2 archive")
+        }
+        return DecryptedBackupV2(payload = payload!!, images = images)
     }
 
     private fun validateHeader(header: BackupEnvelopeHeader) {

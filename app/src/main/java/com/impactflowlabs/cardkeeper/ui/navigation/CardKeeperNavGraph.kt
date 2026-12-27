@@ -185,6 +185,9 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                                 }
                         route?.let { navController.navigate(it) }
                     },
+                    onDocumentResultClick = { recordId ->
+                        navController.navigate("view_document/${android.net.Uri.encode(recordId)}")
+                    },
                     viewModel = searchViewModel
             )
         }
@@ -367,6 +370,8 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                     try {
                         Toast.makeText(context, "Backing up before disabling...", Toast.LENGTH_SHORT).show()
                         val app = context.applicationContext as CardKeeperApplication
+                        // Full v1 backup includes legacy repositories plus non-legacy dynamic records,
+                        // so a backup-before-disable can restore every card in the app.
                         val result = app.container.backupManager.exportData(password, uri)
                         val nonEmpty = result.isSuccess && isBackupOutputNonEmpty(context, uri)
                         if (nonEmpty) {

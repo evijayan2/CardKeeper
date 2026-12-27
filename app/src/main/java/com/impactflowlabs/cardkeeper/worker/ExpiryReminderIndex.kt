@@ -1,6 +1,8 @@
 package com.impactflowlabs.cardkeeper.worker
 
 import android.content.Context
+import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -19,7 +21,8 @@ data class ExpiryIndexEntry(
     val packId: String,
     val displayLabel: String,
     val expiryEpochMs: Long,
-    val reminderDays: List<Int> = DEFAULT_REMINDER_DAYS
+    val reminderDays: List<Int> = DEFAULT_REMINDER_DAYS,
+    val hasCustomReminderDays: Boolean = false
 ) {
     companion object {
         val DEFAULT_REMINDER_DAYS: List<Int> = listOf(30, 7, 1, 0)
@@ -38,7 +41,8 @@ object ExpiryReminderEvaluator {
     fun evaluate(
         entries: List<ExpiryIndexEntry>,
         today: LocalDate,
-        badgeThresholdDays: Long = 30L
+        badgeThresholdDays: Long = 30L,
+        globalReminderDays: List<Int>? = null
     ): ExpiryEvaluation {
         val dueMessages = mutableListOf<String>()
         var badgeCount = 0
@@ -52,7 +56,12 @@ object ExpiryReminderEvaluator {
             if (daysRemaining in 0..badgeThresholdDays) {
                 badgeCount++
             }
-            if (daysRemaining.toInt() in entry.reminderDays) {
+            val effectiveReminderDays = if (entry.hasCustomReminderDays || globalReminderDays == null) {
+                entry.reminderDays
+            } else {
+                globalReminderDays
+            }
+            if (daysRemaining.toInt() in effectiveReminderDays) {
                 val safeLabel = entry.displayLabel.trim().ifBlank { "Document" }
                 val message = when (daysRemaining) {
                     0L -> "$safeLabel expires TODAY"
@@ -64,6 +73,54 @@ object ExpiryReminderEvaluator {
         }
         return ExpiryEvaluation(dueMessages = dueMessages, badgeCount = badgeCount)
     }
+}
+
+/**
+ * Derives a strictly zero-PII [ExpiryIndexEntry] for [record], or `null` when it has no expiry timestamp.
+ * Uses only the document type label (from [overrideDisplayLabel], `schemaSnapshotJson.displayName`,
+ * or formatted `qualifiedTypeId` slug) — NEVER `record.displayTitle` or any field values.
+ */
+fun buildZeroPiiExpiryEntry(
+    record: DocumentRecord,
+    overrideDisplayLabel: String? = null
+): ExpiryIndexEntry? {
+    val expiryEpochMs = record.expiryEpochMs ?: return null
+    val json = Json { ignoreUnknownKeys = true }
+    val snapshotLabel = record.schemaSnapshotJson
+        ?.takeIf { it.isNotBlank() }
+        ?.let { raw ->
+            runCatching {
+                val definition = RegionPackParser.parseSchemaSnapshot(
+                    packId = record.packId,
+                    qualifiedTypeId = record.qualifiedTypeId,
+                    rawJson = raw
+                )
+                definition.displayName.takeIf { definition.category == record.category }
+            }.getOrNull()
+        }
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+    val slugLabel = record.qualifiedTypeId
+        .substringAfter(':')
+        .split('_')
+        .filter { it.isNotBlank() }
+        .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
+        .ifBlank { "Document" }
+    val safeLabel = overrideDisplayLabel?.trim()?.takeIf { it.isNotEmpty() }
+        ?: snapshotLabel
+        ?: slugLabel
+    val customReminderDays = record.reminderDaysJson
+        ?.takeIf { it.isNotBlank() }
+        ?.let { raw -> runCatching { json.decodeFromString<List<Int>>(raw) }.getOrNull() }
+        ?.takeIf { it.isNotEmpty() }
+    return ExpiryIndexEntry(
+        documentId = record.id,
+        packId = record.packId,
+        displayLabel = safeLabel,
+        expiryEpochMs = expiryEpochMs,
+        reminderDays = customReminderDays ?: ExpiryIndexEntry.DEFAULT_REMINDER_DAYS,
+        hasCustomReminderDays = customReminderDays != null
+    )
 }
 
 /**
@@ -94,6 +151,15 @@ class ExpiryIndexStore(context: Context) {
 
     fun removeByPackId(packId: String) {
         save(getAll().filterNot { it.packId == packId })
+    }
+
+    fun clear() {
+        prefs.edit().remove(KEY_ENTRIES).apply()
+    }
+
+    /** Replaces the entire zero-PII expiry index (used for atomic restore rollback). */
+    internal fun replaceAll(entries: List<ExpiryIndexEntry>) {
+        save(entries)
     }
 
     private fun save(entries: List<ExpiryIndexEntry>) {

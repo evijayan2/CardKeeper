@@ -9,8 +9,10 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.impactflowlabs.cardkeeper.data.model.BackupPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private const val USER_PREFERENCES_NAME = "user_preferences"
@@ -252,5 +254,56 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
                 preferences[PreferencesKeys.PACK_HEALTH_ENTRIES_JSON] = json
             }
         }
+    }
+
+    /** Snapshots effective app settings (excluding device-local pack state) for encrypted backups. */
+    suspend fun exportPreferences(): BackupPreferences {
+        val preferences = dataStore.data
+            .catch { exception ->
+                if (exception is IOException) emit(emptyPreferences()) else throw exception
+            }
+            .first()
+        return BackupPreferences(
+            themeMode = preferences[PreferencesKeys.THEME_MODE] ?: "SYSTEM",
+            dateFormat = preferences[PreferencesKeys.DATE_FORMAT] ?: "DEFAULT",
+            notificationsEnabled = preferences[PreferencesKeys.NOTIFICATIONS_ENABLED] ?: true,
+            reminder1Days = preferences[PreferencesKeys.REMINDER_1_DAYS] ?: 21,
+            reminder2Days = preferences[PreferencesKeys.REMINDER_2_DAYS] ?: 11,
+            reminder3Days = preferences[PreferencesKeys.REMINDER_3_DAYS] ?: 1,
+            autoLockTimeout = preferences[PreferencesKeys.AUTO_LOCK_TIMEOUT] ?: 1
+        )
+    }
+
+    /** Restores validated settings from a backup archive atomically; ignores null or invalid fields. */
+    suspend fun restorePreferences(backup: BackupPreferences) {
+        dataStore.edit { preferences ->
+            backup.themeMode?.takeIf { it in VALID_THEME_MODES }?.let {
+                preferences[PreferencesKeys.THEME_MODE] = it
+            }
+            backup.dateFormat?.takeIf { it in VALID_DATE_FORMATS }?.let {
+                preferences[PreferencesKeys.DATE_FORMAT] = it
+            }
+            backup.notificationsEnabled?.let {
+                preferences[PreferencesKeys.NOTIFICATIONS_ENABLED] = it
+            }
+            backup.reminder1Days?.takeIf { it >= 0 }?.let {
+                preferences[PreferencesKeys.REMINDER_1_DAYS] = it
+            }
+            backup.reminder2Days?.takeIf { it >= 0 }?.let {
+                preferences[PreferencesKeys.REMINDER_2_DAYS] = it
+            }
+            backup.reminder3Days?.takeIf { it >= 0 }?.let {
+                preferences[PreferencesKeys.REMINDER_3_DAYS] = it
+            }
+            backup.autoLockTimeout?.takeIf { it in VALID_AUTO_LOCK_TIMEOUTS }?.let {
+                preferences[PreferencesKeys.AUTO_LOCK_TIMEOUT] = it
+            }
+        }
+    }
+
+    private companion object {
+        val VALID_THEME_MODES = setOf("SYSTEM", "LIGHT", "DARK")
+        val VALID_DATE_FORMATS = setOf("DEFAULT", "SYSTEM", "CUSTOM")
+        val VALID_AUTO_LOCK_TIMEOUTS = setOf(-1, 0, 1, 5, 15)
     }
 }

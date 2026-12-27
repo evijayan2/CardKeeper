@@ -2,9 +2,92 @@ package com.impactflowlabs.cardkeeper.data.backup
 
 import com.google.common.truth.Truth.assertThat
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.zip.CRC32
 import javax.crypto.AEADBadTagException
+
+/**
+ * Builds a minimal STORED-entry ZIP stream without a central directory. `ZipOutputStream`
+ * refuses duplicate entry names itself, so this helper is needed to exercise parser hardening
+ * against duplicate `data.json` / image entries.
+ */
+internal fun buildRawStoredZip(entries: List<Pair<String, ByteArray>>): ByteArray {
+    val out = ByteArrayOutputStream()
+    var offset = 0
+    fun writeInt(value: Int) {
+        out.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(value).array())
+    }
+    fun writeShort(value: Int) {
+        out.write(ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN).putShort(value.toShort()).array())
+    }
+    val central = ByteArrayOutputStream()
+    fun writeCentralInt(value: Int) {
+        central.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(value).array())
+    }
+    fun writeCentralShort(value: Int) {
+        central.write(ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN).putShort(value.toShort()).array())
+    }
+    val records = mutableListOf<Triple<ByteArray, ByteArray, Int>>()
+    entries.forEach { (name, data) ->
+        val nameBytes = name.toByteArray(Charsets.UTF_8)
+        val crc = CRC32().apply { update(data) }.value.toInt()
+        val localHeaderOffset = offset
+        writeInt(0x04034b50)
+        writeShort(20)
+        writeShort(0)
+        writeShort(0)
+        writeShort(0)
+        writeShort(0)
+        writeInt(crc)
+        writeInt(data.size)
+        writeInt(data.size)
+        writeShort(nameBytes.size)
+        writeShort(0)
+        out.write(nameBytes)
+        out.write(data)
+        offset = out.size()
+        records.add(Triple(nameBytes, data, localHeaderOffset))
+    }
+    val centralOffset = out.size()
+    records.forEach { (nameBytes, data, localHeaderOffset) ->
+        val crc = CRC32().apply { update(data) }.value.toInt()
+        writeCentralInt(0x02014b50)
+        writeCentralShort(20)
+        writeCentralShort(20)
+        writeCentralShort(0)
+        writeCentralShort(0)
+        writeCentralShort(0)
+        writeCentralShort(0)
+        writeCentralInt(crc)
+        writeCentralInt(data.size)
+        writeCentralInt(data.size)
+        writeCentralShort(nameBytes.size)
+        writeCentralShort(0)
+        writeCentralShort(0)
+        writeCentralShort(0)
+        writeCentralShort(0)
+        writeCentralInt(0)
+        writeCentralInt(localHeaderOffset)
+        central.write(nameBytes)
+    }
+    val centralBytes = central.toByteArray()
+    out.write(centralBytes)
+    writeInt(0x06054b50)
+    writeShort(0)
+    writeShort(0)
+    writeShort(records.size)
+    writeShort(records.size)
+    writeInt(centralBytes.size)
+    writeInt(centralOffset)
+    writeShort(0)
+    return out.toByteArray()
+}
 
 class KardsBackupV2Test {
 
@@ -107,6 +190,135 @@ class KardsBackupV2Test {
             existingRecordIds = setOf("uuid-global-1")
         )
         assertThat(imported.map { it.id }).containsExactly("uuid-in-1")
+    }
+
+    @Test
+    fun `RegionImportPlanner drops legacy IDs and rejects mismatched pack or type records`() {
+        val payload = BackupV2Payload(
+            createdAtEpochMs = 1L,
+            regions = mapOf(
+                "in" to listOf(
+                    indiaAadhaar.copy(id = "legacy:identity:7"),
+                    indiaAadhaar.copy(id = "uuid-in-2")
+                )
+            )
+        )
+
+        val imported = RegionImportPlanner.filterRecordsForImport(
+            payload = payload,
+            selectedPackIds = setOf("in"),
+            existingRecordIds = emptySet()
+        )
+        assertThat(imported.map { it.id }).containsExactly("uuid-in-2")
+
+        assertThrows<IllegalArgumentException> {
+            RegionImportPlanner.filterRecordsForImport(
+                payload = BackupV2Payload(
+                    createdAtEpochMs = 1L,
+                    regions = mapOf(
+                        "in" to listOf(indiaAadhaar.copy(id = "uuid-bad-pack", packId = "us"))
+                    )
+                ),
+                selectedPackIds = setOf("in"),
+                existingRecordIds = emptySet()
+            )
+        }
+        assertThrows<IllegalArgumentException> {
+            RegionImportPlanner.filterRecordsForImport(
+                payload = BackupV2Payload(
+                    createdAtEpochMs = 1L,
+                    regions = mapOf(
+                        "in" to listOf(indiaAadhaar.copy(id = "uuid-bad-type", qualifiedTypeId = "in"))
+                    )
+                ),
+                selectedPackIds = setOf("in"),
+                existingRecordIds = emptySet()
+            )
+        }
+    }
+
+    @Test
+    fun `decodeV2ZipPayload rejects duplicate archive entries, oversized entries, and excess image counts`() {
+        val payloadJson = Json.encodeToString(
+            BackupV2Payload(
+                createdAtEpochMs = 1L,
+                regions = mapOf("global" to listOf(globalCard))
+            )
+        ).encodeToByteArray()
+        val valid = buildRawStoredZip(
+            listOf(
+                "data.json" to payloadJson,
+                "images/front.jpg" to ByteArray(64) { 1 }
+            )
+        )
+        val decoded = KardsBackupV2Codec.decodeV2ZipPayload(valid)
+        assertThat(decoded.images.keys).containsExactly("front.jpg")
+        assertThat(decoded.payload.regions.keys).containsExactly("global")
+
+        assertThrows<IllegalArgumentException> {
+            KardsBackupV2Codec.decodeV2ZipPayload(
+                buildRawStoredZip(
+                    listOf(
+                        "data.json" to payloadJson,
+                        "images/front.jpg" to ByteArray(4)
+                    )
+                ),
+                maxEntryBytes = 8
+            )
+        }
+        assertThrows<IllegalArgumentException> {
+            KardsBackupV2Codec.decodeV2ZipPayload(
+                buildRawStoredZip(
+                    listOf(
+                        "data.json" to payloadJson,
+                        "images/front.jpg" to ByteArray(64)
+                    )
+                ),
+                maxTotalBytes = payloadJson.size + 32
+            )
+        }
+        assertThrows<IllegalArgumentException> {
+            KardsBackupV2Codec.decodeV2ZipPayload(
+                buildRawStoredZip(
+                    listOf(
+                        "data.json" to payloadJson,
+                        "images/front.jpg" to ByteArray(4),
+                        "images/front.jpg" to ByteArray(5)
+                    )
+                )
+            )
+        }
+        assertThrows<IllegalArgumentException> {
+            KardsBackupV2Codec.decodeV2ZipPayload(
+                buildRawStoredZip(
+                    listOf(
+                        "data.json" to payloadJson,
+                        "images/../evil.jpg" to ByteArray(4)
+                    )
+                )
+            )
+        }
+        assertThrows<IllegalArgumentException> {
+            KardsBackupV2Codec.decodeV2ZipPayload(
+                buildRawStoredZip(
+                    listOf(
+                        "data.json" to payloadJson,
+                        "data.json" to payloadJson
+                    )
+                )
+            )
+        }
+        assertThrows<IllegalArgumentException> {
+            KardsBackupV2Codec.decodeV2ZipPayload(
+                buildRawStoredZip(
+                    listOf(
+                        "data.json" to payloadJson,
+                        "images/front.jpg" to ByteArray(4)
+                    )
+                ),
+                maxImageCount = 0
+            )
+        }
     }
 
     @Test

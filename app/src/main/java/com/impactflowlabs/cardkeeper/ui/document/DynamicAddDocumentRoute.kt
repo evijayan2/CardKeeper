@@ -28,8 +28,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,14 +57,28 @@ import com.impactflowlabs.cardkeeper.ui.common.parseOrganizationTagsInput
 import com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScanMode
 import com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScannerScreen
 import com.impactflowlabs.cardkeeper.ui.scanner.DocumentCameraCaptureScreen
+import com.impactflowlabs.cardkeeper.ui.viewmodel.parseExpiryDate
+import com.impactflowlabs.cardkeeper.util.VaultWriteLock
+import com.impactflowlabs.cardkeeper.util.allImageRefs
+import com.impactflowlabs.cardkeeper.util.appCardImagesDirectory
+import com.impactflowlabs.cardkeeper.util.canonicalImageKey
+import com.impactflowlabs.cardkeeper.util.deleteOwnedImageIfUnreferenced
 import com.impactflowlabs.cardkeeper.util.saveImageToInternalStorage
+import com.impactflowlabs.cardkeeper.worker.ExpiryIndexEntry
+import com.impactflowlabs.cardkeeper.worker.ExpiryIndexStore
+import com.impactflowlabs.cardkeeper.worker.buildZeroPiiExpiryEntry
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import java.io.File
 import java.util.Locale
 import java.util.UUID
 
@@ -92,14 +108,36 @@ fun DynamicAddDocumentRoute(
     }
     val repository = container?.documentRecordRepository
     val packId = remember(qualifiedTypeId) { qualifiedTypeId.substringBefore(':', "") }
-
-    val docType = remember(context, packId, qualifiedTypeId) {
-        if (packId.isBlank()) null
-        else loadBundledPackRegistry(context, setOf(packId))?.getDocumentType(qualifiedTypeId)
-    }
     val existingRecord = remember(repository, recordId) {
         recordId?.takeIf { it.isNotBlank() }?.let { repository?.getById(it) }
     }
+
+    val docTypeState by produceState<Pair<Boolean, ResolvedDocumentType?>>(
+        initialValue = true to null,
+        context,
+        packId,
+        qualifiedTypeId,
+        existingRecord?.id,
+        existingRecord?.schemaSnapshotJson,
+        existingRecord?.category
+    ) {
+        value = if (packId.isBlank()) {
+            false to null
+        } else {
+            val loaded = withContext(Dispatchers.IO) {
+                loadBundledPackRegistry(context.applicationContext, setOf(packId))
+                    ?.getDocumentType(qualifiedTypeId)
+                    ?: existingRecord
+                        ?.takeIf { it.packId == packId && it.qualifiedTypeId == qualifiedTypeId }
+                        ?.let { decodeSchemaSnapshot(it) }
+            }
+            false to loaded
+        }
+    }
+    val isSchemaLoading = docTypeState.first
+    val docType = docTypeState.second
+    val imageDirectory = remember(context) { appCardImagesDirectory(context) }
+    var sessionCreatedImages by remember(existingRecord?.id) { mutableStateOf<Set<String>>(emptySet()) }
 
     var fieldValues by remember(existingRecord?.id) {
         mutableStateOf(
@@ -136,6 +174,38 @@ fun DynamicAddDocumentRoute(
         onDispose { dynamicScanner.close() }
     }
 
+    val latestSessionCreatedImages by rememberUpdatedState(sessionCreatedImages)
+    val latestRepository by rememberUpdatedState(repository)
+    val latestVaultWriteLock by rememberUpdatedState(container?.vaultWriteLock)
+    val latestImageDirectory by rememberUpdatedState(imageDirectory)
+    val cleanupSessionImages: () -> Unit = {
+        val paths = latestSessionCreatedImages
+        if (paths.isNotEmpty()) {
+            sessionCreatedImages = emptySet()
+            val repo = latestRepository
+            val lock = latestVaultWriteLock
+            val dir = latestImageDirectory
+            // Dispatch outside the composable scope so onDispose cancels neither DB lookup nor
+            // file cleanup, and serialize with vaultWriteLock so an in-flight save wins cleanly.
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                cleanupUnpersistedSessionImages(
+                    sessionPaths = paths,
+                    imageDirectory = dir,
+                    vaultWriteLock = lock,
+                    loadReferencedPaths = {
+                        val activeRepo = repo
+                            ?: throw IllegalStateException("Document repository unavailable for image cleanup")
+                        activeRepo.getAll().flatMap { it.allImageRefs() }.toSet()
+                    }
+                )
+            }
+        }
+    }
+    val latestCleanupSessionImages by rememberUpdatedState(cleanupSessionImages)
+    DisposableEffect(existingRecord?.id) {
+        onDispose { latestCleanupSessionImages() }
+    }
+
     val scannerOptions = remember {
         GmsDocumentScannerOptions.Builder()
             .setGalleryImportAllowed(true)
@@ -154,9 +224,24 @@ fun DynamicAddDocumentRoute(
                 val path = withContext(Dispatchers.IO) {
                     saveImageToInternalStorage(context, bitmap, "doc_${System.currentTimeMillis()}")
                 }
+                sessionCreatedImages = sessionCreatedImages + path
                 when (target) {
-                    DynamicCaptureTarget.FRONT -> frontImagePath = path
-                    DynamicCaptureTarget.BACK -> backImagePath = path
+                    DynamicCaptureTarget.FRONT -> {
+                        val previous = frontImagePath
+                        frontImagePath = path
+                        if (previous != path) {
+                            discardUnpersistedSessionImage(previous, existingRecord, imageDirectory)
+                            previous?.let { sessionCreatedImages = sessionCreatedImages - it }
+                        }
+                    }
+                    DynamicCaptureTarget.BACK -> {
+                        val previous = backImagePath
+                        backImagePath = path
+                        if (previous != path) {
+                            discardUnpersistedSessionImage(previous, existingRecord, imageDirectory)
+                            previous?.let { sessionCreatedImages = sessionCreatedImages - it }
+                        }
+                    }
                     DynamicCaptureTarget.EXTRA -> {
                         extraImagePaths = extraImagePaths + path
                         return@launch
@@ -291,6 +376,15 @@ fun DynamicAddDocumentRoute(
         val normalizedFolder = organizationFolder.trim().takeIf { it.isNotEmpty() }
         val normalizedTags = parseOrganizationTagsInput(organizationTagsText)
         val encodedTags = normalizedTags.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) }
+        val expiryEpochMs = extractExpiryEpochMs(targetType, fieldValues)
+        val reminderDaysJson = if (expiryEpochMs != null) {
+            existingRecord?.reminderDaysJson?.takeIf { it.isNotBlank() }
+                ?: Json.encodeToString(ExpiryIndexEntry.DEFAULT_REMINDER_DAYS)
+        } else {
+            null
+        }
+        val schemaSnapshotJson = encodeSchemaSnapshot(targetType)
+            ?: existingRecord?.schemaSnapshotJson
         val record = DocumentRecord(
             id = existingRecord?.id ?: "doc:${UUID.randomUUID()}",
             profileId = existingRecord?.profileId ?: DocumentRecord.DEFAULT_PROFILE_ID,
@@ -304,13 +398,44 @@ fun DynamicAddDocumentRoute(
             extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(extraImagePaths),
             barcodePayload = barcodePayload,
             barcodeFormat = barcodeFormat,
+            expiryEpochMs = expiryEpochMs,
+            reminderDaysJson = reminderDaysJson,
+            schemaSnapshotJson = schemaSnapshotJson,
             folderName = normalizedFolder,
             tagsJson = encodedTags,
             createdAt = existingRecord?.createdAt ?: now,
             updatedAt = now
         )
+        val safeTypeLabel = targetType.localizedDisplayName(localeTag)
         scope.launch {
-            withContext(Dispatchers.IO) { repo.upsert(record) }
+            withContext(Dispatchers.IO) {
+                val saveBlock: suspend () -> Unit = {
+                    repo.upsert(record)
+                    val remainingRefs = repo.getAll()
+                        .flatMap { it.allImageRefs() }
+                        .mapTo(mutableSetOf()) { canonicalImageKey(it, imageDirectory) }
+                    obsoleteDocumentImagePaths(existingRecord, record).forEach { path ->
+                        deleteOwnedImageIfUnreferenced(path, imageDirectory, remainingRefs)
+                    }
+                    runCatching {
+                        val expiryStore = ExpiryIndexStore(context)
+                        val expiryEntry = buildZeroPiiExpiryEntry(record, overrideDisplayLabel = safeTypeLabel)
+                        if (expiryEntry != null) {
+                            expiryStore.upsert(expiryEntry)
+                        } else {
+                            expiryStore.removeByDocumentId(record.id)
+                        }
+                    }.onFailure { err ->
+                        android.util.Log.w(
+                            TAG,
+                            "Expiry index update failed: ${err.javaClass.simpleName}"
+                        )
+                    }
+                }
+                val lock = container?.vaultWriteLock
+                if (lock != null) lock.runExclusively(saveBlock) else saveBlock()
+            }
+            sessionCreatedImages = emptySet()
             navigateBack(homeTabIndexForCategory(targetType.definition.category))
         }
     }
@@ -324,7 +449,10 @@ fun DynamicAddDocumentRoute(
                         Text(docType?.localizedDisplayName(localeTag)?.let { "$verb $it" } ?: "$verb Document")
                     },
                     navigationIcon = {
-                        IconButton(onClick = { navigateBack(null) }) {
+                        IconButton(onClick = {
+                            cleanupSessionImages()
+                            navigateBack(null)
+                        }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
                     },
@@ -340,7 +468,14 @@ fun DynamicAddDocumentRoute(
             },
             snackbarHost = { SnackbarHost(snackbarHostState) }
         ) { padding ->
-            if (docType == null) {
+            if (isSchemaLoading) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator()
+                }
+            } else if (docType == null) {
                 Box(
                     modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
                     contentAlignment = Alignment.Center
@@ -375,7 +510,11 @@ fun DynamicAddDocumentRoute(
                     backImagePath = backImagePath,
                     extraImagePaths = extraImagePaths,
                     onScanExtraPage = { launchScan(DynamicCaptureTarget.EXTRA) },
-                    onRemoveExtraPage = { path -> extraImagePaths = extraImagePaths.filterNot { it == path } },
+                    onRemoveExtraPage = { path ->
+                        extraImagePaths = extraImagePaths.filterNot { it == path }
+                        discardUnpersistedSessionImage(path, existingRecord, imageDirectory)
+                        sessionCreatedImages = sessionCreatedImages - path
+                    },
                     isScanning = isScanning,
                     isEditing = existingRecord != null,
                     validationErrors = validationErrors,
@@ -484,3 +623,96 @@ private fun buildDisplayTitle(
         ?.let { fieldValues[it.key]?.trim() }
     return if (!labelValue.isNullOrBlank()) "$typeLabel ($labelValue)" else typeLabel
 }
+
+/**
+ * Extracts UTC start-of-day epoch milliseconds from the first declarative expiry date field
+ * declared by [docType]. Expiry fields are identified by `inputType == "date"` plus a key
+ * containing `expir` or a common validity suffix (`valid_until`, `valid_till`, `valid_to`,
+ * `valid_through`); custom templates should prefer explicit `expiry` naming.
+ * Returns `null` when no expiry field exists or the value is unparseable.
+ */
+internal fun extractExpiryEpochMs(
+    docType: ResolvedDocumentType,
+    fieldValues: Map<String, String>
+): Long? {
+    val expiryField = docType.definition.fields.firstOrNull { field ->
+        field.inputType == "date" && isExpiryFieldKey(field.key)
+    } ?: return null
+    val rawValue = fieldValues[expiryField.key]?.takeIf { it.isNotBlank() } ?: return null
+    val parsed = parseExpiryDate(rawValue) ?: return null
+    return parsed.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+}
+
+private val EXPIRY_FIELD_KEY_HINTS = listOf("expir", "valid_until", "valid_till", "valid_to", "valid_through")
+
+internal fun isExpiryFieldKey(key: String): Boolean =
+    EXPIRY_FIELD_KEY_HINTS.any { hint -> key.contains(hint, ignoreCase = true) }
+
+/** Returns all front, back, and multipage extra image refs persisted on [record]. */
+internal fun documentImageRefs(record: DocumentRecord): Set<String> = buildSet {
+    record.frontImageRef?.takeIf { it.isNotBlank() }?.let(::add)
+    record.backImageRef?.takeIf { it.isNotBlank() }?.let(::add)
+    addAll(record.extraImageRefs())
+}
+
+/** Returns previously persisted image refs that are no longer referenced by [updated]. */
+internal fun obsoleteDocumentImagePaths(
+    existing: DocumentRecord?,
+    updated: DocumentRecord
+): List<String> {
+    if (existing == null) return emptyList()
+    return (documentImageRefs(existing) - documentImageRefs(updated)).toList()
+}
+
+/**
+ * Deletes an in-session replacement image that was never persisted to the database.
+ * Restricted to the app's private `card_images` directory and reference-checked.
+ */
+internal fun discardUnpersistedSessionImage(
+    path: String?,
+    existing: DocumentRecord?,
+    imageDirectory: File
+) {
+    if (path.isNullOrBlank()) return
+    val persistedRefs = existing?.allImageRefs().orEmpty()
+        .mapTo(mutableSetOf()) { canonicalImageKey(it, imageDirectory) }
+    deleteOwnedImageIfUnreferenced(path, imageDirectory, persistedRefs)
+}
+
+/**
+ * Deletes every path in [sessionPaths] that resides inside [imageDirectory] and is not
+ * currently referenced by any persisted record. Serialized through [vaultWriteLock] when
+ * available so cleanup on back/dispose cannot race with an in-flight save or restore.
+ */
+internal suspend fun cleanupUnpersistedSessionImages(
+    sessionPaths: Set<String>,
+    imageDirectory: File,
+    vaultWriteLock: VaultWriteLock? = null,
+    loadReferencedPaths: suspend () -> Set<String>
+): Int {
+    if (sessionPaths.isEmpty()) return 0
+    val block: suspend () -> Int = {
+        val loaded = try {
+            loadReferencedPaths()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Fail closed: never delete images if persisted references cannot be loaded.
+            null
+        }
+        if (loaded == null) {
+            0
+        } else {
+            val referenced = loaded
+                .mapTo(mutableSetOf()) { canonicalImageKey(it, imageDirectory) }
+            sessionPaths.count { path ->
+                deleteOwnedImageIfUnreferenced(path, imageDirectory, referenced)
+            }
+        }
+    }
+    return if (vaultWriteLock != null) vaultWriteLock.runExclusively(block) else block()
+}
+
+/** Serializes the document type definition as a self-contained schema snapshot for future rendering. */
+internal fun encodeSchemaSnapshot(docType: ResolvedDocumentType): String? =
+    runCatching { Json.encodeToString(docType.definition) }.getOrNull()

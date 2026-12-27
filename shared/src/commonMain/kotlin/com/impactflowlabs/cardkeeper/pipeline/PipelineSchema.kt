@@ -221,9 +221,50 @@ object PipelineJsonParser {
             when (step) {
                 is PipelineStep.Ocr -> validateOcr(stepCtx, step)
                 is PipelineStep.AnchorScore -> validateAnchorScore(stepCtx, step)
-                is PipelineStep.Validate -> step.ocrRepair?.let { validateOcrRepair(stepCtx, step.rule, it) }
+                is PipelineStep.RegexMatch -> validateRegexStep(stepCtx, step)
+                is PipelineStep.Validate -> {
+                    if (step.rule.equals("regex", ignoreCase = true)) {
+                        val pattern = step.pattern
+                        if (pattern.isNullOrBlank()) {
+                            throw UnsupportedPipelineException("$stepCtx (validate.regex): requires a non-empty pattern.")
+                        }
+                        requireValidRegex("$stepCtx (validate.pattern)", pattern)
+                    }
+                    step.ocrRepair?.let { validateOcrRepair(stepCtx, step.rule, it) }
+                }
+                is PipelineStep.RejectIf -> {
+                    if (step.rule.equals("matches_any", ignoreCase = true)) {
+                        if (step.patterns.isEmpty()) {
+                            throw UnsupportedPipelineException("$stepCtx (reject_if.matches_any): requires non-empty patterns.")
+                        }
+                        step.patterns.forEachIndexed { pIdx, pattern ->
+                            requireValidRegex("$stepCtx (reject_if.patterns[$pIdx])", pattern)
+                        }
+                    }
+                }
                 else -> Unit
             }
+        }
+    }
+
+    private fun validateRegexStep(ctx: String, step: PipelineStep.RegexMatch) {
+        val patterns = step.resolvedPatterns()
+        if (patterns.isEmpty()) {
+            throw UnsupportedPipelineException("$ctx (regex): requires a non-empty pattern or patterns.")
+        }
+        patterns.forEachIndexed { pIdx, pattern ->
+            requireValidRegex("$ctx (regex.patterns[$pIdx])", pattern)
+        }
+        step.strip?.takeIf { it.isNotEmpty() }?.let { strip ->
+            requireValidRegex("$ctx (regex.strip)", strip)
+        }
+    }
+
+    private fun requireValidRegex(ctx: String, pattern: String) {
+        try {
+            Regex(pattern)
+        } catch (e: IllegalArgumentException) {
+            throw UnsupportedPipelineException("$ctx: invalid regular expression.", e)
         }
     }
 

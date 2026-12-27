@@ -48,7 +48,8 @@ object AppViewModelProvider {
                     app.container.customCardRepository,
                     scheduler,
                     app.container.organizationRepository,
-                    app.container.documentRecordRepository
+                    app.container.documentRecordRepository,
+                    app.container.vaultWriteLock.migrationMutex()
             )
         }
         initializer { 
@@ -64,7 +65,8 @@ object AppViewModelProvider {
                 app.container.rewardCardRepository,
                 app.container.insuranceCardRepository,
                 app.container.organizationRepository,
-                app.container.customCardRepository
+                app.container.customCardRepository,
+                app.container.vaultWriteLock.migrationMutex()
             ) 
         }
 

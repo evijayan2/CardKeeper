@@ -7,25 +7,70 @@ private const val MAX_REGEX_CACHE_SIZE = 64
 private data class RegexKey(val pattern: String, val ignoreCase: Boolean)
 
 /**
- * Lock-free bounded cache for compiled regexes using copy-on-write immutable map swaps.
+ * Pure-Kotlin bounded LRU cache for compiled regexes using copy-on-write immutable map swaps.
+ * Cache hits only update a per-entry access stamp (no map allocation); misses copy the small
+ * snapshot and evict the single least-recently-used entry (never flush the whole cache).
+ * Concurrent misses can race and drop one newly compiled entry (benign: it is simply recompiled),
+ * but never corrupt the map, observe a partially built map, or throw
+ * `ConcurrentModificationException` without JVM-only APIs in `commonMain`.
  */
-private object CompiledRegexCache {
+internal class BoundedRegexLruCache(private val maxSize: Int = MAX_REGEX_CACHE_SIZE) {
+    init {
+        require(maxSize > 0) { "maxSize must be positive" }
+    }
+
+    private class Entry(val regex: Regex) {
+        @Volatile
+        var lastUsed: Long = 0L
+    }
+
+    private val stampCounter = AtomicStampCounter()
+
     @Volatile
-    private var cache: Map<RegexKey, Regex> = emptyMap()
+    private var cache: Map<RegexKey, Entry> = emptyMap()
+
+    private fun nextStamp(): Long = stampCounter.next()
 
     fun get(pattern: String, ignoreCase: Boolean = false): Regex {
         val key = RegexKey(pattern, ignoreCase)
-        cache[key]?.let { return it }
+        val current = cache
+        current[key]?.let { hit ->
+            // Monotonic atomic stamps guarantee hit recency updates never duplicate/regress
+            // across concurrent readers, while the volatile map swap remains benign on miss.
+            hit.lastUsed = nextStamp()
+            return hit.regex
+        }
 
         val compiled = if (ignoreCase) Regex(pattern, RegexOption.IGNORE_CASE) else Regex(pattern)
-        val current = cache
-        cache = if (current.size >= MAX_REGEX_CACHE_SIZE) {
-            mapOf(key to compiled)
+        val next = LinkedHashMap<RegexKey, Entry>(minOf(current.size + 1, maxSize))
+        if (current.size + 1 > maxSize && current.isNotEmpty()) {
+            var oldestKey: RegexKey? = null
+            var oldestStamp = Long.MAX_VALUE
+            current.forEach { (k, entry) ->
+                if (entry.lastUsed < oldestStamp) {
+                    oldestStamp = entry.lastUsed
+                    oldestKey = k
+                }
+            }
+            current.forEach { (k, entry) ->
+                if (k != oldestKey) next[k] = entry
+            }
         } else {
-            current + (key to compiled)
+            current.forEach { (k, entry) -> if (k != key) next[k] = entry }
         }
+        next[key] = Entry(compiled).also { it.lastUsed = nextStamp() }
+        cache = next
         return compiled
     }
+
+    internal fun size(): Int = cache.size
+    internal fun containsPattern(pattern: String, ignoreCase: Boolean = false): Boolean =
+        RegexKey(pattern, ignoreCase) in cache
+}
+
+private object CompiledRegexCache {
+    private val lru = BoundedRegexLruCache(MAX_REGEX_CACHE_SIZE)
+    fun get(pattern: String, ignoreCase: Boolean = false): Regex = lru.get(pattern, ignoreCase)
 }
 
 object LuhnValidator {

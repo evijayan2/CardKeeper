@@ -38,9 +38,14 @@ interface AppContainer {
     val imageMigrationManager: com.impactflowlabs.cardkeeper.util.ImageMigrationManager
     val legacyDocumentMigrationManager: com.impactflowlabs.cardkeeper.util.LegacyDocumentMigrationManager
     val backupManager: com.impactflowlabs.cardkeeper.data.backup.AndroidBackupManager
+    val vaultWriteLock: com.impactflowlabs.cardkeeper.util.VaultWriteLock
 }
 
 class DefaultAppContainer(private val context: Context) : AppContainer {
+
+    // Serializes migrations, backup export/restore, UI mutations, and pack purges.
+    override val vaultWriteLock: com.impactflowlabs.cardkeeper.util.VaultWriteLock =
+        com.impactflowlabs.cardkeeper.util.VaultWriteLock()
 
     // We assume that by the time this is accessed, the secure key is unlocked and cached.
     // If not, it means we bypassed AuthActivity, which is a security violation, so crashing is
@@ -129,7 +134,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 rewardCardRepository,
                 giftCardRepository,
                 panCardRepository,
-                customCardRepository
+                customCardRepository,
+                documentRecordRepository
         )
     }
 
@@ -152,7 +158,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             giftCardRepository = giftCardRepository,
             panCardRepository = panCardRepository,
             rewardCardRepository = rewardCardRepository,
-            customCardRepository = customCardRepository
+            customCardRepository = customCardRepository,
+            migrationMutex = vaultWriteLock.migrationMutex()
         )
     }
 
@@ -168,7 +175,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             panCardRepository = panCardRepository,
             rewardCardRepository = rewardCardRepository,
             customCardRepository = customCardRepository,
-            documentRecordRepository = documentRecordRepository
+            documentRecordRepository = documentRecordRepository,
+            migrationMutex = vaultWriteLock.migrationMutex()
         )
     }
 

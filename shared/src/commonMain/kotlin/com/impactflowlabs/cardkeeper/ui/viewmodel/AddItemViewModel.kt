@@ -23,6 +23,8 @@ import com.impactflowlabs.cardkeeper.data.repository.PanCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class AddItemViewModel(
         private val financialRepository: FinancialRepository,
@@ -38,7 +40,8 @@ class AddItemViewModel(
         private val customCardRepository: com.impactflowlabs.cardkeeper.data.repository.CustomCardRepository,
         private val expirationScheduler: com.impactflowlabs.cardkeeper.domain.ExpirationScheduler,
         private val organizationRepository: OrganizationRepository,
-        private val documentRecordRepository: com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository? = null
+        private val documentRecordRepository: com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository? = null,
+        private val writeMutex: Mutex = Mutex()
 ) : ViewModel() {
 
         private fun nowEpochMs(): Long = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
@@ -123,34 +126,38 @@ class AddItemViewModel(
                                         bankBrandColor = bankBrandColor,
                                         holderAddress = holderAddress?.ifBlank { null }
                                 )
-                        val saved = if (id > 0) {
-                                financialRepository.updateAccount(account)
-                                account
-                        } else {
-                                val insertedId = financialRepository.insertAccount(account)
-                                account.copy(id = insertedId)
+                        writeMutex.withLock {
+                                val saved = if (id > 0) {
+                                        financialRepository.updateAccount(account)
+                                        account
+                                } else {
+                                        val insertedId = financialRepository.insertAccount(account)
+                                        account.copy(id = insertedId)
+                                }
+                                documentRecordRepository?.upsert(
+                                        com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                                .fromFinancialAccount(saved, nowEpochMs())
+                                )
                         }
-                        documentRecordRepository?.upsert(
-                                com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
-                                        .fromFinancialAccount(saved, nowEpochMs())
-                        )
                         scheduleExpirationCheck()
                 }
 
         suspend fun saveFinancialAccount(account: FinancialAccount, folderName: String? = null, tags: List<String> = emptyList()) {
-                        val saved = if (account.id > 0) {
-                                financialRepository.updateAccount(account)
-                                saveOrganization("financial", account.id, folderName, tags)
-                                account
-                        } else {
-                                val insertedId = financialRepository.insertAccount(account)
-                                saveOrganization("financial", insertedId, folderName, tags)
-                                account.copy(id = insertedId)
+                        writeMutex.withLock {
+                                val saved = if (account.id > 0) {
+                                        financialRepository.updateAccount(account)
+                                        saveOrganization("financial", account.id, folderName, tags)
+                                        account
+                                } else {
+                                        val insertedId = financialRepository.insertAccount(account)
+                                        saveOrganization("financial", insertedId, folderName, tags)
+                                        account.copy(id = insertedId)
+                                }
+                                documentRecordRepository?.upsert(
+                                        com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                                .fromFinancialAccount(saved, nowEpochMs())
+                                )
                         }
-                        documentRecordRepository?.upsert(
-                                com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
-                                        .fromFinancialAccount(saved, nowEpochMs())
-                        )
                         scheduleExpirationCheck()
                 }
 
@@ -207,209 +214,241 @@ class AddItemViewModel(
                                         restrictions = restrictions,
                                         endorsements = endorsements
                                 )
-                        if (id > 0) {
-                                identityRepository.updateDocument(doc)
-                        } else {
-                                identityRepository.insertDocument(doc)
+                        writeMutex.withLock {
+                                if (id > 0) {
+                                        identityRepository.updateDocument(doc)
+                                } else {
+                                        identityRepository.insertDocument(doc)
+                                }
                         }
                         scheduleExpirationCheck()
                 }
 
         suspend fun saveIdentityDocument(document: IdentityDocument, folderName: String? = null, tags: List<String> = emptyList()) {
-                        val saved = if (document.id > 0) {
-                                identityRepository.updateDocument(document)
-                                saveOrganization("identity", document.id, folderName, tags)
-                                document
-                        } else {
-                                val insertedId = identityRepository.insertDocument(document)
-                                saveOrganization("identity", insertedId, folderName, tags)
-                                document.copy(id = insertedId)
+                        writeMutex.withLock {
+                                val saved = if (document.id > 0) {
+                                        identityRepository.updateDocument(document)
+                                        saveOrganization("identity", document.id, folderName, tags)
+                                        document
+                                } else {
+                                        val insertedId = identityRepository.insertDocument(document)
+                                        saveOrganization("identity", insertedId, folderName, tags)
+                                        document.copy(id = insertedId)
+                                }
+                                documentRecordRepository?.upsert(
+                                        com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                                .fromIdentityDocument(saved, nowEpochMs())
+                                )
                         }
-                        documentRecordRepository?.upsert(
-                                com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
-                                        .fromIdentityDocument(saved, nowEpochMs())
-                        )
                         scheduleExpirationCheck()
                 }
 
         suspend fun savePassport(passport: com.impactflowlabs.cardkeeper.data.entity.Passport, folderName: String? = null, tags: List<String> = emptyList()) {
-                        val saved = if (passport.id > 0) {
-                                passportRepository.update(passport)
-                                saveOrganization("passport", passport.id, folderName, tags)
-                                passport
-                        } else {
-                                val insertedId = passportRepository.insert(passport)
-                                saveOrganization("passport", insertedId, folderName, tags)
-                                passport.copy(id = insertedId)
+                        writeMutex.withLock {
+                                val saved = if (passport.id > 0) {
+                                        passportRepository.update(passport)
+                                        saveOrganization("passport", passport.id, folderName, tags)
+                                        passport
+                                } else {
+                                        val insertedId = passportRepository.insert(passport)
+                                        saveOrganization("passport", insertedId, folderName, tags)
+                                        passport.copy(id = insertedId)
+                                }
+                                documentRecordRepository?.upsert(
+                                        com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                                .fromPassport(saved, nowEpochMs())
+                                )
                         }
-                        documentRecordRepository?.upsert(
-                                com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
-                                        .fromPassport(saved, nowEpochMs())
-                        )
                         scheduleExpirationCheck()
                 }
 
         fun deleteIdentityDocument(document: IdentityDocument) {
-                viewModelScope.launch { 
-                    identityRepository.deleteDocument(document)
-                    organizationRepository.deleteAssignment("identity", document.id)
-                    deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_IDENTITY, document.id)
+                viewModelScope.launch {
+                    writeMutex.withLock {
+                        identityRepository.deleteDocument(document)
+                        organizationRepository.deleteAssignment("identity", document.id)
+                        deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_IDENTITY, document.id)
+                    }
                     scheduleExpirationCheck()
                 }
         }
 
         fun deletePassport(passport: com.impactflowlabs.cardkeeper.data.entity.Passport) {
-                viewModelScope.launch { 
-                    passportRepository.delete(passport)
-                    organizationRepository.deleteAssignment("passport", passport.id)
-                    deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_PASSPORT, passport.id)
+                viewModelScope.launch {
+                    writeMutex.withLock {
+                        passportRepository.delete(passport)
+                        organizationRepository.deleteAssignment("passport", passport.id)
+                        deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_PASSPORT, passport.id)
+                    }
                     scheduleExpirationCheck()
                 }
         }
 
         suspend fun saveGreenCard(greenCard: GreenCard, folderName: String? = null, tags: List<String> = emptyList()) {
-                        val saved = if (greenCard.id > 0) {
-                                greenCardRepository.update(greenCard)
-                                saveOrganization("greencard", greenCard.id, folderName, tags)
-                                greenCard
-                        } else {
-                                val insertedId = greenCardRepository.insert(greenCard)
-                                saveOrganization("greencard", insertedId, folderName, tags)
-                                greenCard.copy(id = insertedId)
+                        writeMutex.withLock {
+                                val saved = if (greenCard.id > 0) {
+                                        greenCardRepository.update(greenCard)
+                                        saveOrganization("greencard", greenCard.id, folderName, tags)
+                                        greenCard
+                                } else {
+                                        val insertedId = greenCardRepository.insert(greenCard)
+                                        saveOrganization("greencard", insertedId, folderName, tags)
+                                        greenCard.copy(id = insertedId)
+                                }
+                                documentRecordRepository?.upsert(
+                                        com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                                .fromGreenCard(saved, nowEpochMs())
+                                )
                         }
-                        documentRecordRepository?.upsert(
-                                com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
-                                        .fromGreenCard(saved, nowEpochMs())
-                        )
                         scheduleExpirationCheck()
                 }
 
         fun deleteGreenCard(greenCard: GreenCard) {
-                viewModelScope.launch { 
-                    greenCardRepository.delete(greenCard)
-                    organizationRepository.deleteAssignment("greencard", greenCard.id)
-                    deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_GREEN_CARD, greenCard.id)
+                viewModelScope.launch {
+                    writeMutex.withLock {
+                        greenCardRepository.delete(greenCard)
+                        organizationRepository.deleteAssignment("greencard", greenCard.id)
+                        deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_GREEN_CARD, greenCard.id)
+                    }
                     scheduleExpirationCheck()
                 }
         }
 
         suspend fun saveAadharCard(aadharCard: AadharCard, folderName: String? = null, tags: List<String> = emptyList()) {
-                        val saved = if (aadharCard.id > 0) {
-                                aadharCardRepository.update(aadharCard)
-                                saveOrganization("aadhar", aadharCard.id, folderName, tags)
-                                aadharCard
-                        } else {
-                                val insertedId = aadharCardRepository.insert(aadharCard)
-                                saveOrganization("aadhar", insertedId, folderName, tags)
-                                aadharCard.copy(id = insertedId)
+                        writeMutex.withLock {
+                                val saved = if (aadharCard.id > 0) {
+                                        aadharCardRepository.update(aadharCard)
+                                        saveOrganization("aadhar", aadharCard.id, folderName, tags)
+                                        aadharCard
+                                } else {
+                                        val insertedId = aadharCardRepository.insert(aadharCard)
+                                        saveOrganization("aadhar", insertedId, folderName, tags)
+                                        aadharCard.copy(id = insertedId)
+                                }
+                                documentRecordRepository?.upsert(
+                                        com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                                .fromAadharCard(saved, nowEpochMs())
+                                )
                         }
-                        documentRecordRepository?.upsert(
-                                com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
-                                        .fromAadharCard(saved, nowEpochMs())
-                        )
                         scheduleExpirationCheck()
                 }
 
         fun deleteAadharCard(aadharCard: AadharCard) {
-                viewModelScope.launch { 
-                    aadharCardRepository.delete(aadharCard)
-                    organizationRepository.deleteAssignment("aadhar", aadharCard.id)
-                    deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_AADHAAR, aadharCard.id)
+                viewModelScope.launch {
+                    writeMutex.withLock {
+                        aadharCardRepository.delete(aadharCard)
+                        organizationRepository.deleteAssignment("aadhar", aadharCard.id)
+                        deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_AADHAAR, aadharCard.id)
+                    }
                     scheduleExpirationCheck()
                 }
         }
 
         suspend fun saveGiftCard(giftCard: GiftCard, folderName: String? = null, tags: List<String> = emptyList()) {
-                        val saved = if (giftCard.id > 0) {
-                                giftCardRepository.updateGiftCard(giftCard)
-                                saveOrganization("giftcard", giftCard.id, folderName, tags)
-                                giftCard
-                        } else {
-                                val insertedId = giftCardRepository.insertGiftCard(giftCard)
-                                saveOrganization("giftcard", insertedId, folderName, tags)
-                                giftCard.copy(id = insertedId)
+                        writeMutex.withLock {
+                                val saved = if (giftCard.id > 0) {
+                                        giftCardRepository.updateGiftCard(giftCard)
+                                        saveOrganization("giftcard", giftCard.id, folderName, tags)
+                                        giftCard
+                                } else {
+                                        val insertedId = giftCardRepository.insertGiftCard(giftCard)
+                                        saveOrganization("giftcard", insertedId, folderName, tags)
+                                        giftCard.copy(id = insertedId)
+                                }
+                                documentRecordRepository?.upsert(
+                                        com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                                .fromGiftCard(saved, nowEpochMs())
+                                )
                         }
-                        documentRecordRepository?.upsert(
-                                com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
-                                        .fromGiftCard(saved, nowEpochMs())
-                        )
                         scheduleExpirationCheck()
                 }
 
         fun deleteGiftCard(giftCard: GiftCard) {
-                viewModelScope.launch { 
-                    giftCardRepository.deleteGiftCard(giftCard)
-                    organizationRepository.deleteAssignment("giftcard", giftCard.id)
-                    deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_GIFT_CARD, giftCard.id)
+                viewModelScope.launch {
+                    writeMutex.withLock {
+                        giftCardRepository.deleteGiftCard(giftCard)
+                        organizationRepository.deleteAssignment("giftcard", giftCard.id)
+                        deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_GIFT_CARD, giftCard.id)
+                    }
                     scheduleExpirationCheck()
                 }
         }
 
         suspend fun savePanCard(panCard: PanCard, folderName: String? = null, tags: List<String> = emptyList()) {
-                val saved = if (panCard.id > 0) {
-                        panCardRepository.update(panCard)
-                        saveOrganization("pancard", panCard.id, folderName, tags)
-                        panCard
-                } else {
-                        val insertedId = panCardRepository.insert(panCard)
-                        saveOrganization("pancard", insertedId, folderName, tags)
-                        panCard.copy(id = insertedId)
+                writeMutex.withLock {
+                        val saved = if (panCard.id > 0) {
+                                panCardRepository.update(panCard)
+                                saveOrganization("pancard", panCard.id, folderName, tags)
+                                panCard
+                        } else {
+                                val insertedId = panCardRepository.insert(panCard)
+                                saveOrganization("pancard", insertedId, folderName, tags)
+                                panCard.copy(id = insertedId)
+                        }
+                        documentRecordRepository?.upsert(
+                                com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                        .fromPanCard(saved, nowEpochMs())
+                        )
                 }
-                documentRecordRepository?.upsert(
-                        com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
-                                .fromPanCard(saved, nowEpochMs())
-                )
                 scheduleExpirationCheck()
         }
 
         fun deletePanCard(panCard: PanCard) {
-                viewModelScope.launch { 
-                    panCardRepository.delete(panCard)
-                    organizationRepository.deleteAssignment("pancard", panCard.id)
-                    deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_PAN, panCard.id)
+                viewModelScope.launch {
+                    writeMutex.withLock {
+                        panCardRepository.delete(panCard)
+                        organizationRepository.deleteAssignment("pancard", panCard.id)
+                        deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_PAN, panCard.id)
+                    }
                     scheduleExpirationCheck()
                 }
         }
 
         suspend fun saveRewardCard(rewardCard: RewardCard, folderName: String? = null, tags: List<String> = emptyList()) {
-                val saved = if (rewardCard.id > 0) {
-                        rewardCardRepository.updateRewardCard(rewardCard)
-                        saveOrganization("rewards", rewardCard.id, folderName, tags)
-                        rewardCard
-                } else {
-                        val insertedId = rewardCardRepository.insertRewardCard(rewardCard)
-                        saveOrganization("rewards", insertedId, folderName, tags)
-                        rewardCard.copy(id = insertedId)
+                writeMutex.withLock {
+                        val saved = if (rewardCard.id > 0) {
+                                rewardCardRepository.updateRewardCard(rewardCard)
+                                saveOrganization("rewards", rewardCard.id, folderName, tags)
+                                rewardCard
+                        } else {
+                                val insertedId = rewardCardRepository.insertRewardCard(rewardCard)
+                                saveOrganization("rewards", insertedId, folderName, tags)
+                                rewardCard.copy(id = insertedId)
+                        }
+                        documentRecordRepository?.upsert(
+                                com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                        .fromRewardCard(saved, nowEpochMs())
+                        )
                 }
-                documentRecordRepository?.upsert(
-                        com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
-                                .fromRewardCard(saved, nowEpochMs())
-                )
                 scheduleExpirationCheck()
         }
 
         suspend fun saveInsuranceCard(insuranceCard: com.impactflowlabs.cardkeeper.data.entity.InsuranceCard, folderName: String? = null, tags: List<String> = emptyList()) {
-                val saved = if (insuranceCard.id > 0) {
-                        insuranceCardRepository.update(insuranceCard)
-                        saveOrganization("insurance", insuranceCard.id, folderName, tags)
-                        insuranceCard
-                } else {
-                        val insertedId = insuranceCardRepository.insert(insuranceCard)
-                        saveOrganization("insurance", insertedId, folderName, tags)
-                        insuranceCard.copy(id = insertedId)
+                writeMutex.withLock {
+                        val saved = if (insuranceCard.id > 0) {
+                                insuranceCardRepository.update(insuranceCard)
+                                saveOrganization("insurance", insuranceCard.id, folderName, tags)
+                                insuranceCard
+                        } else {
+                                val insertedId = insuranceCardRepository.insert(insuranceCard)
+                                saveOrganization("insurance", insertedId, folderName, tags)
+                                insuranceCard.copy(id = insertedId)
+                        }
+                        documentRecordRepository?.upsert(
+                                com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                        .fromInsuranceCard(saved, nowEpochMs())
+                        )
                 }
-                documentRecordRepository?.upsert(
-                        com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
-                                .fromInsuranceCard(saved, nowEpochMs())
-                )
                 scheduleExpirationCheck()
         }
 
         fun deleteInsuranceCard(insuranceCard: com.impactflowlabs.cardkeeper.data.entity.InsuranceCard) {
-                viewModelScope.launch { 
-                    insuranceCardRepository.delete(insuranceCard)
-                    organizationRepository.deleteAssignment("insurance", insuranceCard.id)
-                    deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_INSURANCE, insuranceCard.id)
+                viewModelScope.launch {
+                    writeMutex.withLock {
+                        insuranceCardRepository.delete(insuranceCard)
+                        organizationRepository.deleteAssignment("insurance", insuranceCard.id)
+                        deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_INSURANCE, insuranceCard.id)
+                    }
                     scheduleExpirationCheck()
                 }
         }
@@ -417,27 +456,31 @@ class AddItemViewModel(
         suspend fun getCustomCard(id: Int) = customCardRepository.getCustomCardById(id)
 
         suspend fun saveCustomCard(customCard: com.impactflowlabs.cardkeeper.data.entity.CustomCard, folderName: String? = null, tags: List<String> = emptyList()) {
-                val saved = if (customCard.id > 0) {
-                        customCardRepository.updateCustomCard(customCard)
-                        saveOrganization("customcard", customCard.id, folderName, tags)
-                        customCard
-                } else {
-                        val insertedId = customCardRepository.insertCustomCard(customCard)
-                        saveOrganization("customcard", insertedId, folderName, tags)
-                        customCard.copy(id = insertedId)
+                writeMutex.withLock {
+                        val saved = if (customCard.id > 0) {
+                                customCardRepository.updateCustomCard(customCard)
+                                saveOrganization("customcard", customCard.id, folderName, tags)
+                                customCard
+                        } else {
+                                val insertedId = customCardRepository.insertCustomCard(customCard)
+                                saveOrganization("customcard", insertedId, folderName, tags)
+                                customCard.copy(id = insertedId)
+                        }
+                        documentRecordRepository?.upsert(
+                                com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
+                                        .fromCustomCard(saved, nowEpochMs())
+                        )
                 }
-                documentRecordRepository?.upsert(
-                        com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
-                                .fromCustomCard(saved, nowEpochMs())
-                )
                 scheduleExpirationCheck()
         }
 
         fun deleteCustomCard(customCard: com.impactflowlabs.cardkeeper.data.entity.CustomCard) {
                 viewModelScope.launch {
-                        customCardRepository.deleteCustomCard(customCard)
-                        organizationRepository.deleteAssignment("customcard", customCard.id)
-                        deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_CUSTOM_CARD, customCard.id)
+                        writeMutex.withLock {
+                                customCardRepository.deleteCustomCard(customCard)
+                                organizationRepository.deleteAssignment("customcard", customCard.id)
+                                deleteSyncedRecord(com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver.KIND_CUSTOM_CARD, customCard.id)
+                        }
                         scheduleExpirationCheck()
                 }
         }

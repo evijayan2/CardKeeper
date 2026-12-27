@@ -11,6 +11,8 @@ import com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.PanCardRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -25,10 +27,17 @@ class ImageMigrationManager(
     private val giftCardRepository: GiftCardRepository,
     private val panCardRepository: PanCardRepository,
     private val rewardCardRepository: com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository,
-    private val customCardRepository: CustomCardRepository
+    private val customCardRepository: CustomCardRepository,
+    private val migrationMutex: Mutex = Mutex()
 ) {
 
     suspend fun performMigration() {
+        migrationMutex.withLock {
+            performMigrationLocked()
+        }
+    }
+
+    internal suspend fun performMigrationLocked() {
         withContext(Dispatchers.IO) {
             val prefs = context.getSharedPreferences("app_meta", Context.MODE_PRIVATE)
             // Force migration to run again to fix any broken states

@@ -21,6 +21,9 @@ class DocumentRecordRepository(
         return query.asFlow().mapToList(Dispatchers.Default).map { rows -> rows.map(::toDomain) }
     }
 
+    /** Returns a synchronous snapshot of all document records (used for reference-checked cleanup). */
+    fun getAll(): List<DocumentRecord> = queries.getAll().executeAsList().map(::toDomain)
+
     fun getById(id: String): DocumentRecord? =
         queries.getById(id).executeAsOneOrNull()?.let(::toDomain)
 

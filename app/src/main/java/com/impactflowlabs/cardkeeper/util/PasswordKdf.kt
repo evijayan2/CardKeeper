@@ -52,6 +52,31 @@ object PasswordKdf {
     }
 
     /**
+     * Derives a 256-bit AES key from [password] and [salt] as a raw byte array.
+     * Callers must zero the returned array in a `finally` block as soon as the
+     * cipher operation completes.
+     */
+    fun deriveAesKeyBytes(
+        password: String,
+        salt: ByteArray,
+        iterations: Int = DEFAULT_ITERATIONS
+    ): ByteArray {
+        require(password.isNotEmpty()) { "Password must not be empty." }
+        require(salt.size == SALT_LENGTH_BYTES) { "Salt must be exactly $SALT_LENGTH_BYTES bytes." }
+        validateIterations(iterations)
+
+        val chars = password.toCharArray()
+        val spec = PBEKeySpec(chars, salt, iterations, KEY_LENGTH_BITS)
+        return try {
+            val factory = SecretKeyFactory.getInstance(JCA_ALGORITHM)
+            factory.generateSecret(spec).encoded
+        } finally {
+            chars.fill('\u0000')
+            spec.clearPassword()
+        }
+    }
+
+    /**
      * Derives a 256-bit AES key from [password] and [salt], clearing the temporary
      * character array, [PBEKeySpec], and raw encoded key buffer before returning.
      */
@@ -60,21 +85,11 @@ object PasswordKdf {
         salt: ByteArray,
         iterations: Int = DEFAULT_ITERATIONS
     ): SecretKeySpec {
-        require(password.isNotEmpty()) { "Password must not be empty." }
-        require(salt.size == SALT_LENGTH_BYTES) { "Salt must be exactly $SALT_LENGTH_BYTES bytes." }
-        validateIterations(iterations)
-
-        val chars = password.toCharArray()
-        val spec = PBEKeySpec(chars, salt, iterations, KEY_LENGTH_BITS)
-        var rawKey: ByteArray? = null
+        val rawKey = deriveAesKeyBytes(password, salt, iterations)
         return try {
-            val factory = SecretKeyFactory.getInstance(JCA_ALGORITHM)
-            rawKey = factory.generateSecret(spec).encoded
             SecretKeySpec(rawKey, "AES")
         } finally {
-            chars.fill('\u0000')
-            spec.clearPassword()
-            rawKey?.fill(0)
+            rawKey.fill(0)
         }
     }
 

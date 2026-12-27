@@ -1,0 +1,492 @@
+package com.impactflowlabs.cardkeeper.ui.document
+
+import com.google.common.truth.Truth.assertThat
+import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+import com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition
+import com.impactflowlabs.cardkeeper.pack.DocumentTypeDefinition
+import com.impactflowlabs.cardkeeper.pack.RegionPackParser
+import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
+import com.impactflowlabs.cardkeeper.util.VaultWriteLock
+import com.impactflowlabs.cardkeeper.util.purgeRecordImages
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import org.junit.jupiter.api.Test
+import java.io.File
+
+class DynamicDocumentWiringTest {
+
+    private fun sampleDocType(fields: List<DocumentFieldDefinition>): ResolvedDocumentType {
+        val definition = DocumentTypeDefinition(
+            typeId = "voter_id",
+            category = "identity",
+            displayName = "Voter ID",
+            fields = fields
+        )
+        return ResolvedDocumentType(
+            packId = "in",
+            packVersion = "1.0.0",
+            qualifiedTypeId = "in:voter_id",
+            definition = definition,
+            effectiveCaptureModes = definition.captureModes,
+            effectiveSupportedScans = definition.supportedScans,
+            isDegraded = false
+        )
+    }
+
+    @Test
+    fun `extractExpiryEpochMs parses declarative expiry date fields and ignores non-expiry dates`() {
+        val docType = sampleDocType(
+            listOf(
+                DocumentFieldDefinition(key = "dob", label = "DOB", inputType = "date"),
+                DocumentFieldDefinition(key = "expiry_date", label = "Expiry Date", inputType = "date")
+            )
+        )
+        val epoch = extractExpiryEpochMs(
+            docType = docType,
+            fieldValues = mapOf("dob" to "1990-01-01", "expiry_date" to "2030-05-15")
+        )
+        val expected = LocalDate(2030, 5, 15).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+        assertThat(epoch).isEqualTo(expected)
+
+        assertThat(extractExpiryEpochMs(docType, mapOf("dob" to "1990-01-01"))).isNull()
+        assertThat(extractExpiryEpochMs(docType, mapOf("expiry_date" to "not-a-date"))).isNull()
+    }
+
+    @Test
+    fun `extractExpiryEpochMs recognizes common validity aliases for custom templates`() {
+        val docType = sampleDocType(
+            listOf(DocumentFieldDefinition(key = "valid_until", label = "Valid Until", inputType = "date"))
+        )
+        val epoch = extractExpiryEpochMs(docType, mapOf("valid_until" to "2030-05-15"))
+        val expected = LocalDate(2030, 5, 15).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+        assertThat(epoch).isEqualTo(expected)
+    }
+
+    @Test
+    fun `every bundled pack expiry date field is discovered for reminders`() {
+        val packsDir = File("src/main/assets/packs")
+        val index = RegionPackParser.parseIndex(File(packsDir, "pack-index.json").readText())
+        val expiryFields = mutableListOf<String>()
+        index.packs.forEach { entry ->
+            val manifest = RegionPackParser.parseManifest(File(packsDir, entry.file).readText())
+            manifest.documentTypeFiles.forEach { ref ->
+                val definition = RegionPackParser.parseDocumentType(
+                    manifest.packId,
+                    File(packsDir, ref.file).readText()
+                )
+                val resolved = ResolvedDocumentType(
+                    packId = manifest.packId,
+                    packVersion = manifest.version,
+                    qualifiedTypeId = definition.qualifiedTypeId(manifest.packId),
+                    definition = definition,
+                    effectiveCaptureModes = definition.captureModes,
+                    effectiveSupportedScans = definition.supportedScans,
+                    isDegraded = false
+                )
+                definition.fields
+                    .filter { it.inputType == "date" && isExpiryFieldKey(it.key) }
+                    .forEach { field ->
+                        expiryFields.add("${resolved.qualifiedTypeId}:${field.key}")
+                        val epoch = extractExpiryEpochMs(resolved, mapOf(field.key to "2030-05-15"))
+                        assertThat(epoch).isNotNull()
+                    }
+            }
+        }
+        assertThat(expiryFields).containsAtLeast(
+            "global:credit_card:expiry_date",
+            "global:passport:date_of_expiry",
+            "in:driving_license:expiry_date",
+            "us:drivers_license:expiry_date",
+            "us:global_entry:expiry_date",
+            "us:green_card:expiry_date"
+        )
+    }
+
+    @Test
+    fun `encodeSchemaSnapshot and decodeSchemaSnapshot round-trip cleanly`() {
+        val docType = sampleDocType(
+            listOf(DocumentFieldDefinition(key = "epic_number", label = "EPIC", sensitive = true))
+        )
+        val snapshotJson = encodeSchemaSnapshot(docType)
+        assertThat(snapshotJson).isNotNull()
+
+        val record = DocumentRecord(
+            id = "doc:1",
+            qualifiedTypeId = "in:voter_id",
+            packId = "in",
+            category = "identity",
+            displayTitle = "Voter ID",
+            fieldsJson = "{}",
+            schemaSnapshotJson = snapshotJson,
+            createdAt = 1L,
+            updatedAt = 1L
+        )
+        val restored = decodeSchemaSnapshot(record)
+        assertThat(restored).isNotNull()
+        assertThat(restored!!.qualifiedTypeId).isEqualTo("in:voter_id")
+        assertThat(restored.definition.displayName).isEqualTo("Voter ID")
+        assertThat(restored.definition.fields.single().sensitive).isTrue()
+    }
+
+    @Test
+    fun `decodeSchemaSnapshot rejects malformed, mismatched, and invalid-field snapshots`() {
+        val base = DocumentRecord(
+            id = "doc:1",
+            qualifiedTypeId = "in:voter_id",
+            packId = "in",
+            category = "identity",
+            displayTitle = "Voter ID",
+            fieldsJson = "{}",
+            createdAt = 1L,
+            updatedAt = 1L
+        )
+        assertThat(decodeSchemaSnapshot(base.copy(schemaSnapshotJson = "not json"))).isNull()
+        assertThat(
+            decodeSchemaSnapshot(
+                base.copy(
+                    schemaSnapshotJson = """{"typeId":"pan","category":"identity","displayName":"PAN"}"""
+                )
+            )
+        ).isNull()
+        assertThat(
+            decodeSchemaSnapshot(
+                base.copy(
+                    schemaSnapshotJson = """{"typeId":"voter_id","category":"other","displayName":"Voter"}"""
+                )
+            )
+        ).isNull()
+        assertThat(
+            decodeSchemaSnapshot(
+                base.copy(
+                    schemaSnapshotJson =
+                        """{"typeId":"voter_id","category":"identity","displayName":"Voter","fields":[{"key":"epic","label":"EPIC","inputType":"evil"}]}"""
+                )
+            )
+        ).isNull()
+        assertThat(
+            decodeSchemaSnapshot(
+                base.copy(
+                    schemaSnapshotJson =
+                        """{"typeId":"voter_id","category":"travel","displayName":"Voter"}"""
+                )
+            )
+        ).isNull()
+        // extractionSchemaVersion must be >= 1
+        assertThat(
+            decodeSchemaSnapshot(
+                base.copy(
+                    schemaSnapshotJson =
+                        """{"typeId":"voter_id","category":"identity","displayName":"Voter","extractionSchemaVersion":0}"""
+                )
+            )
+        ).isNull()
+        // Duplicate field keys are rejected
+        assertThat(
+            decodeSchemaSnapshot(
+                base.copy(
+                    schemaSnapshotJson =
+                        """{"typeId":"voter_id","category":"identity","displayName":"Voter","fields":[{"key":"epic","label":"EPIC","inputType":"text"},{"key":"epic","label":"EPIC 2","inputType":"text"}]}"""
+                )
+            )
+        ).isNull()
+        // Invalid regex inside extraction pipeline is rejected
+        assertThat(
+            decodeSchemaSnapshot(
+                base.copy(
+                    schemaSnapshotJson =
+                        """{"typeId":"voter_id","category":"identity","displayName":"Voter","extractions":{"epic":{"steps":[{"op":"regex","pattern":"[unclosed"}]}}}"""
+                )
+            )
+        ).isNull()
+        // Unknown pipeline op is rejected
+        assertThat(
+            decodeSchemaSnapshot(
+                base.copy(
+                    schemaSnapshotJson =
+                        """{"typeId":"voter_id","category":"identity","displayName":"Voter","extractions":{"epic":{"steps":[{"op":"not_a_real_op"}]}}}"""
+                )
+            )
+        ).isNull()
+        // Invalid regex in validate/reject_if steps is rejected
+        assertThat(
+            decodeSchemaSnapshot(
+                base.copy(
+                    schemaSnapshotJson =
+                        """{"typeId":"voter_id","category":"identity","displayName":"Voter","extractions":{"epic":{"steps":[{"op":"validate","rule":"regex","pattern":"("}]}}}"""
+                )
+            )
+        ).isNull()
+        assertThat(
+            decodeSchemaSnapshot(
+                base.copy(
+                    schemaSnapshotJson =
+                        """{"typeId":"voter_id","category":"identity","displayName":"Voter","extractions":{"epic":{"steps":[{"op":"reject_if","rule":"matches_any","patterns":["*invalid"]}]}}}"""
+                )
+            )
+        ).isNull()
+    }
+
+    @Test
+    fun `decodeSchemaSnapshot degrades gracefully when snapshot requires a newer schema`() {
+        val record = DocumentRecord(
+            id = "doc:1",
+            qualifiedTypeId = "in:voter_id",
+            packId = "in",
+            category = "identity",
+            displayTitle = "Voter ID",
+            fieldsJson = "{}",
+            schemaSnapshotJson =
+                """{"typeId":"voter_id","category":"identity","displayName":"Voter","extractionSchemaVersion":99}""",
+            createdAt = 1L,
+            updatedAt = 1L
+        )
+        val restored = decodeSchemaSnapshot(record)
+        assertThat(restored).isNotNull()
+        assertThat(restored!!.isDegraded).isTrue()
+        assertThat(restored.effectiveCaptureModes).contains("manual")
+        assertThat(restored.effectiveSupportedScans).containsExactly("photo")
+    }
+
+    @Test
+    fun `obsoleteDocumentImagePaths reports only image refs removed by an edit`() {
+        val existing = DocumentRecord(
+            id = "doc:1",
+            qualifiedTypeId = "in:voter_id",
+            packId = "in",
+            category = "identity",
+            displayTitle = "Voter ID",
+            fieldsJson = "{}",
+            frontImageRef = "/private/front-old.enc",
+            backImageRef = "/private/back.enc",
+            extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(
+                listOf("/private/extra1.enc", "/private/extra2.enc")
+            ),
+            createdAt = 1L,
+            updatedAt = 1L
+        )
+        val updated = existing.copy(
+            frontImageRef = "/private/front-new.enc",
+            backImageRef = null,
+            extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(listOf("/private/extra2.enc"))
+        )
+        assertThat(obsoleteDocumentImagePaths(existing, updated)).containsExactly(
+            "/private/front-old.enc",
+            "/private/back.enc",
+            "/private/extra1.enc"
+        )
+        assertThat(obsoleteDocumentImagePaths(null, updated)).isEmpty()
+        assertThat(obsoleteDocumentImagePaths(existing, existing)).isEmpty()
+    }
+
+    @Test
+    fun `discardUnpersistedSessionImage deletes only unsaved replacement images inside card_images`() {
+        val tempDir = File(System.getProperty("java.io.tmpdir"), "session-image-cleanup-${System.nanoTime()}").apply { mkdirs() }
+        val outsideDir = File(System.getProperty("java.io.tmpdir"), "outside-image-cleanup-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            val persistedFile = File(tempDir, "persisted.enc").apply { writeBytes(byteArrayOf(1)) }
+            val replacementFile = File(tempDir, "replacement.enc").apply { writeBytes(byteArrayOf(2)) }
+            val sharedFile = File(tempDir, "shared.enc").apply { writeBytes(byteArrayOf(3)) }
+            val childFile = File(tempDir, "nested/shared.enc").apply {
+                parentFile?.mkdirs()
+                writeBytes(byteArrayOf(4))
+            }
+            val outsideFile = File(outsideDir, "outside.enc").apply { writeBytes(byteArrayOf(5)) }
+            val existing = DocumentRecord(
+                id = "doc:1",
+                qualifiedTypeId = "in:voter_id",
+                packId = "in",
+                category = "identity",
+                displayTitle = "Voter ID",
+                fieldsJson = "{}",
+                frontImageRef = persistedFile.absolutePath,
+                backImageRef = sharedFile.absolutePath,
+                extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(listOf(childFile.absolutePath)),
+                createdAt = 1L,
+                updatedAt = 1L
+            )
+
+            discardUnpersistedSessionImage(persistedFile.absolutePath, existing, tempDir)
+            discardUnpersistedSessionImage(sharedFile.absolutePath, existing, tempDir)
+            discardUnpersistedSessionImage(childFile.absolutePath, existing, tempDir)
+            discardUnpersistedSessionImage(replacementFile.absolutePath, existing, tempDir)
+            discardUnpersistedSessionImage(outsideFile.absolutePath, existing, tempDir)
+            discardUnpersistedSessionImage(File(tempDir, "../outside-image-cleanup").absolutePath, existing, tempDir)
+
+            assertThat(persistedFile.exists()).isTrue()
+            assertThat(sharedFile.exists()).isTrue()
+            assertThat(childFile.exists()).isTrue()
+            assertThat(replacementFile.exists()).isFalse()
+            assertThat(outsideFile.exists()).isTrue()
+        } finally {
+            tempDir.deleteRecursively()
+            outsideDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `purgeRecordImages deletes owned images but keeps shared, nested, and outside files`() {
+        val tempDir = File(System.getProperty("java.io.tmpdir"), "purge-image-cleanup-${System.nanoTime()}").apply { mkdirs() }
+        val outsideDir = File(System.getProperty("java.io.tmpdir"), "purge-outside-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            val front = File(tempDir, "front.enc").apply { writeBytes(byteArrayOf(1)) }
+            val back = File(tempDir, "back.enc").apply { writeBytes(byteArrayOf(2)) }
+            val extra1 = File(tempDir, "extra1.enc").apply { writeBytes(byteArrayOf(3)) }
+            val extra2 = File(tempDir, "extra2.enc").apply { writeBytes(byteArrayOf(4)) }
+            val shared = File(tempDir, "shared.enc").apply { writeBytes(byteArrayOf(5)) }
+            val nested = File(tempDir, "nested/extra.enc").apply {
+                parentFile?.mkdirs()
+                writeBytes(byteArrayOf(6))
+            }
+            val outside = File(outsideDir, "outside.enc").apply { writeBytes(byteArrayOf(7)) }
+            val records = listOf(
+                DocumentRecord(
+                    id = "doc:1",
+                    qualifiedTypeId = "global:passport",
+                    packId = "global",
+                    category = "travel",
+                    displayTitle = "Passport",
+                    fieldsJson = "{}",
+                    frontImageRef = front.absolutePath,
+                    backImageRef = back.absolutePath,
+                    extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(
+                        listOf(
+                            extra1.absolutePath,
+                            extra2.absolutePath,
+                            shared.absolutePath,
+                            nested.absolutePath,
+                            outside.absolutePath
+                        )
+                    ),
+                    createdAt = 1L,
+                    updatedAt = 1L
+                )
+            )
+            val remaining = listOf(
+                records.single().copy(
+                    id = "doc:2",
+                    frontImageRef = shared.absolutePath,
+                    backImageRef = null,
+                    extraImageRefsJson = null
+                )
+            )
+            val deleted = mutableListOf<String>()
+
+            purgeRecordImages(records, tempDir, remaining) { path ->
+                deleted.add(path)
+                File(path).delete()
+            }
+
+            assertThat(deleted).containsExactly(
+                front.absolutePath,
+                back.absolutePath,
+                extra1.absolutePath,
+                extra2.absolutePath
+            )
+            assertThat(front.exists()).isFalse()
+            assertThat(back.exists()).isFalse()
+            assertThat(extra1.exists()).isFalse()
+            assertThat(extra2.exists()).isFalse()
+            assertThat(shared.exists()).isTrue()
+            assertThat(nested.exists()).isTrue()
+            assertThat(outside.exists()).isTrue()
+        } finally {
+            tempDir.deleteRecursively()
+            outsideDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `cleanupUnpersistedSessionImages removes orphaned session captures and respects VaultWriteLock`() = runBlocking {
+        val tempDir = File(System.getProperty("java.io.tmpdir"), "session-dispose-cleanup-${System.nanoTime()}").apply { mkdirs() }
+        val outsideDir = File(System.getProperty("java.io.tmpdir"), "session-dispose-outside-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            val unsaved = File(tempDir, "unsaved.enc").apply { writeBytes(byteArrayOf(1)) }
+            val persisted = File(tempDir, "persisted.enc").apply { writeBytes(byteArrayOf(2)) }
+            val outside = File(outsideDir, "outside.enc").apply { writeBytes(byteArrayOf(3)) }
+            val lock = VaultWriteLock()
+            val lockHeld = CompletableDeferred<Unit>()
+            val releaseLock = CompletableDeferred<Unit>()
+            val cleanupStarted = CompletableDeferred<Unit>()
+
+            val holder = launch(Dispatchers.Default) {
+                lock.runExclusively {
+                    lockHeld.complete(Unit)
+                    releaseLock.await()
+                }
+            }
+            withTimeoutOrNull(2_000) { lockHeld.await() } ?: error("Holder never acquired lock")
+
+            val cleanupJob = launch(Dispatchers.Default) {
+                cleanupUnpersistedSessionImages(
+                    sessionPaths = setOf(unsaved.absolutePath, persisted.absolutePath, outside.absolutePath),
+                    imageDirectory = tempDir,
+                    vaultWriteLock = lock,
+                    loadReferencedPaths = {
+                        cleanupStarted.complete(Unit)
+                        setOf(persisted.absolutePath)
+                    }
+                )
+            }
+            assertThat(withTimeoutOrNull(200) { cleanupStarted.await() }).isNull()
+            releaseLock.complete(Unit)
+            holder.join()
+            cleanupJob.join()
+
+            assertThat(unsaved.exists()).isFalse()
+            assertThat(persisted.exists()).isTrue()
+            assertThat(outside.exists()).isTrue()
+        } finally {
+            tempDir.deleteRecursively()
+            outsideDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `cleanupUnpersistedSessionImages fails closed when reference loading throws`() = runBlocking {
+        val tempDir = File(System.getProperty("java.io.tmpdir"), "session-fail-closed-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            val maybePersisted = File(tempDir, "maybe_persisted.enc").apply { writeBytes(byteArrayOf(7)) }
+
+            val deletedCount = cleanupUnpersistedSessionImages(
+                sessionPaths = setOf(maybePersisted.absolutePath),
+                imageDirectory = tempDir,
+                vaultWriteLock = VaultWriteLock(),
+                loadReferencedPaths = { throw IllegalStateException("Transient DB read failure") }
+            )
+
+            assertThat(deletedCount).isEqualTo(0)
+            assertThat(maybePersisted.exists()).isTrue()
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `cleanupUnpersistedSessionImages rethrows CancellationException`() = runBlocking {
+        val tempDir = File(System.getProperty("java.io.tmpdir"), "session-cancel-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            val sessionFile = File(tempDir, "session.enc").apply { writeBytes(byteArrayOf(9)) }
+            var cancelled = false
+            try {
+                cleanupUnpersistedSessionImages(
+                    sessionPaths = setOf(sessionFile.absolutePath),
+                    imageDirectory = tempDir,
+                    loadReferencedPaths = { throw kotlinx.coroutines.CancellationException("cancelled") }
+                )
+            } catch (_: kotlinx.coroutines.CancellationException) {
+                cancelled = true
+            }
+
+            assertThat(cancelled).isTrue()
+            assertThat(sessionFile.exists()).isTrue()
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+}

@@ -61,7 +61,11 @@ import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences
 import com.impactflowlabs.cardkeeper.pack.buildLayoutChangeIssueUrl
 import com.impactflowlabs.cardkeeper.util.RegionDeviceHelper
+import com.impactflowlabs.cardkeeper.util.appCardImagesDirectory
+import com.impactflowlabs.cardkeeper.util.purgeRecordImages
 import com.impactflowlabs.cardkeeper.worker.ExpiryIndexStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import java.util.Locale
 
 /**
@@ -113,18 +117,28 @@ fun RegionPacksRoute(
             (context.applicationContext as CardKeeperApplication).container.documentRecordRepository
         }.getOrNull()
     }
-    val manager = remember(context, documentRepo, healthStore, healthTracker) {
+    val container = remember(context) {
+        runCatching { (context.applicationContext as CardKeeperApplication).container }.getOrNull()
+    }
+    val manager = remember(context, documentRepo, container, healthStore, healthTracker) {
         RegionPackManager(
             preferences = prefs,
             purger = object : PackDisablePurger {
                 override fun purgeRecordsAndImages(packId: String) {
                     val repo = documentRepo ?: return
-                    val records = repo.getByPackId(packId)
-                    records.forEach { rec ->
-                        rec.frontImageRef?.let { ref -> runCatching { java.io.File(ref).delete() } }
-                        rec.backImageRef?.let { ref -> runCatching { java.io.File(ref).delete() } }
+                    val imageDirectory = appCardImagesDirectory(context)
+                    val purgeBlock: suspend () -> Unit = {
+                        // Delete DB rows before files so interrupted cleanup can only leave
+                        // orphaned files, never document records pointing at deleted images.
+                        val records = repo.getByPackId(packId)
+                        repo.deleteAllByPackId(packId)
+                        val remaining = repo.getAll()
+                        purgeRecordImages(records, imageDirectory, remaining)
                     }
-                    repo.deleteAllByPackId(packId)
+                    val lock = container?.vaultWriteLock
+                    runBlocking(Dispatchers.IO) {
+                        if (lock != null) lock.runExclusively(purgeBlock) else purgeBlock()
+                    }
                 }
 
                 override fun cancelExpiryReminders(packId: String) {
