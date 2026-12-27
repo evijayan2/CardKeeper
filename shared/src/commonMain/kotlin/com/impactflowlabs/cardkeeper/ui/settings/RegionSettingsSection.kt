@@ -4,11 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -17,7 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.impactflowlabs.cardkeeper.pack.DisablePackDecision
 import com.impactflowlabs.cardkeeper.pack.PackIndexEntry
 
@@ -86,6 +91,7 @@ fun RegionSettingsSection(
 
 /**
  * Confirmation dialog for disabling a Region Pack that currently holds saved documents.
+ * Actions are stacked full-width so long region names never squeeze or wrap the buttons.
  */
 @Composable
 fun DisablePackConfirmationDialog(
@@ -95,38 +101,93 @@ fun DisablePackConfirmationDialog(
     onDeleteWithoutBackup: () -> Unit,
     onCancel: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text("Disable $regionDisplayName Pack?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    "This region contains ${decision.documentCount} saved document(s). " +
-                        "Disabling will permanently remove them from this device."
-                )
-                decision.typeBreakdown.forEach { (qualifiedId, count) ->
-                    val label = qualifiedId.substringAfter(':').replace('_', ' ')
-                    Text("• $label: $count", style = MaterialTheme.typography.bodySmall)
+    val baseName = regionDisplayName.removeSuffix(" Pack").trim().ifBlank { regionDisplayName }
+    Dialog(onDismissRequest = onCancel) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Disable $baseName Pack?",
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                    val count = decision.documentCount
+                    Text(
+                        text = "This region has $count saved ${if (count == 1) "card" else "cards"}. " +
+                            "Disabling removes ${if (count == 1) "it" else "them"} from this device permanently.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (decision.typeBreakdown.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                decision.typeBreakdown.forEach { (qualifiedId, typeCount) ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = formatPackTypeLabel(qualifiedId),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = typeCount.toString(),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-            }
-        },
-        confirmButton = {
-            Button(onClick = onBackupAndDisable) {
-                Text("Backup $regionDisplayName & Disable")
-            }
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(
-                    onClick = onDeleteWithoutBackup,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                Button(
+                    onClick = onBackupAndDisable,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Delete Without Backup")
+                    Text("Backup $baseName & Disable", textAlign = TextAlign.Center)
                 }
-                TextButton(onClick = onCancel) {
+                OutlinedButton(
+                    onClick = onDeleteWithoutBackup,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Delete Without Backup", textAlign = TextAlign.Center)
+                }
+                TextButton(
+                    onClick = onCancel,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
                     Text("Cancel")
                 }
             }
         }
-    )
+    }
 }
+
+private fun formatPackTypeLabel(qualifiedId: String): String =
+    qualifiedId.substringAfter(':')
+        .split('_')
+        .filter { it.isNotBlank() }
+        .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }

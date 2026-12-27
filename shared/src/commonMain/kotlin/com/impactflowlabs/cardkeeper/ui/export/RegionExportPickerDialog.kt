@@ -62,7 +62,7 @@ fun RegionExportPickerDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Counts include documents saved in Region Packs and custom templates.",
+                    text = "Counts show every saved card in each region.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

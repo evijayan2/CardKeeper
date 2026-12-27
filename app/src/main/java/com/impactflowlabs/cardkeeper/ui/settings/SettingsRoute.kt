@@ -27,6 +27,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.ui.export.ExportRegionOption
@@ -166,6 +167,37 @@ fun SettingsRoute(
     )
 }
 
+internal data class ExportRegionPack(
+    val packId: String,
+    val label: String
+)
+
+/** Counts every saved card linked to a region, including legacy `legacy:*` mirrors. */
+internal fun countCardsByPack(records: List<DocumentRecord>): Map<String, Int> =
+    records.groupingBy { it.packId }.eachCount()
+
+internal fun mergeExportRegionOptions(
+    installedPacks: List<ExportRegionPack>,
+    countsByPackId: Map<String, Int>
+): List<ExportRegionOption> {
+    val indexed = installedPacks.map { pack ->
+        ExportRegionOption(
+            packId = pack.packId,
+            label = pack.label,
+            documentCount = countsByPackId[pack.packId] ?: 0
+        )
+    }
+    val known = indexed.mapTo(mutableSetOf()) { it.packId }
+    val extras = countsByPackId.keys.filterNot { it in known }.sorted().map { packId ->
+        ExportRegionOption(
+            packId = packId,
+            label = packId.uppercase(),
+            documentCount = countsByPackId[packId] ?: 0
+        )
+    }
+    return indexed + extras
+}
+
 private fun buildExportRegionOptions(
     context: Context,
     app: CardKeeperApplication
@@ -175,28 +207,13 @@ private fun buildExportRegionOptions(
         val raw = context.assets.open("packs/pack-index.json").bufferedReader().use { it.readText() }
         RegionPackParser.parseIndex(raw).packs
     }.getOrDefault(emptyList())
-    val counts: Map<String, Int> = runCatching {
-        app.container.documentRecordRepository.getAll()
-            .filterNot { it.id.startsWith("legacy:") }
-            .groupingBy { it.packId }
-            .eachCount()
+    val counts = runCatching {
+        countCardsByPack(app.container.documentRecordRepository.getAll())
     }.getOrDefault(emptyMap())
-    val indexed = packs.map { pack ->
-        ExportRegionOption(
-            packId = pack.packId,
-            label = pack.localizedDisplayName(localeTag),
-            documentCount = counts[pack.packId] ?: 0
-        )
+    val installed = packs.map { pack ->
+        ExportRegionPack(pack.packId, pack.localizedDisplayName(localeTag))
     }
-    val known = indexed.mapTo(mutableSetOf()) { it.packId }
-    val extras = counts.keys.filterNot { it in known }.sorted().map { packId ->
-        ExportRegionOption(
-            packId = packId,
-            label = packId.uppercase(),
-            documentCount = counts[packId] ?: 0
-        )
-    }
-    return indexed + extras
+    return mergeExportRegionOptions(installed, counts)
 }
 
 private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
