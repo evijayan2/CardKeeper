@@ -212,9 +212,9 @@ val minAutoFillScore: Double? = null
 
 ---
 
-### Documentation Alignment (Optional Follow-Up)
-- Update [adding-a-document-type.md](file:///C:/dev/CardKeeper/docs/adding-a-document-type.md) with `anchor_score`, `verhoeff`, and `ocrRepair`.
-- Add a brief alignment note at the top of [Kards - Global ID & Passport OCR Validation Guide.md](file:///C:/dev/CardKeeper/docs/Kards%20-%20Global%20ID%20%26%20Passport%20OCR%20Validation%20Guide.md) linking to the canonical `document-type.schema.json` field names (`typeId`, `key`, integer `schemaVersion`).
+### Documentation Alignment (Completed)
+- [x] Updated [adding-a-document-type.md](file:///C:/dev/CardKeeper/docs/adding-a-document-type.md) with `anchor_score`, `verhoeff`, `ocrRepair`, `ocr.scope: "block"`, and `StepOverride` anchor fields.
+- [x] Added the Wave 2 schema alignment note at the top of [Kards - Global ID & Passport OCR Validation Guide.md](file:///C:/dev/CardKeeper/docs/Kards%20-%20Global%20ID%20%26%20Passport%20OCR%20Validation%20Guide.md) linking to the canonical [document-type.schema.json](file:///C:/dev/CardKeeper/docs/schemas/document-type.schema.json) (`typeId`, `key`, integer `schemaVersion`).
 
 ---
 
