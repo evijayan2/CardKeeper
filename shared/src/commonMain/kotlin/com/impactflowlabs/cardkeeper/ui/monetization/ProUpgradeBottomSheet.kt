@@ -122,5 +122,5 @@ private fun priceLine(proState: EntitlementState): String = when {
     proState.priceText != null -> "${proState.priceText} · one-time purchase"
     proState.storeAvailable == false -> "Store unavailable"
     proState.storeAvailable == null -> "Checking Google Play…"
-    else -> "Price unavailable offline"
+    else -> "Price unavailable right now"
 }

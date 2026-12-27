@@ -330,6 +330,19 @@ class BillingRepositoryTest {
     }
 
     @Test
+    fun `clearing status message removes stale restore result without changing Pro`() = runTest {
+        val repo = newRepository(FakeBillingGateway(), FakeCacheStore())
+        repo.restorePurchases()
+        assertThat(repo.state.value.message).isEqualTo("No purchases to restore.")
+
+        repo.clearMessage()
+
+        assertThat(repo.state.value.message).isNull()
+        assertThat(repo.state.value.isPro).isFalse()
+        assertThat(repo.state.value.canBuy).isTrue()
+    }
+
+    @Test
     fun `corrupt or undecryptable cache fails closed and is removed without crashing`() = runTest {
         val gateway = FakeBillingGateway().apply {
             purchasesResult = BillingGatewayResult.Failure(BillingFailureReason.STORE_UNAVAILABLE)

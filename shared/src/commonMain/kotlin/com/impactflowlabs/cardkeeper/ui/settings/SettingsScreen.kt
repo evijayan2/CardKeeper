@@ -618,7 +618,7 @@ private fun KardsProSection(
                     "One-time purchase · ${proState.priceText}"
                 proState.storeAvailable == false -> "Store unavailable"
                 proState.storeAvailable == null -> "Checking Google Play…"
-                else -> "Price unavailable offline"
+                else -> "Price unavailable right now"
             }
             Text(
                 text = priceLine,

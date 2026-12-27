@@ -615,6 +615,9 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val proState by billingRepository.state.collectAsState()
             val scope = rememberCoroutineScope()
             val hostActivity = remember(context) { context.findFragmentActivity() }
+            androidx.compose.runtime.LaunchedEffect(trigger) {
+                billingRepository.clearMessage()
+            }
             com.impactflowlabs.cardkeeper.ui.monetization.ProUpgradeBottomSheet(
                 trigger = trigger,
                 proState = proState,

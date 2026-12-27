@@ -90,6 +90,16 @@ class BillingRepository(
         }
     }
 
+    /** Clears a one-off status message, for example when the paywall opens fresh. */
+    suspend fun clearMessage() {
+        mutex.withLock {
+            if (!busy && message != null) {
+                message = null
+                publish()
+            }
+        }
+    }
+
     /** Launches the Play purchase sheet for `kards_pro_lifetime` via [Activity]. */
     suspend fun startPurchase(activity: Activity) {
         val allowed = mutex.withLock {
