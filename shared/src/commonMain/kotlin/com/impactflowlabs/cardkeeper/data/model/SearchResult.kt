@@ -1,7 +1,7 @@
 package com.impactflowlabs.cardkeeper.data.model
 
 data class SearchResult(
-        val id: Int,
+        val id: String,
         val title: String,
         val subtitle: String,
         val type: String, // "Finance", "Identity", "Passport", "Rewards"

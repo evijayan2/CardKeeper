@@ -25,7 +25,7 @@ enum class ExpiryStatus {
 }
 
 data class DocumentExpiryItem(
-    val id: Int,
+    val id: String,
     val title: String,
     val subtitle: String,
     val expiryDateStr: String,
@@ -76,7 +76,7 @@ internal fun buildDocumentExpiryItems(
             val typeLabel = formatDocumentTypeLabel(record.qualifiedTypeId, fallback = "Document")
             items.add(
                 DocumentExpiryItem(
-                    id = record.id.hashCode(),
+                    id = record.id,
                     title = record.displayTitle,
                     subtitle = "$typeLabel • ${record.packId.uppercase()}",
                     expiryDateStr = expiryDate.toString(),

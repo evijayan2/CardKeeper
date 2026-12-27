@@ -420,6 +420,10 @@ class AndroidBackupManagerTest {
 
         val badResult = v2Manager.importBackupV2(archive, "wrong horse battery")
         assertTrue(badResult.isFailure)
+        assertEquals(
+            BackupUserFailure.INCORRECT_PASSWORD_OR_CORRUPT,
+            (badResult.exceptionOrNull() as BackupUserException).failure
+        )
         coVerify(exactly = 0) { documentRecordRepository.upsert(any()) }
 
         val okResult = v2Manager.importBackupV2(archive, "correct horse battery")
@@ -605,17 +609,17 @@ class AndroidBackupManagerTest {
                 updatedAt = 1L
             )
 
-            assertThrows<IllegalStateException> {
+            assertThrows<BackupUserException> {
                 strictManager.decryptDocumentRecordImages(
                     listOf(record(front = "/nonexistent/missing.enc"))
                 )
             }
-            assertThrows<IllegalStateException> {
+            assertThrows<BackupUserException> {
                 strictManager.decryptDocumentRecordImages(
                     listOf(record(front = fileA.absolutePath, back = fileB.absolutePath))
                 )
             }
-            assertThrows<IllegalStateException> {
+            assertThrows<BackupUserException> {
                 strictManager.decryptDocumentRecordImages(
                     listOf(record(front = fileA.absolutePath))
                 )
@@ -642,8 +646,9 @@ class AndroidBackupManagerTest {
                 )
             )
         )
-        assertThrows<IllegalArgumentException> { detectRegionalPackIds(unknown) }
-        assertThrows<IllegalArgumentException> { detectRegionalPackIds(unknown, setOf("global", "in")) }
+        val rejected = assertThrows<BackupUserException> { detectRegionalPackIds(unknown) }
+        assertEquals(BackupUserFailure.UNKNOWN_REGION_PACK, rejected.failure)
+        assertThrows<BackupUserException> { detectRegionalPackIds(unknown, setOf("global", "in")) }
     }
 
     @Test
@@ -702,9 +707,10 @@ class AndroidBackupManagerTest {
         )
         assertEquals(setOf("front.jpg"), decodeV1ZipPayload(valid).images.keys)
 
-        assertThrows<IllegalArgumentException> {
+        val oversizedEntry = assertThrows<BackupUserException> {
             decodeV1ZipPayload(valid, maxEntryBytes = 63)
         }
+        assertEquals(BackupUserFailure.METADATA_TOO_LARGE, oversizedEntry.failure)
         assertThrows<IllegalArgumentException> {
             decodeV1ZipPayload(valid, maxImageCount = 0)
         }
@@ -740,9 +746,10 @@ class AndroidBackupManagerTest {
             )
         }
         assertEquals(10, readLimitedBytes(ByteArrayInputStream(ByteArray(10)), 10).size)
-        assertThrows<IllegalArgumentException> {
+        val oversizedArchive = assertThrows<BackupUserException> {
             readLimitedBytes(ByteArrayInputStream(ByteArray(11)), 10)
         }
+        assertEquals(BackupUserFailure.ARCHIVE_TOO_LARGE, oversizedArchive.failure)
     }
 
     @Test

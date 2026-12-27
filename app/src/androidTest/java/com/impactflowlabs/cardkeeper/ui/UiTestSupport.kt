@@ -7,9 +7,12 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.core.app.ApplicationProvider
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.data.repository.clearLegacyTables
 import com.impactflowlabs.cardkeeper.pack.PackHealthStore
 import com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences
 import com.impactflowlabs.cardkeeper.util.KeyManager
+import com.impactflowlabs.cardkeeper.util.installTestPassphrase
+import com.impactflowlabs.cardkeeper.worker.ExpiryIndexStore
 import kotlinx.coroutines.runBlocking
 
 internal const val TEST_VAULT_PASSPHRASE = "test_passphrase_for_ui_test"
@@ -30,33 +33,33 @@ private val testVaultLock = Any()
 private var testVaultPrepared = false
 
 /**
- * Resets Kards vault state once per instrumentation process, so UI tests no longer need a
- * `pm clear` before each run. Removes any existing encrypted database (even one created with a
- * different passphrase), vault SharedPreferences and DataStore preferences, cached images, and
- * in-memory caches, then injects the test vault passphrase.
+ * Resets Kards vault state for the instrumentation process and again before each test class.
+ * The first call removes any existing encrypted database (even one created with a different
+ * passphrase), vault SharedPreferences and DataStore preferences, cached images, and in-memory
+ * caches. Later calls clear rows through the repositories, because an open SQLCipher connection
+ * keeps working on the old files after the files are deleted, then clear the persisted
+ * preferences and image files as well. The test vault passphrase is injected so MainActivity
+ * can start without a biometric prompt.
  *
  * Call from @BeforeClass before any Activity launch or repository access.
  */
 internal fun prepareTestVault() {
     synchronized(testVaultLock) {
+        val app = ApplicationProvider.getApplicationContext<CardKeeperApplication>()
         if (!testVaultPrepared) {
             check(isRunningOnEmulator()) {
                 "Refusing to reset the vault: Kards UI tests run only on an emulator."
             }
-            val app = ApplicationProvider.getApplicationContext<CardKeeperApplication>()
             val context = app.applicationContext
             KeyManager.lock()
             deleteVaultDatabase(context)
-            VAULT_SHARED_PREFS.forEach { name ->
-                context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
-            }
+            clearVaultSharedPrefs(context)
             deleteVaultImages(context)
             clearUserPreferences(app)
-            SharedPrefsRegionPackPreferences.resetCacheForTests()
-            PackHealthStore.resetCacheForTests()
             testVaultPrepared = true
         }
         installTestPassphrase()
+        clearVaultStateForTests(app)
     }
 }
 
@@ -83,6 +86,12 @@ private fun deleteVaultDatabase(context: Context) {
         ?.forEach { it.delete() }
 }
 
+private fun clearVaultSharedPrefs(context: Context) {
+    VAULT_SHARED_PREFS.forEach { name ->
+        context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
+    }
+}
+
 private fun deleteVaultImages(context: Context) {
     context.getDir(CARD_IMAGES_DIR, Context.MODE_PRIVATE)
         .listFiles()
@@ -97,17 +106,38 @@ private fun clearUserPreferences(app: CardKeeperApplication) {
 }
 
 /**
+ * Clears every vault table, organization metadata, the expiry index, persisted vault
+ * preferences, and cached image files through the live repositories so each UI test class
+ * starts from the same state, whatever ran before it.
+ */
+internal fun clearVaultStateForTests(app: CardKeeperApplication) {
+    clearAllDocumentRecords(app)
+    val container = app.container
+    runBlocking {
+        container.clearLegacyTables()
+        container.organizationRepository.replaceAssignments(emptyList())
+        container.userPreferencesRepository.clearAll()
+    }
+    val context = app.applicationContext
+    clearVaultSharedPrefs(context)
+    deleteVaultImages(context)
+    SharedPrefsRegionPackPreferences.resetCacheForTests()
+    PackHealthStore.resetCacheForTests()
+}
+
+/**
  * Injects the in-memory vault passphrase so MainActivity can start without a biometric prompt.
  * Called by [prepareTestVault] after the previous vault state is reset.
  */
 internal fun installTestPassphrase() {
-    KeyManager.setTestPassphrase(TEST_VAULT_PASSPHRASE)
+    KeyManager.installTestPassphrase(TEST_VAULT_PASSPHRASE)
 }
 
-/** Deletes every document record so each UI test starts from a deterministic vault state. */
+/** Deletes every document record and expiry index entry for a clean per-test vault state. */
 internal fun clearAllDocumentRecords(app: CardKeeperApplication) {
     val repository = app.container.documentRecordRepository
     repository.getAll().forEach { record -> repository.deleteById(record.id) }
+    ExpiryIndexStore(app).clear()
 }
 
 internal fun ComposeTestRule.waitForText(text: String, timeoutMillis: Long = 10_000) {

@@ -151,8 +151,15 @@ class MainActivity : FragmentActivity() {
                         finish()
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.w(
+                        "MainActivity",
+                        "Auto-lock check failed: ${e.javaClass.simpleName}"
+                    )
+                }
             }
         }
     }

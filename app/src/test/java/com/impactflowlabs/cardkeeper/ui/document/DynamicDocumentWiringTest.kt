@@ -11,6 +11,7 @@ import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.util.VaultWriteLock
 import com.impactflowlabs.cardkeeper.util.deleteUnreferencedImages
+import com.impactflowlabs.cardkeeper.util.isExpiryDateFieldKey
 import com.impactflowlabs.cardkeeper.util.purgeRecordImages
 import com.impactflowlabs.cardkeeper.util.referencedImageKeys
 import kotlinx.coroutines.CompletableDeferred
@@ -166,7 +167,7 @@ class DynamicDocumentWiringTest {
                     isDegraded = false
                 )
                 definition.fields
-                    .filter { it.inputType == "date" && isExpiryFieldKey(it.key) }
+                    .filter { it.inputType == "date" && isExpiryDateFieldKey(it.key) }
                     .forEach { field ->
                         expiryFields.add("${resolved.qualifiedTypeId}:${field.key}")
                         val epoch = extractExpiryEpochMs(resolved, mapOf(field.key to "2030-05-15"))

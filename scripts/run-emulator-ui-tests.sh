@@ -8,7 +8,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUNNER_COMPONENT="com.impactflowlabs.cardkeeper.test/androidx.test.runner.AndroidJUnitRunner"
-DEFAULT_CLASSES="com.impactflowlabs.cardkeeper.ui.DynamicCardFlowsUiTest,com.impactflowlabs.cardkeeper.ui.StartupRetryUiTest"
+DEFAULT_CLASSES="com.impactflowlabs.cardkeeper.ui.DynamicCardFlowsUiTest,com.impactflowlabs.cardkeeper.ui.StartupRetryUiTest,com.impactflowlabs.cardkeeper.ui.AppNavigationTest,com.impactflowlabs.cardkeeper.ui.ExportOptionsDialogTest,com.impactflowlabs.cardkeeper.ui.monetization.ProUpgradeBottomSheetTest"
 
 SERIAL="${ANDROID_SERIAL:-}"
 AVD="${CARDKEEPER_AVD:-${ANDROID_AVD:-}}"
@@ -35,8 +35,8 @@ Options:
   -s, --serial SERIAL    Use this running emulator (default: ANDROID_SERIAL).
   -a, --avd NAME         Boot this AVD when no emulator is running
                          (default: CARDKEEPER_AVD, then the only AVD).
-  -c, --classes CLASSES  Comma-separated test classes (default: new card,
-                         export, and startup retry UI tests).
+  -c, --classes CLASSES  Comma-separated test classes (default: all emulator
+                         UI test classes).
   -h, --help             Show this help.
 
 Environment:

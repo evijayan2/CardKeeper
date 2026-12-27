@@ -34,7 +34,7 @@ internal object BackupLimits {
 internal fun readLimitedBytes(
     input: InputStream,
     maxBytes: Int,
-    label: String = "Backup archive"
+    tooLarge: BackupUserFailure = BackupUserFailure.ARCHIVE_TOO_LARGE
 ): ByteArray {
     val out = ByteArrayOutputStream()
     val buffer = ByteArray(8 * 1024)
@@ -45,7 +45,7 @@ internal fun readLimitedBytes(
         total += read
         if (total > maxBytes) {
             out.reset()
-            throw IllegalArgumentException("$label exceeds the maximum allowed size.")
+            throw BackupUserException(tooLarge)
         }
         out.write(buffer, 0, read)
     }
@@ -55,7 +55,7 @@ internal fun readLimitedBytes(
 /** Reads one ZIP entry while rejecting entries larger than [maxBytes]. */
 internal fun ZipInputStream.readEntryBytesLimited(
     maxBytes: Int,
-    label: String = "Backup entry"
+    tooLarge: BackupUserFailure = BackupUserFailure.METADATA_TOO_LARGE
 ): ByteArray {
     val out = ByteArrayOutputStream()
     val buffer = ByteArray(8 * 1024)
@@ -66,7 +66,7 @@ internal fun ZipInputStream.readEntryBytesLimited(
         total += read
         if (total > maxBytes) {
             out.reset()
-            throw IllegalArgumentException("$label exceeds the maximum allowed size.")
+            throw BackupUserException(tooLarge)
         }
         out.write(buffer, 0, read)
     }
@@ -227,12 +227,12 @@ internal fun validateImportedRecordPayloads(record: DocumentRecord) {
     val fieldsElement = try {
         KardsJson.parseToJsonElement(record.fieldsJson)
     } catch (e: SerializationException) {
-        throw IllegalArgumentException("Backup contains invalid document field data.", e)
+        throw BackupUserException(BackupUserFailure.INVALID_DOCUMENT_FIELDS, e)
     } catch (e: IllegalArgumentException) {
-        throw IllegalArgumentException("Backup contains invalid document field data.", e)
+        throw BackupUserException(BackupUserFailure.INVALID_DOCUMENT_FIELDS, e)
     }
-    require(fieldsElement is JsonObject) {
-        "Backup contains invalid document field data."
+    if (fieldsElement !is JsonObject) {
+        throw BackupUserException(BackupUserFailure.INVALID_DOCUMENT_FIELDS)
     }
 
     val snapshot = record.schemaSnapshotJson
@@ -244,7 +244,7 @@ internal fun validateImportedRecordPayloads(record: DocumentRecord) {
                 rawJson = snapshot
             )
         } catch (e: PackValidationException) {
-            throw IllegalArgumentException("Backup contains an invalid document schema snapshot.", e)
+            throw BackupUserException(BackupUserFailure.INVALID_SCHEMA_SNAPSHOT, e)
         }
         require(definition.category == record.category) {
             "Backup contains a document schema snapshot with a mismatched category."
@@ -272,7 +272,9 @@ object KardsBackupV2Codec {
         createdAtEpochMs: Long = System.currentTimeMillis(),
         iterations: Int = BackupEnvelopeHeader.DEFAULT_PBKDF2_ITERATIONS
     ): ByteArray {
-        require(passphrase.isNotBlank()) { "Backup passphrase must not be empty" }
+        if (passphrase.isBlank()) {
+            throw BackupUserException(BackupUserFailure.EMPTY_PASSPHRASE)
+        }
         PasswordKdf.validateIterations(iterations)
 
         val partitioned = records
@@ -332,10 +334,10 @@ object KardsBackupV2Codec {
     }
 
     fun decodeInMemory(bytes: ByteArray, passphrase: String): DecryptedBackupV2 {
-        require(isV2(bytes)) { "Input is not a valid .kards v2 archive" }
-        require(passphrase.isNotEmpty()) { "Backup passphrase must not be empty" }
-        require(bytes.size <= BackupLimits.MAX_ARCHIVE_BYTES) {
-            "Backup archive exceeds the maximum allowed size."
+        if (!isV2(bytes)) throw BackupUserException(BackupUserFailure.NOT_V2_ARCHIVE)
+        if (passphrase.isEmpty()) throw BackupUserException(BackupUserFailure.EMPTY_PASSPHRASE)
+        if (bytes.size > BackupLimits.MAX_ARCHIVE_BYTES) {
+            throw BackupUserException(BackupUserFailure.ARCHIVE_TOO_LARGE)
         }
         val headerLen = ByteBuffer.wrap(bytes, MAGIC.size, 4).int
         val headerStart = MAGIC.size + 4
@@ -416,7 +418,11 @@ object KardsBackupV2Codec {
                     val allowed = minOf(maxEntryBytes, remainingTotal)
                     val entryBytes = zip.readEntryBytesLimited(
                         maxBytes = allowed,
-                        label = if (isData) "Backup metadata entry" else "Backup image entry"
+                        tooLarge = if (isData) {
+                            BackupUserFailure.METADATA_TOO_LARGE
+                        } else {
+                            BackupUserFailure.IMAGE_ENTRY_TOO_LARGE
+                        }
                     )
                     totalBytes += entryBytes.size
                     if (isData) {
@@ -458,7 +464,7 @@ object KardsBackupV2Codec {
         }
         if (payload == null) {
             images.values.forEach { it.fill(0) }
-            throw IllegalArgumentException("Missing data.json in .kards v2 archive")
+            throw BackupUserException(BackupUserFailure.MISSING_DATA_JSON)
         }
         return DecryptedBackupV2(payload = payload!!, images = images)
     }

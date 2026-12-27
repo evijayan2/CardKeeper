@@ -28,7 +28,7 @@ object KeyManager {
     private const val MAX_LOCKOUT_WINDOW_MS = RecoveryLockoutState.BASE_COOLDOWN_MS * 16L
 
     @Volatile
-    private var cachedPassphrase: ByteArray? = null
+    internal var cachedPassphrase: ByteArray? = null
 
     /** Returns `true` when the vault DB key is currently unlocked in memory. */
     fun isUnlocked(): Boolean = synchronized(this) {
@@ -48,17 +48,6 @@ object KeyManager {
             val existing = cachedPassphrase
             cachedPassphrase = null
             existing?.fill(0)
-        }
-    }
-
-    /**
-     * Test-only hook: installs [passphrase] in memory without touching Keystore or
-     * preferences. Used by instrumentation tests to bypass authentication.
-     */
-    internal fun setTestPassphrase(passphrase: String) {
-        synchronized(this) {
-            cachedPassphrase?.fill(0)
-            cachedPassphrase = passphrase.toByteArray()
         }
     }
 

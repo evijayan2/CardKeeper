@@ -50,7 +50,7 @@ class HomeViewModelTest {
     )
 
     @Test
-    fun `dynamicDocuments emits standalone records and filters legacy mirrors`() = runTest {
+    fun `uiState emits standalone records and filters legacy mirrors`() = runTest {
         val dynamic = record("doc:1", "Passport")
         val migrated = record("migrated:financial:2", "Card", "finance", "global:credit_card")
         val legacyMirror = record("legacy:financial:2", "Legacy Mirror", "finance", "global:credit_card")
@@ -60,8 +60,8 @@ class HomeViewModelTest {
 
         val viewModel = HomeViewModel(repository)
 
-        viewModel.dynamicDocuments.test {
-            assertThat(awaitItem()).containsExactly(dynamic, migrated).inOrder()
+        viewModel.uiState.test {
+            assertThat(awaitItem().dynamicDocuments).containsExactly(dynamic, migrated).inOrder()
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -132,7 +132,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `expiringSoonItems emits sorted expiring dynamic records`() = runTest {
+    fun `uiState emits sorted expiring dynamic records`() = runTest {
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
         val in5Days = record(
             id = "migrated:insurance:10",
@@ -157,8 +157,8 @@ class HomeViewModelTest {
 
         val viewModel = HomeViewModel(repository)
 
-        viewModel.expiringSoonItems.test {
-            assertThat(awaitItem()).containsExactly(
+        viewModel.uiState.test {
+            assertThat(awaitItem().expiringSoonItems).containsExactly(
                 ExpiringItem(title = "Aetna", daysRemaining = 5, documentId = "migrated:insurance:10"),
                 ExpiringItem(title = "Passport", daysRemaining = 20, documentId = "migrated:passport:20")
             ).inOrder()

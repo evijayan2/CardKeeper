@@ -57,7 +57,7 @@ class SearchRepository(
         val typeLabel = formatDocumentTypeLabel(qualifiedTypeId, fallback = "Document")
         val categoryLabel = category.replaceFirstChar { it.uppercase() }
         return SearchResult(
-            id = id.hashCode(),
+            id = id,
             title = displayTitle,
             subtitle = listOfNotNull(
                 typeLabel,

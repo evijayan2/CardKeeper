@@ -288,7 +288,7 @@ class KardsBackupV2Test {
         assertThat(decoded.images.keys).containsExactly("front.jpg")
         assertThat(decoded.payload.regions.keys).containsExactly("global")
 
-        assertThrows<IllegalArgumentException> {
+        val oversized = assertThrows<BackupUserException> {
             KardsBackupV2Codec.decodeV2ZipPayload(
                 buildRawStoredZip(
                     listOf(
@@ -299,7 +299,8 @@ class KardsBackupV2Test {
                 maxEntryBytes = 8
             )
         }
-        assertThrows<IllegalArgumentException> {
+        assertThat(oversized.failure).isEqualTo(BackupUserFailure.METADATA_TOO_LARGE)
+        val overBudgetImage = assertThrows<BackupUserException> {
             KardsBackupV2Codec.decodeV2ZipPayload(
                 buildRawStoredZip(
                     listOf(
@@ -310,6 +311,7 @@ class KardsBackupV2Test {
                 maxTotalBytes = payloadJson.size + 32
             )
         }
+        assertThat(overBudgetImage.failure).isEqualTo(BackupUserFailure.IMAGE_ENTRY_TOO_LARGE)
         assertThrows<IllegalArgumentException> {
             KardsBackupV2Codec.decodeV2ZipPayload(
                 buildRawStoredZip(

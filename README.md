@@ -114,7 +114,7 @@ Run the instrumented UI tests on an emulator only. The script builds the APKs, b
 ./scripts/run-emulator-ui-tests.sh -s emulator-5558
 ```
 
-Options: `-a NAME` (or `CARDKEEPER_AVD`), `-s SERIAL` (or `ANDROID_SERIAL`), and `-c CLASSES` (or `UI_TEST_CLASSES`). If several AVDs exist and no emulator is running, pass `-a NAME`. Set `UI_TEST_HEADLESS=1` to hide the emulator window, and `UI_TEST_SKIP_BUILD=1` to reuse built APKs. The tests cover normal card add, custom card add, export region counts, and the startup retry screen. Expect `OK (4 tests)`.
+Options: `-a NAME` (or `CARDKEEPER_AVD`), `-s SERIAL` (or `ANDROID_SERIAL`), and `-c CLASSES` (or `UI_TEST_CLASSES`). If several AVDs exist and no emulator is running, pass `-a NAME`. Set `UI_TEST_HEADLESS=1` to hide the emulator window, and `UI_TEST_SKIP_BUILD=1` to reuse built APKs. The default suite runs all emulator UI test classes: normal and custom card add, export region counts, the startup retry screen, tab navigation and empty states, export options, and Pro upgrade messages. Expect `OK (15 tests)`.
 
 The `.github/workflows/emulator-ui-tests.yml` workflow runs the same script on an Ubuntu emulator for pull requests and pushes to `main` and `wave-3`.
 

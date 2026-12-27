@@ -102,19 +102,24 @@ fun matchesOrganizationFilter(
     return folderMatches && tagMatches
 }
 
+/** One snapshot of Home data, so the card lists and the expiry banner never disagree. */
+data class HomeUiState(
+    val dynamicDocuments: List<DocumentRecord> = emptyList(),
+    val expiringSoonItems: List<ExpiringItem> = emptyList()
+)
+
 class HomeViewModel(
     documentRecordRepository: DocumentRecordRepository
 ) : ViewModel() {
 
-    /** Standalone new-format document records shown across the Home tabs. */
-    val dynamicDocuments: StateFlow<List<DocumentRecord>> =
+    val uiState: StateFlow<HomeUiState> =
         documentRecordRepository.observeAll()
-            .map { records -> records.filter { it.isStandaloneRecord() } }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    // Derived from the single standalone-record stream so the repository is observed once.
-    val expiringSoonItems: StateFlow<List<ExpiringItem>> =
-        dynamicDocuments
-            .map(::findExpiringSoonItems)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+            .map { records ->
+                val dynamicDocuments = records.filter { it.isStandaloneRecord() }
+                HomeUiState(
+                    dynamicDocuments = dynamicDocuments,
+                    expiringSoonItems = findExpiringSoonItems(dynamicDocuments)
+                )
+            }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
 }

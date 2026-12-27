@@ -72,8 +72,9 @@ fun HomeScreen(
     localeTag: String = "en",
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
-    val dynamicDocuments by viewModel.dynamicDocuments.collectAsState()
-    val expiringSoonItems by viewModel.expiringSoonItems.collectAsState()
+    val homeState by viewModel.uiState.collectAsState()
+    val dynamicDocuments = homeState.dynamicDocuments
+    val expiringSoonItems = homeState.expiringSoonItems
     val packDocumentTypesById = remember(packDocumentTypes) {
         packDocumentTypes.associateBy { it.qualifiedTypeId }
     }
