@@ -1,0 +1,490 @@
+package com.impactflowlabs.cardkeeper.billing
+
+import android.app.Activity
+import com.google.common.truth.Truth.assertThat
+import com.impactflowlabs.cardkeeper.monetization.KARDS_PRO_SKU
+import io.mockk.mockk
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import org.junit.jupiter.api.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class BillingRepositoryTest {
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+    private val cacheKey = ByteArray(32) { 3 }
+    private var clock = 10_000L
+
+    private class FakeBillingGateway : BillingGateway {
+        override var onPurchasesUpdated: ((BillingGatewayResult<List<BillingPurchase>>) -> Unit)? = null
+        var productResult: BillingGatewayResult<BillingProduct> =
+            BillingGatewayResult.Success(BillingProduct(KARDS_PRO_SKU, "$4.99"))
+        var purchasesResult: BillingGatewayResult<List<BillingPurchase>> =
+            BillingGatewayResult.Success(emptyList())
+        var acknowledgeResult: BillingGatewayResult<Unit> = BillingGatewayResult.Success(Unit)
+        var launchResult: BillingGatewayResult<Unit> = BillingGatewayResult.Success(Unit)
+        val acknowledgedTokens = mutableListOf<String>()
+        var queryPurchasesCalls = 0
+        var launchCalls = 0
+
+        override suspend fun queryProduct(sku: String): BillingGatewayResult<BillingProduct> =
+            productResult
+
+        override suspend fun queryPurchases(): BillingGatewayResult<List<BillingPurchase>> {
+            queryPurchasesCalls++
+            return purchasesResult
+        }
+
+        override suspend fun acknowledgePurchase(purchaseToken: String): BillingGatewayResult<Unit> {
+            acknowledgedTokens += purchaseToken
+            return acknowledgeResult
+        }
+
+        override suspend fun launchPurchase(
+            activity: Activity,
+            sku: String
+        ): BillingGatewayResult<Unit> {
+            launchCalls++
+            return launchResult
+        }
+    }
+
+    private class FakeCacheStore(var blob: String? = null) : EntitlementCacheStore {
+        var writes = 0
+        var deletes = 0
+
+        override fun read(): String? = blob
+
+        override fun write(blob: String): Boolean {
+            this.blob = blob
+            writes++
+            return true
+        }
+
+        override fun delete() {
+            blob = null
+            deletes++
+        }
+    }
+
+    private fun encryptedCache(cache: EntitlementCache, key: ByteArray = cacheKey): String =
+        EntitlementCacheCodec.encode(cache, key, json)!!
+
+    private fun verifiedEntitlement(token: String = "tok-1") = CachedEntitlement(
+        sku = KARDS_PRO_SKU,
+        purchaseToken = token,
+        purchaseState = EntitlementCacheCodec.STATE_PURCHASED,
+        acknowledgedAt = 500L,
+        lastVerifiedAt = 600L
+    )
+
+    private fun purchase(
+        token: String = "tok-1",
+        state: GatewayPurchaseState = GatewayPurchaseState.PURCHASED,
+        acknowledged: Boolean = false,
+        products: List<String> = listOf(KARDS_PRO_SKU)
+    ) = BillingPurchase(
+        products = products,
+        purchaseToken = token,
+        purchaseState = state,
+        isAcknowledged = acknowledged,
+        orderId = "order-1"
+    )
+
+    private fun TestScope.newRepository(
+        gateway: FakeBillingGateway,
+        store: FakeCacheStore,
+        keyProvider: () -> ByteArray? = { cacheKey.copyOf() }
+    ) = BillingRepository(
+        gateway = gateway,
+        cacheStore = store,
+        keyProvider = keyProvider,
+        now = { clock },
+        scope = this,
+        json = json
+    )
+
+    @Test
+    fun `offline cold start trusts cached encrypted Pro and keeps restore state`() = runTest {
+        val gateway = FakeBillingGateway().apply {
+            purchasesResult = BillingGatewayResult.Failure(BillingFailureReason.NETWORK_ERROR)
+        }
+        val store = FakeCacheStore(
+            encryptedCache(
+                EntitlementCache(
+                    entitlement = verifiedEntitlement(),
+                    priceText = "$4.99"
+                )
+            )
+        )
+        val originalBlob = store.blob
+        val repo = newRepository(gateway, store)
+
+        repo.reconcile()
+
+        val state = repo.state.value
+        assertThat(state.isPro).isTrue()
+        assertThat(state.isPending).isFalse()
+        assertThat(state.priceText).isEqualTo("$4.99")
+        assertThat(state.storeAvailable).isFalse()
+        assertThat(state.canBuy).isFalse()
+        assertThat(store.blob).isEqualTo(originalBlob)
+        assertThat(store.deletes).isEqualTo(0)
+        assertThat(gateway.acknowledgedTokens).isEmpty()
+    }
+
+    @Test
+    fun `cached pending purchase never unlocks Pro`() = runTest {
+        val gateway = FakeBillingGateway().apply {
+            purchasesResult = BillingGatewayResult.Failure(BillingFailureReason.STORE_UNAVAILABLE)
+        }
+        val store = FakeCacheStore(
+            encryptedCache(EntitlementCache(pendingSku = KARDS_PRO_SKU))
+        )
+        val repo = newRepository(gateway, store)
+
+        repo.reconcile()
+
+        assertThat(repo.state.value.isPro).isFalse()
+        assertThat(repo.state.value.isPending).isTrue()
+    }
+
+    @Test
+    fun `verified purchase is persisted encrypted, acknowledged once and unlocks Pro`() = runTest {
+        val gateway = FakeBillingGateway()
+        val store = FakeCacheStore()
+        val repo = newRepository(gateway, store)
+
+        repo.reconcile()
+        assertThat(repo.state.value.isPro).isFalse()
+        assertThat(repo.state.value.canBuy).isTrue()
+        assertThat(repo.state.value.priceText).isEqualTo("$4.99")
+
+        gateway.onPurchasesUpdated?.invoke(
+            BillingGatewayResult.Success(listOf(purchase(acknowledged = false)))
+        )
+        advanceUntilIdle()
+
+        val state = repo.state.value
+        assertThat(state.isPro).isTrue()
+        assertThat(state.isPending).isFalse()
+        assertThat(state.canBuy).isFalse()
+        assertThat(gateway.acknowledgedTokens).containsExactly("tok-1")
+        assertThat(store.blob).isNotNull()
+        assertThat(store.blob).doesNotContain("tok-1")
+
+        val persisted = EntitlementCacheCodec.decode(store.blob!!, cacheKey, json)!!
+        assertThat(persisted.entitlement?.sku).isEqualTo(KARDS_PRO_SKU)
+        assertThat(persisted.entitlement?.purchaseToken).isEqualTo("tok-1")
+        assertThat(persisted.entitlement?.purchaseState).isEqualTo("PURCHASED")
+        assertThat(persisted.entitlement?.acknowledgedAt).isEqualTo(clock)
+        assertThat(persisted.entitlement?.lastVerifiedAt).isEqualTo(clock)
+        assertThat(persisted.pendingSku).isNull()
+    }
+
+    @Test
+    fun `pending purchase never unlocks and unlocks after Play confirms it`() = runTest {
+        val gateway = FakeBillingGateway()
+        val store = FakeCacheStore()
+        val repo = newRepository(gateway, store)
+
+        repo.reconcile()
+        gateway.onPurchasesUpdated?.invoke(
+            BillingGatewayResult.Success(
+                listOf(purchase(state = GatewayPurchaseState.PENDING, acknowledged = false))
+            )
+        )
+        advanceUntilIdle()
+
+        assertThat(repo.state.value.isPro).isFalse()
+        assertThat(repo.state.value.isPending).isTrue()
+        assertThat(repo.state.value.canBuy).isFalse()
+        assertThat(gateway.acknowledgedTokens).isEmpty()
+        val pendingCache = EntitlementCacheCodec.decode(store.blob!!, cacheKey, json)!!
+        assertThat(pendingCache.entitlement).isNull()
+        assertThat(pendingCache.pendingSku).isEqualTo(KARDS_PRO_SKU)
+
+        // Later reconcile sees the confirmed PURCHASED purchase.
+        gateway.purchasesResult = BillingGatewayResult.Success(
+            listOf(purchase(state = GatewayPurchaseState.PURCHASED, acknowledged = false))
+        )
+        clock += 2_000L
+        repo.reconcile()
+
+        val state = repo.state.value
+        assertThat(state.isPro).isTrue()
+        assertThat(state.isPending).isFalse()
+        assertThat(gateway.acknowledgedTokens).containsExactly("tok-1")
+        val confirmedCache = EntitlementCacheCodec.decode(store.blob!!, cacheKey, json)!!
+        assertThat(confirmedCache.entitlement?.purchaseToken).isEqualTo("tok-1")
+        assertThat(confirmedCache.entitlement?.acknowledgedAt).isEqualTo(clock)
+        assertThat(confirmedCache.pendingSku).isNull()
+    }
+
+    @Test
+    fun `confirmed empty purchase list revokes cached Pro but keeps cached price`() = runTest {
+        val gateway = FakeBillingGateway()
+        val store = FakeCacheStore(
+            encryptedCache(
+                EntitlementCache(
+                    entitlement = verifiedEntitlement(),
+                    priceText = "$4.99"
+                )
+            )
+        )
+        val repo = newRepository(gateway, store)
+
+        repo.reconcile()
+
+        val state = repo.state.value
+        assertThat(state.isPro).isFalse()
+        assertThat(state.storeAvailable).isTrue()
+        assertThat(state.priceText).isEqualTo("$4.99")
+        assertThat(state.canBuy).isTrue()
+        assertThat(state.message).isEqualTo("Kards Pro is no longer active.")
+        val persisted = EntitlementCacheCodec.decode(store.blob!!, cacheKey, json)!!
+        assertThat(persisted.entitlement).isNull()
+        assertThat(persisted.priceText).isEqualTo("$4.99")
+    }
+
+    @Test
+    fun `acknowledge failure keeps Pro and retries on the next reconcile`() = runTest {
+        val gateway = FakeBillingGateway().apply {
+            purchasesResult = BillingGatewayResult.Success(
+                listOf(purchase(acknowledged = false))
+            )
+            acknowledgeResult = BillingGatewayResult.Failure(BillingFailureReason.SERVICE_ERROR)
+        }
+        val store = FakeCacheStore()
+        val repo = newRepository(gateway, store)
+
+        repo.reconcile()
+
+        assertThat(repo.state.value.isPro).isTrue()
+        assertThat(gateway.acknowledgedTokens).containsExactly("tok-1")
+        val first = EntitlementCacheCodec.decode(store.blob!!, cacheKey, json)!!
+        assertThat(first.entitlement?.acknowledgedAt).isNull()
+        assertThat(first.entitlement?.lastVerifiedAt).isEqualTo(clock)
+
+        gateway.acknowledgeResult = BillingGatewayResult.Success(Unit)
+        clock += 2_000L
+        repo.reconcile()
+
+        assertThat(gateway.acknowledgedTokens).containsExactly("tok-1", "tok-1")
+        val second = EntitlementCacheCodec.decode(store.blob!!, cacheKey, json)!!
+        assertThat(second.entitlement?.acknowledgedAt).isEqualTo(clock)
+        assertThat(second.entitlement?.lastVerifiedAt).isEqualTo(clock)
+    }
+
+    @Test
+    fun `already acknowledged purchase is not acknowledged again`() = runTest {
+        val gateway = FakeBillingGateway().apply {
+            purchasesResult = BillingGatewayResult.Success(
+                listOf(purchase(acknowledged = true))
+            )
+        }
+        val store = FakeCacheStore()
+        val repo = newRepository(gateway, store)
+
+        repo.reconcile()
+
+        assertThat(repo.state.value.isPro).isTrue()
+        assertThat(gateway.acknowledgedTokens).isEmpty()
+        val persisted = EntitlementCacheCodec.decode(store.blob!!, cacheKey, json)!!
+        assertThat(persisted.entitlement?.acknowledgedAt).isEqualTo(clock)
+    }
+
+    @Test
+    fun `restore purchases restores Pro and reports when nothing is found`() = runTest {
+        val gateway = FakeBillingGateway().apply {
+            purchasesResult = BillingGatewayResult.Success(listOf(purchase(acknowledged = true)))
+        }
+        val store = FakeCacheStore()
+        val repo = newRepository(gateway, store)
+
+        repo.restorePurchases()
+        assertThat(repo.state.value.isPro).isTrue()
+        assertThat(repo.state.value.isBusy).isFalse()
+        assertThat(repo.state.value.message).isEqualTo("Kards Pro unlocked.")
+        assertThat(gateway.acknowledgedTokens).isEmpty()
+
+        // New device/account without the purchase.
+        val emptyGateway = FakeBillingGateway()
+        val emptyRepo = newRepository(emptyGateway, FakeCacheStore())
+        emptyRepo.restorePurchases()
+        assertThat(emptyRepo.state.value.isPro).isFalse()
+        assertThat(emptyRepo.state.value.isBusy).isFalse()
+        assertThat(emptyRepo.state.value.message).isEqualTo("No purchases to restore.")
+    }
+
+    @Test
+    fun `corrupt or undecryptable cache fails closed and is removed without crashing`() = runTest {
+        val gateway = FakeBillingGateway().apply {
+            purchasesResult = BillingGatewayResult.Failure(BillingFailureReason.STORE_UNAVAILABLE)
+        }
+        val corruptStore = FakeCacheStore("corrupt-cache-blob")
+        val corruptRepo = newRepository(gateway, corruptStore)
+
+        corruptRepo.reconcile()
+
+        assertThat(corruptRepo.state.value.isPro).isFalse()
+        assertThat(corruptStore.deletes).isEqualTo(1)
+        assertThat(corruptStore.blob).isNull()
+
+        val otherKey = EntitlementCrypto.deriveKey(ByteArray(32) { 9 })
+        val wrongKeyStore = FakeCacheStore(
+            encryptedCache(EntitlementCache(entitlement = verifiedEntitlement()), key = otherKey)
+        )
+        val wrongKeyRepo = newRepository(gateway, wrongKeyStore)
+
+        wrongKeyRepo.reconcile()
+
+        assertThat(wrongKeyRepo.state.value.isPro).isFalse()
+        assertThat(wrongKeyStore.deletes).isEqualTo(1)
+        assertThat(wrongKeyStore.blob).isNull()
+    }
+
+    @Test
+    fun `tampered entitlement fields inside a valid cache fail closed`() = runTest {
+        val gateway = FakeBillingGateway().apply {
+            purchasesResult = BillingGatewayResult.Failure(BillingFailureReason.STORE_UNAVAILABLE)
+        }
+        val pendingAsEntitlement = CachedEntitlement(
+            sku = KARDS_PRO_SKU,
+            purchaseToken = "tok-1",
+            purchaseState = "PENDING",
+            acknowledgedAt = null,
+            lastVerifiedAt = 600L
+        )
+        val store = FakeCacheStore(
+            encryptedCache(EntitlementCache(entitlement = pendingAsEntitlement))
+        )
+        val repo = newRepository(gateway, store)
+
+        repo.reconcile()
+
+        assertThat(repo.state.value.isPro).isFalse()
+    }
+
+    @Test
+    fun `store unavailable disables buy and restore reports the failure`() = runTest {
+        val gateway = FakeBillingGateway().apply {
+            purchasesResult = BillingGatewayResult.Failure(BillingFailureReason.STORE_UNAVAILABLE)
+        }
+        val store = FakeCacheStore()
+        val repo = newRepository(gateway, store)
+
+        repo.reconcile()
+        assertThat(repo.state.value.storeAvailable).isFalse()
+        assertThat(repo.state.value.canBuy).isFalse()
+
+        repo.startPurchase(mockk<Activity>(relaxed = true))
+        assertThat(gateway.launchCalls).isEqualTo(0)
+
+        repo.restorePurchases()
+        assertThat(repo.state.value.isPro).isFalse()
+        assertThat(repo.state.value.isBusy).isFalse()
+        assertThat(repo.state.value.message)
+            .isEqualTo("Google Play Store is unavailable on this device.")
+    }
+
+    @Test
+    fun `cached price is shown when offline after a previous online check`() = runTest {
+        val gateway = FakeBillingGateway()
+        val store = FakeCacheStore()
+        val onlineRepo = newRepository(gateway, store)
+        onlineRepo.reconcile()
+        assertThat(onlineRepo.state.value.priceText).isEqualTo("$4.99")
+
+        val offlineGateway = FakeBillingGateway().apply {
+            purchasesResult = BillingGatewayResult.Failure(BillingFailureReason.NETWORK_ERROR)
+        }
+        val offlineRepo = newRepository(offlineGateway, store)
+        offlineRepo.reconcile()
+
+        assertThat(offlineRepo.state.value.priceText).isEqualTo("$4.99")
+        assertThat(offlineRepo.state.value.storeAvailable).isFalse()
+        assertThat(offlineRepo.state.value.canBuy).isFalse()
+    }
+
+    @Test
+    fun `product details failure keeps the store reachable but disables buy`() = runTest {
+        val gateway = FakeBillingGateway().apply {
+            productResult = BillingGatewayResult.Failure(BillingFailureReason.ITEM_UNAVAILABLE)
+        }
+        val repo = newRepository(gateway, FakeCacheStore())
+
+        repo.reconcile()
+
+        assertThat(repo.state.value.storeAvailable).isTrue()
+        assertThat(repo.state.value.canBuy).isFalse()
+        assertThat(repo.state.value.priceText).isNull()
+    }
+
+    @Test
+    fun `rapid resumes are throttled to one silent reconcile`() = runTest {
+        val gateway = FakeBillingGateway()
+        val repo = newRepository(gateway, FakeCacheStore())
+
+        repo.reconcile()
+        repo.reconcile()
+        assertThat(gateway.queryPurchasesCalls).isEqualTo(1)
+
+        clock += BillingRepository.RECONCILE_THROTTLE_MS + 1
+        repo.reconcile()
+        assertThat(gateway.queryPurchasesCalls).isEqualTo(2)
+    }
+
+    @Test
+    fun `start purchase handles launch failure, success and cancellation`() = runTest {
+        val gateway = FakeBillingGateway()
+        val repo = newRepository(gateway, FakeCacheStore())
+        repo.reconcile()
+        assertThat(repo.state.value.canBuy).isTrue()
+        val activity = mockk<Activity>(relaxed = true)
+
+        gateway.launchResult = BillingGatewayResult.Failure(BillingFailureReason.BILLING_ERROR)
+        repo.startPurchase(activity)
+        assertThat(repo.state.value.message).isEqualTo("Purchase could not be completed. Try again.")
+        assertThat(repo.state.value.isBusy).isFalse()
+        assertThat(gateway.launchCalls).isEqualTo(1)
+
+        gateway.launchResult = BillingGatewayResult.Success(Unit)
+        repo.startPurchase(activity)
+        assertThat(gateway.launchCalls).isEqualTo(2)
+        assertThat(repo.state.value.isBusy).isFalse()
+        assertThat(repo.state.value.canBuy).isTrue()
+
+        gateway.onPurchasesUpdated?.invoke(
+            BillingGatewayResult.Failure(BillingFailureReason.USER_CANCELED)
+        )
+        advanceUntilIdle()
+        assertThat(repo.state.value.message).isEqualTo("Purchase canceled.")
+        assertThat(repo.state.value.isPro).isFalse()
+        assertThat(repo.state.value.canBuy).isTrue()
+    }
+
+    @Test
+    fun `missing key fails closed without deleting the cache blob`() = runTest {
+        val gateway = FakeBillingGateway().apply {
+            purchasesResult = BillingGatewayResult.Failure(BillingFailureReason.STORE_UNAVAILABLE)
+        }
+        val store = FakeCacheStore(
+            encryptedCache(EntitlementCache(entitlement = verifiedEntitlement()))
+        )
+        val originalBlob = store.blob
+        val repo = newRepository(gateway, store, keyProvider = { null })
+
+        repo.reconcile()
+
+        assertThat(repo.state.value.isPro).isFalse()
+        assertThat(store.blob).isEqualTo(originalBlob)
+        assertThat(store.deletes).isEqualTo(0)
+    }
+}

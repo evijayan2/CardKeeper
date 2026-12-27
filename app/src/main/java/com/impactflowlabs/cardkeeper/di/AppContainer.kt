@@ -39,6 +39,7 @@ interface AppContainer {
     val legacyDocumentMigrationManager: com.impactflowlabs.cardkeeper.util.LegacyDocumentMigrationManager
     val backupManager: com.impactflowlabs.cardkeeper.data.backup.AndroidBackupManager
     val vaultWriteLock: com.impactflowlabs.cardkeeper.util.VaultWriteLock
+    val billingRepository: com.impactflowlabs.cardkeeper.billing.BillingRepository
 }
 
 class DefaultAppContainer(private val context: Context) : AppContainer {
@@ -182,5 +183,18 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override val backupManager: com.impactflowlabs.cardkeeper.data.backup.AndroidBackupManager by lazy {
         com.impactflowlabs.cardkeeper.data.backup.AndroidBackupManager(context, this)
+    }
+
+    // KARDS-303: lazy so BillingClient and KeyManager access start only after unlock.
+    override val billingRepository: com.impactflowlabs.cardkeeper.billing.BillingRepository by lazy {
+        com.impactflowlabs.cardkeeper.billing.BillingRepository(
+            gateway = com.impactflowlabs.cardkeeper.billing.PlayBillingGateway(context),
+            cacheStore = com.impactflowlabs.cardkeeper.billing.SecurePrefsEntitlementCacheStore(context),
+            keyProvider = {
+                com.impactflowlabs.cardkeeper.util.KeyManager.deriveKey(
+                    com.impactflowlabs.cardkeeper.billing.EntitlementCrypto.CACHE_DOMAIN
+                )
+            }
+        )
     }
 }
