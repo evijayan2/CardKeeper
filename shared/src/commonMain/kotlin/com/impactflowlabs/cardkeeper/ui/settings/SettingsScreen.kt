@@ -151,78 +151,11 @@ fun SettingsScreen(
 
             // Kards Pro Section (KARDS-303). Billing stays in :app; this renders state only.
             if (proState != null) {
-                SettingsSection(title = "Kards Pro") {
-                    if (proState.isPro) {
-                        Text(
-                            text = "Pro is active on this device.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    } else {
-                        if (proState.isPending) {
-                            Text(
-                                text = "Payment pending — Pro will unlock automatically once Google Play confirms.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        } else {
-                            Text(
-                                text = "Unlock every Kards feature with a one-time purchase.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        val priceLine = when {
-                            proState.priceText != null ->
-                                "One-time purchase · ${proState.priceText}"
-                            proState.storeAvailable == false -> "Store unavailable"
-                            proState.storeAvailable == null -> "Checking Google Play…"
-                            else -> "Price unavailable offline"
-                        }
-                        Text(
-                            text = priceLine,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        if (proState.storeAvailable == false && proState.priceText != null) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Store unavailable. Buying is disabled until Google Play is reachable.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    proState.message?.let { status ->
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = status,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (!proState.isPro) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(
-                            onClick = { onBuyPro?.invoke() },
-                            enabled = proState.canBuy && !proState.isBusy && onBuyPro != null,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Text(if (proState.isBusy) "Please wait…" else "Unlock Pro")
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = { onRestorePurchases?.invoke() },
-                        enabled = onRestorePurchases != null && !proState.isBusy,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text("Restore Purchases")
-                    }
-                }
+                KardsProSection(
+                    proState = proState,
+                    onBuyPro = onBuyPro,
+                    onRestorePurchases = onRestorePurchases
+                )
             }
 
             // Appearance Section
@@ -596,6 +529,86 @@ fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) 
             )
             Spacer(modifier = Modifier.height(12.dp))
             content()
+        }
+    }
+}
+
+@Composable
+private fun KardsProSection(
+    proState: EntitlementState,
+    onBuyPro: (() -> Unit)?,
+    onRestorePurchases: (() -> Unit)?
+) {
+    SettingsSection(title = "Kards Pro") {
+        if (proState.isPro) {
+            Text(
+                text = "Pro is active on this device.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        } else {
+            if (proState.isPending) {
+                Text(
+                    text = "Payment pending — Pro will unlock automatically once Google Play confirms.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            } else {
+                Text(
+                    text = "Unlock every Kards feature with a one-time purchase.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            val priceLine = when {
+                proState.priceText != null ->
+                    "One-time purchase · ${proState.priceText}"
+                proState.storeAvailable == false -> "Store unavailable"
+                proState.storeAvailable == null -> "Checking Google Play…"
+                else -> "Price unavailable offline"
+            }
+            Text(
+                text = priceLine,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (proState.storeAvailable == false && proState.priceText != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Store unavailable. Buying is disabled until Google Play is reachable.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        proState.message?.let { status ->
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = status,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (!proState.isPro) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = { onBuyPro?.invoke() },
+                enabled = proState.canBuy && !proState.isBusy && onBuyPro != null,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text(if (proState.isBusy) "Please wait…" else "Unlock Pro")
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { onRestorePurchases?.invoke() },
+            enabled = onRestorePurchases != null && !proState.isBusy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Text("Restore Purchases")
         }
     }
 }

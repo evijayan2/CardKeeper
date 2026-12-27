@@ -8,6 +8,7 @@ enum class BillingFailureReason {
     NETWORK_ERROR,
     SERVICE_ERROR,
     ITEM_UNAVAILABLE,
+    ITEM_ALREADY_OWNED,
     USER_CANCELED,
     BILLING_ERROR
 }
@@ -23,8 +24,7 @@ data class BillingPurchase(
     val products: List<String>,
     val purchaseToken: String,
     val purchaseState: GatewayPurchaseState,
-    val isAcknowledged: Boolean,
-    val orderId: String?
+    val isAcknowledged: Boolean
 )
 
 sealed interface BillingGatewayResult<out T> {

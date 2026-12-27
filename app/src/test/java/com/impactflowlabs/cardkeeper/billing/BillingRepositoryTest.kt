@@ -4,9 +4,13 @@ import android.app.Activity
 import com.google.common.truth.Truth.assertThat
 import com.impactflowlabs.cardkeeper.monetization.KARDS_PRO_SKU
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
@@ -32,6 +36,7 @@ class BillingRepositoryTest {
         val acknowledgedTokens = mutableListOf<String>()
         var queryPurchasesCalls = 0
         var launchCalls = 0
+        var launchGate: CompletableDeferred<Unit>? = null
 
         override suspend fun queryProduct(sku: String): BillingGatewayResult<BillingProduct> =
             productResult
@@ -51,6 +56,7 @@ class BillingRepositoryTest {
             sku: String
         ): BillingGatewayResult<Unit> {
             launchCalls++
+            launchGate?.await()
             return launchResult
         }
     }
@@ -93,8 +99,7 @@ class BillingRepositoryTest {
         products = products,
         purchaseToken = token,
         purchaseState = state,
-        isAcknowledged = acknowledged,
-        orderId = "order-1"
+        isAcknowledged = acknowledged
     )
 
     private fun TestScope.newRepository(
@@ -468,6 +473,52 @@ class BillingRepositoryTest {
         assertThat(repo.state.value.message).isEqualTo("Purchase canceled.")
         assertThat(repo.state.value.isPro).isFalse()
         assertThat(repo.state.value.canBuy).isTrue()
+    }
+
+    @Test
+    fun `cancelled purchase launch resets busy without a false error`() = runTest {
+        val gateway = FakeBillingGateway()
+        val repo = newRepository(gateway, FakeCacheStore())
+        repo.reconcile()
+        val activity = mockk<Activity>(relaxed = true)
+        gateway.launchGate = CompletableDeferred()
+
+        val job = launch { repo.startPurchase(activity) }
+        runCurrent()
+        assertThat(repo.state.value.isBusy).isTrue()
+        assertThat(repo.state.value.canBuy).isFalse()
+
+        job.cancelAndJoin()
+
+        val state = repo.state.value
+        assertThat(state.isBusy).isFalse()
+        assertThat(state.message).isNull()
+        assertThat(state.isPro).isFalse()
+        assertThat(state.canBuy).isTrue()
+        assertThat(gateway.launchCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun `already owned purchase recovers Pro through restore`() = runTest {
+        val gateway = FakeBillingGateway().apply {
+            launchResult = BillingGatewayResult.Failure(BillingFailureReason.ITEM_ALREADY_OWNED)
+        }
+        val repo = newRepository(gateway, FakeCacheStore())
+        repo.reconcile()
+        assertThat(repo.state.value.canBuy).isTrue()
+        val activity = mockk<Activity>(relaxed = true)
+
+        gateway.purchasesResult = BillingGatewayResult.Success(
+            listOf(purchase(acknowledged = true))
+        )
+        repo.startPurchase(activity)
+
+        val state = repo.state.value
+        assertThat(state.isPro).isTrue()
+        assertThat(state.isBusy).isFalse()
+        assertThat(state.message).isEqualTo("Kards Pro unlocked.")
+        assertThat(gateway.acknowledgedTokens).isEmpty()
+        assertThat(gateway.queryPurchasesCalls).isEqualTo(2)
     }
 
     @Test

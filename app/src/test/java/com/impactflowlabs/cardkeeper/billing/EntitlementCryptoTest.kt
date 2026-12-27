@@ -2,6 +2,7 @@ package com.impactflowlabs.cardkeeper.billing
 
 import com.google.common.truth.Truth.assertThat
 import com.impactflowlabs.cardkeeper.monetization.KARDS_PRO_SKU
+import com.impactflowlabs.cardkeeper.util.KeyManager
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import java.security.SecureRandom
@@ -75,5 +76,11 @@ class EntitlementCryptoTest {
         val keyText = Base64.getEncoder().encodeToString(key)
         assertThat(EntitlementCacheCodec.decode(keyText, key, json)).isNull()
         assertThat(EntitlementCacheCodec.decode("corrupt", key, json)).isNull()
+    }
+
+    @Test
+    fun `KeyManager deriveKey fails closed while the vault is locked`() {
+        KeyManager.lock()
+        assertThat(KeyManager.deriveKey(EntitlementCrypto.CACHE_DOMAIN)).isNull()
     }
 }

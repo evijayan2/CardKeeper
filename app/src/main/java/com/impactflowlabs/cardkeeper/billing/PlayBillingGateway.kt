@@ -77,15 +77,8 @@ class PlayBillingGateway(context: Context) : BillingGateway {
                 )
                 .build()
 
-            val result = withTimeoutOrNull(CALL_TIMEOUT_MS) {
-                try {
-                    client.queryProductDetails(params)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    null
-                }
-            } ?: return@withContext BillingGatewayResult.Failure(BillingFailureReason.SERVICE_ERROR)
+            val result = callWithTimeout { client.queryProductDetails(params) }
+                ?: return@withContext BillingGatewayResult.Failure(BillingFailureReason.SERVICE_ERROR)
 
             val code = result.billingResult.responseCode
             if (code != BillingClient.BillingResponseCode.OK) {
@@ -109,15 +102,8 @@ class PlayBillingGateway(context: Context) : BillingGateway {
             val params = QueryPurchasesParams.newBuilder()
                 .setProductType(BillingClient.ProductType.INAPP)
                 .build()
-            val result = withTimeoutOrNull(CALL_TIMEOUT_MS) {
-                try {
-                    client.queryPurchasesAsync(params)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    null
-                }
-            } ?: return@withContext BillingGatewayResult.Failure(BillingFailureReason.SERVICE_ERROR)
+            val result = callWithTimeout { client.queryPurchasesAsync(params) }
+                ?: return@withContext BillingGatewayResult.Failure(BillingFailureReason.SERVICE_ERROR)
 
             val code = result.billingResult.responseCode
             if (code != BillingClient.BillingResponseCode.OK) {
@@ -134,15 +120,8 @@ class PlayBillingGateway(context: Context) : BillingGateway {
             val params = AcknowledgePurchaseParams.newBuilder()
                 .setPurchaseToken(purchaseToken)
                 .build()
-            val result = withTimeoutOrNull(CALL_TIMEOUT_MS) {
-                try {
-                    client.acknowledgePurchase(params)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    null
-                }
-            } ?: return@withContext BillingGatewayResult.Failure(BillingFailureReason.SERVICE_ERROR)
+            val result = callWithTimeout { client.acknowledgePurchase(params) }
+                ?: return@withContext BillingGatewayResult.Failure(BillingFailureReason.SERVICE_ERROR)
 
             if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                 BillingGatewayResult.Success(Unit)
@@ -191,6 +170,17 @@ class PlayBillingGateway(context: Context) : BillingGateway {
         }
     }
 
+    private suspend fun <T> callWithTimeout(block: suspend () -> T?): T? =
+        withTimeoutOrNull(CALL_TIMEOUT_MS) {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+        }
+
     private suspend fun ensureConnected(): BillingGatewayResult<Unit> {
         if (client.isReady) return BillingGatewayResult.Success(Unit)
         return withTimeoutOrNull(CONNECT_TIMEOUT_MS) {
@@ -238,8 +228,7 @@ class PlayBillingGateway(context: Context) : BillingGateway {
             Purchase.PurchaseState.PENDING -> GatewayPurchaseState.PENDING
             else -> GatewayPurchaseState.UNSPECIFIED
         },
-        isAcknowledged = isAcknowledged,
-        orderId = orderId
+        isAcknowledged = isAcknowledged
     )
 
     private companion object {
@@ -256,6 +245,8 @@ class PlayBillingGateway(context: Context) : BillingGateway {
             BillingClient.BillingResponseCode.SERVICE_TIMEOUT -> BillingFailureReason.SERVICE_ERROR
             BillingClient.BillingResponseCode.ITEM_UNAVAILABLE ->
                 BillingFailureReason.ITEM_UNAVAILABLE
+            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED ->
+                BillingFailureReason.ITEM_ALREADY_OWNED
             BillingClient.BillingResponseCode.USER_CANCELED -> BillingFailureReason.USER_CANCELED
             else -> BillingFailureReason.BILLING_ERROR
         }

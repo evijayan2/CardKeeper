@@ -3,8 +3,10 @@ package com.impactflowlabs.cardkeeper.billing
 import android.app.Activity
 import com.impactflowlabs.cardkeeper.monetization.EntitlementState
 import com.impactflowlabs.cardkeeper.monetization.KARDS_PRO_SKU
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 /**
@@ -45,7 +48,7 @@ class BillingRepository(
     private var buyReady = false
     private var busy = false
     private var message: String? = null
-    private var lastReconcileStartedAt = 0L
+    private var lastReconcileFinishedAt = 0L
 
     init {
         gateway.onPurchasesUpdated = { result ->
@@ -59,21 +62,26 @@ class BillingRepository(
      */
     suspend fun reconcile() {
         mutex.withLock {
-            val timestamp = now()
-            val elapsed = timestamp - lastReconcileStartedAt
-            if (lastReconcileStartedAt != 0L && elapsed >= 0L && elapsed < RECONCILE_THROTTLE_MS) {
+            val elapsed = now() - lastReconcileFinishedAt
+            if (lastReconcileFinishedAt != 0L && elapsed >= 0L && elapsed < RECONCILE_THROTTLE_MS) {
                 return
             }
-            lastReconcileStartedAt = timestamp
-            runSyncLocked(userInitiated = false)
+            try {
+                runSyncLocked(userInitiated = false)
+            } finally {
+                lastReconcileFinishedAt = now()
+            }
         }
     }
 
     /** User-triggered "Restore Purchases": ignores the throttle and reports the outcome. */
     suspend fun restorePurchases() {
         mutex.withLock {
-            lastReconcileStartedAt = now()
-            runSyncLocked(userInitiated = true)
+            try {
+                runSyncLocked(userInitiated = true)
+            } finally {
+                lastReconcileFinishedAt = now()
+            }
         }
     }
 
@@ -81,13 +89,7 @@ class BillingRepository(
     suspend fun startPurchase(activity: Activity) {
         val allowed = mutex.withLock {
             ensureLoadedLocked()
-            val canStart = cache.entitlement == null &&
-                cache.pendingSku != KARDS_PRO_SKU &&
-                !busy &&
-                storeAvailable == true &&
-                buyReady &&
-                !cache.priceText.isNullOrBlank()
-            if (!canStart) return@withLock false
+            if (!_state.value.canBuy) return@withLock false
             busy = true
             message = null
             publish()
@@ -95,22 +97,37 @@ class BillingRepository(
         }
         if (!allowed) return
 
-        val result = try {
-            gateway.launchPurchase(activity, KARDS_PRO_SKU)
+        var launchFailure: BillingFailureReason? = null
+        try {
+            when (val result = gateway.launchPurchase(activity, KARDS_PRO_SKU)) {
+                is BillingGatewayResult.Success -> Unit
+                is BillingGatewayResult.Failure -> launchFailure = result.reason
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            BillingGatewayResult.Failure(BillingFailureReason.BILLING_ERROR)
-        }
-
-        mutex.withLock {
-            busy = false
-            if (result is BillingGatewayResult.Failure) {
-                message = failureMessage(result.reason)
-                if (result.reason == BillingFailureReason.STORE_UNAVAILABLE) {
-                    storeAvailable = false
-                    buyReady = false
+            launchFailure = BillingFailureReason.BILLING_ERROR
+        } finally {
+            // NonCancellable keeps busy from wedging if the caller is cancelled mid-launch.
+            withContext(NonCancellable) {
+                mutex.withLock {
+                    busy = false
+                    val reason = launchFailure
+                    if (reason != null && reason != BillingFailureReason.ITEM_ALREADY_OWNED) {
+                        message = failureMessage(reason)
+                    }
+                    if (reason == BillingFailureReason.STORE_UNAVAILABLE) {
+                        storeAvailable = false
+                        buyReady = false
+                    }
+                    publish()
                 }
             }
-            publish()
+        }
+
+        if (launchFailure == BillingFailureReason.ITEM_ALREADY_OWNED) {
+            // Play already owns the SKU (for example after reinstall): recover via restore.
+            restorePurchases()
         }
     }
 
@@ -341,6 +358,8 @@ class BillingRepository(
                 "Google Play is not reachable right now. Try again."
             BillingFailureReason.ITEM_UNAVAILABLE ->
                 "Kards Pro is not available in Google Play right now."
+            BillingFailureReason.ITEM_ALREADY_OWNED ->
+                "You already own Kards Pro. Use Restore Purchases to activate it."
             BillingFailureReason.USER_CANCELED -> "Purchase canceled."
             BillingFailureReason.BILLING_ERROR ->
                 "Purchase could not be completed. Try again."
