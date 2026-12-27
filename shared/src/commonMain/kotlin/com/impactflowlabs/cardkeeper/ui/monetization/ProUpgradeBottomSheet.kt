@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.monetization.EntitlementState
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
+import com.impactflowlabs.cardkeeper.monetization.priceLine
 
 /**
  * Contextual Kards Pro paywall (KARDS-304). Shows the trigger-specific headline, the dynamic
@@ -76,7 +77,7 @@ fun ProUpgradeBottomSheet(
                 )
             }
             Text(
-                text = priceLine(proState),
+                text = proState.priceLine(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -118,9 +119,3 @@ fun ProUpgradeBottomSheet(
     }
 }
 
-private fun priceLine(proState: EntitlementState): String = when {
-    proState.priceText != null -> "${proState.priceText} · one-time purchase"
-    proState.storeAvailable == false -> "Store unavailable"
-    proState.storeAvailable == null -> "Checking Google Play…"
-    else -> "Price unavailable right now"
-}

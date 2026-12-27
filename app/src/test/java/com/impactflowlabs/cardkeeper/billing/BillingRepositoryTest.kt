@@ -330,13 +330,16 @@ class BillingRepositoryTest {
     }
 
     @Test
-    fun `clearing status message removes stale restore result without changing Pro`() = runTest {
+    fun `clearing only the stale status message keeps a fresh restore result`() = runTest {
         val repo = newRepository(FakeBillingGateway(), FakeCacheStore())
         repo.restorePurchases()
         assertThat(repo.state.value.message).isEqualTo("No purchases to restore.")
 
-        repo.clearMessage()
+        // A different message (for example a result that arrived while opening) survives.
+        repo.clearMessageIf("Purchase canceled.")
+        assertThat(repo.state.value.message).isEqualTo("No purchases to restore.")
 
+        repo.clearMessageIf("No purchases to restore.")
         assertThat(repo.state.value.message).isNull()
         assertThat(repo.state.value.isPro).isFalse()
         assertThat(repo.state.value.canBuy).isTrue()

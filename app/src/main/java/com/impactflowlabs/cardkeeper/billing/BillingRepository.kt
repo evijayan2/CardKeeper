@@ -90,10 +90,13 @@ class BillingRepository(
         }
     }
 
-    /** Clears a one-off status message, for example when the paywall opens fresh. */
-    suspend fun clearMessage() {
+    /**
+     * Clears a stale status message when it still equals [expected]. A different message
+     * (for example a restore result that arrived while a paywall opened) is kept.
+     */
+    suspend fun clearMessageIf(expected: String) {
         mutex.withLock {
-            if (!busy && message != null) {
+            if (!busy && message == expected) {
                 message = null
                 publish()
             }

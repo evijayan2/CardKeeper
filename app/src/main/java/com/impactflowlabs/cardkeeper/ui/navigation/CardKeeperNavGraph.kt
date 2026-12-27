@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -615,8 +616,9 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val proState by billingRepository.state.collectAsState()
             val scope = rememberCoroutineScope()
             val hostActivity = remember(context) { context.findFragmentActivity() }
-            androidx.compose.runtime.LaunchedEffect(trigger) {
-                billingRepository.clearMessage()
+            val staleMessage = remember(trigger) { proState.message }
+            LaunchedEffect(trigger) {
+                if (staleMessage != null) billingRepository.clearMessageIf(staleMessage)
             }
             com.impactflowlabs.cardkeeper.ui.monetization.ProUpgradeBottomSheet(
                 trigger = trigger,

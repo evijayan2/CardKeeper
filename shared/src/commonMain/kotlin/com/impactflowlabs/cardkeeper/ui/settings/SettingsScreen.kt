@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.monetization.EntitlementPolicy
 import com.impactflowlabs.cardkeeper.monetization.EntitlementState
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
+import com.impactflowlabs.cardkeeper.monetization.priceLine
 import com.impactflowlabs.cardkeeper.security.PasswordPolicy
 import com.impactflowlabs.cardkeeper.security.PasswordTier
 import com.impactflowlabs.cardkeeper.ui.components.HardenedPasswordField
@@ -613,15 +614,9 @@ private fun KardsProSection(
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
-            val priceLine = when {
-                proState.priceText != null ->
-                    "One-time purchase · ${proState.priceText}"
-                proState.storeAvailable == false -> "Store unavailable"
-                proState.storeAvailable == null -> "Checking Google Play…"
-                else -> "Price unavailable right now"
-            }
+            val priceSummary = proState.priceLine()
             Text(
-                text = priceLine,
+                text = priceSummary,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
