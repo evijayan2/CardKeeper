@@ -18,18 +18,20 @@ class RegionExportOptionsTest {
     )
 
     @Test
-    fun `card counts include legacy mirrors and dynamic records per region`() {
+    fun `card counts exclude derived legacy mirrors and count standalone records per region`() {
         val records = listOf(
             record("legacy:financial:1", "global"),
             record("legacy:passport:2", "global"),
+            record("migrated:financial:3", "global"),
             record("doc:global-1", "global"),
-            record("legacy:aadhaar:3", "in"),
-            record("legacy:pan:4", "in"),
-            record("legacy:greencard:5", "us")
+            record("legacy:aadhaar:4", "in"),
+            record("migrated:aadhaar:5", "in"),
+            record("legacy:greencard:6", "us"),
+            record("doc:us-1", "us")
         )
 
         assertThat(countCardsByPack(records))
-            .containsExactly("global", 3, "in", 2, "us", 1)
+            .containsExactly("global", 2, "in", 1, "us", 1)
     }
 
     @Test

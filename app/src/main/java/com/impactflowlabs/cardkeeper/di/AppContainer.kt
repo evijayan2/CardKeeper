@@ -127,18 +127,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
 
     override val searchRepository: SearchRepository by lazy {
-        SearchRepository(
-                financialRepository,
-                identityRepository,
-                passportRepository,
-                greenCardRepository,
-                aadharCardRepository,
-                rewardCardRepository,
-                giftCardRepository,
-                panCardRepository,
-                customCardRepository,
-                documentRecordRepository
-        )
+        SearchRepository(documentRecordRepository)
     }
 
     override val userPreferencesRepository: com.impactflowlabs.cardkeeper.data.repository.UserPreferencesRepository by lazy {
@@ -177,7 +166,9 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             panCardRepository = panCardRepository,
             rewardCardRepository = rewardCardRepository,
             customCardRepository = customCardRepository,
+            organizationRepository = organizationRepository,
             documentRecordRepository = documentRecordRepository,
+            expiryIndexStore = com.impactflowlabs.cardkeeper.worker.ExpiryIndexStore(context),
             migrationMutex = vaultWriteLock.migrationMutex()
         )
     }

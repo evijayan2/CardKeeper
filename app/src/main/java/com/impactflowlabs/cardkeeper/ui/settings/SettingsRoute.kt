@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+import com.impactflowlabs.cardkeeper.data.model.isStandaloneRecord
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.ui.export.ExportRegionOption
@@ -172,9 +173,9 @@ internal data class ExportRegionPack(
     val label: String
 )
 
-/** Counts every saved card linked to a region, including legacy `legacy:*` mirrors. */
+/** Counts standalone saved cards per region; excludes derived legacy `legacy:*` mirrors. */
 internal fun countCardsByPack(records: List<DocumentRecord>): Map<String, Int> =
-    records.groupingBy { it.packId }.eachCount()
+    records.filter { it.isStandaloneRecord() }.groupingBy { it.packId }.eachCount()
 
 internal fun mergeExportRegionOptions(
     installedPacks: List<ExportRegionPack>,

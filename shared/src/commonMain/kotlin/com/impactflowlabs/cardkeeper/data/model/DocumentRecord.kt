@@ -5,6 +5,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+/** True for standalone records owned by the vault; false for derived `legacy:*` mirrors. */
+fun DocumentRecord.isStandaloneRecord(): Boolean = !id.startsWith("legacy:")
+
 /**
  * Generic encrypted document record storing arbitrary regional or custom schemas.
  * [category] is strictly constrained to the 4 immutable top-level categories.

@@ -24,16 +24,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
-import com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
-import com.impactflowlabs.cardkeeper.ui.item.AddItemRoute
 import kotlinx.coroutines.launch
 
 object CardKeeperDestinations {
     const val HOME_ROUTE = "home?tab={tab}"
-    const val ADD_ITEM_ROUTE =
-            "add_item?category={category}&itemId={itemId}&initialType={initialType}" // Support
-    // params
     const val ADD_DOCUMENT_ROUTE =
             "add_document?qualifiedTypeId={qualifiedTypeId}&recordId={recordId}"
     const val VIEW_DOCUMENT_ROUTE = "view_document/{recordId}"
@@ -67,7 +62,6 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val packDocumentTypes = com.impactflowlabs.cardkeeper.pack.rememberBundledPackDocumentTypes(context, enabledPackIds)
             val localeTag = remember { java.util.Locale.getDefault().toLanguageTag() }
             val snackbarHostState = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
-            val scope = androidx.compose.runtime.rememberCoroutineScope()
 
             // Observe global snackbar messages
             androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -84,10 +78,11 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             // Use key() to force stable composition and prevent rendering glitches
             androidx.compose.runtime.key("home_screen_stable") {
                 com.impactflowlabs.cardkeeper.ui.home.HomeScreen(
-                        navigateToItemEntry = { category, type ->
-                            navController.navigate(
-                                    "add_item?category=$category&initialType=${type ?: ""}"
-                            )
+                        navigateToSearch = {
+                            navController.navigate(CardKeeperDestinations.SEARCH_ROUTE)
+                        },
+                        navigateToSettings = {
+                            navController.navigate(CardKeeperDestinations.SETTINGS_ROUTE)
                         },
                         navigateToDocumentEntry = { qualifiedTypeId ->
                             navController.navigate(
@@ -103,74 +98,7 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         packCountriesByPackId = packCountriesByPackId,
                         packDocumentTypes = packDocumentTypes,
                         localeTag = localeTag,
-                        snackbarHostState = snackbarHostState,
-                        onCopyContent = { text ->
-                            com.impactflowlabs.cardkeeper.util.SecureClipboardHelper.copy(
-                                context = context,
-                                label = "Copied Text",
-                                text = text,
-                                showCopiedToast = false
-                            )
-                            scope.launch {
-                                com.impactflowlabs.cardkeeper.ui.common.SnackbarManager.showMessage("Copied")
-                            }
-                        },
-                        navigateToItemView = { itemId ->
-                            navController.navigate(
-                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_FINANCIAL, itemId)
-                            )
-                        },
-                        navigateToIdentityView = { docId ->
-                            navController.navigate(
-                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_IDENTITY, docId)
-                            )
-                        },
-                        navigateToPassportView = { passportId ->
-                            navController.navigate(
-                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_PASSPORT, passportId)
-                            )
-                        },
-                        navigateToGreenCardView = { gcId ->
-                            navController.navigate(
-                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_GREEN_CARD, gcId)
-                            )
-                        },
-                        navigateToAadharView = { aadharId ->
-                            navController.navigate(
-                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_AADHAAR, aadharId)
-                            )
-                        },
-                        navigateToPanCardView = { panCardId ->
-                            navController.navigate(
-                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_PAN, panCardId)
-                            )
-                        },
-                        navigateToGiftCardView = { giftCardId ->
-                            navController.navigate(
-                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_GIFT_CARD, giftCardId)
-                            )
-                        },
-                        navigateToRewardsView = { accountId ->
-                            navController.navigate(
-                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_REWARDS, accountId)
-                            )
-                        },
-                        navigateToInsuranceView = { cardId ->
-                            navController.navigate(
-                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_INSURANCE, cardId)
-                            )
-                        },
-                        navigateToCustomCardView = { customCardId ->
-                            navController.navigate(
-                                LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_CUSTOM_CARD, customCardId)
-                            )
-                        },
-                        navigateToSearch = {
-                            navController.navigate(CardKeeperDestinations.SEARCH_ROUTE)
-                        },
-                        navigateToSettings = {
-                            navController.navigate(CardKeeperDestinations.SETTINGS_ROUTE)
-                        }
+                        snackbarHostState = snackbarHostState
                 )
             }
         }
@@ -180,23 +108,6 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                     onNavigateBack = { 
                     navController.popBackStack()
                 },
-                    onResultClick = { id, type ->
-                        val route =
-                                when (type) {
-                                    "Finance" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_FINANCIAL, id)
-                                    "Identity" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_IDENTITY, id)
-                                    "Passport" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_PASSPORT, id)
-                                    "Green Card" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_GREEN_CARD, id)
-                                    "Aadhar" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_AADHAAR, id)
-                                    "PAN", "PAN Card" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_PAN, id)
-                                    "Insurance" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_INSURANCE, id)
-                                    "Gift Card" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_GIFT_CARD, id)
-                                    "Custom" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_CUSTOM_CARD, id)
-                                    "Rewards" -> LegacyRecordRouteResolver.viewRoute(LegacyRecordRouteResolver.KIND_REWARDS, id)
-                                    else -> null
-                                }
-                        route?.let { navController.navigate(it) }
-                    },
                     onDocumentResultClick = { recordId ->
                         navController.navigate("view_document/${android.net.Uri.encode(recordId)}")
                     },
@@ -511,57 +422,6 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                 onItemClick = { route -> navController.navigate(route) }
             )
         }
-        composable(
-                route = CardKeeperDestinations.ADD_ITEM_ROUTE,
-                arguments =
-                        listOf(
-                                navArgument("category") {
-                                    type = NavType.IntType
-                                    defaultValue = 0
-                                },
-                                navArgument("itemId") {
-                                    type = NavType.IntType
-                                    defaultValue = 0
-                                },
-                                navArgument("initialType") {
-                                    type = NavType.StringType
-                                    defaultValue = ""
-                                    nullable = true
-                                }
-                        )
-        ) { backStackEntry ->
-            val category = backStackEntry.arguments?.getInt("category") ?: 0
-            val itemId = backStackEntry.arguments?.getInt("itemId") ?: 0
-            val initialType = backStackEntry.arguments?.getString("initialType")
-
-            AddItemRoute(
-                    navigateBack = { savedCategory ->
-                        // Map category to tab: 0=Finance, 1=Identity, 2=Passport, 3=Rewards
-                        val targetTab = when (savedCategory) {
-                            0 -> 0  // Finance → Finance tab
-                            1 -> 1  // Identity → Identity tab
-                            2 -> 2  // Passport → Passports tab
-                            3 -> 3  // Rewards Card → Rewards tab
-                            4 -> 1  // Green Card → Identity tab
-                            5 -> 1  // Aadhar → Identity tab
-                            6 -> 3  // Gift Card → Rewards tab
-                            7 -> 1  // PAN Card → Identity tab
-                            8 -> 3  // Insurance Card → Rewards tab
-                            9 -> 0  // Custom Card (legacy) → Finance tab
-                            else -> 0
-                        }
-                        navController.navigate("home?tab=$targetTab") {
-                            popUpTo("home") { inclusive = false }
-                            launchSingleTop = true
-                        }
-                    },
-                    initialCategory = category,
-                    documentId = if (itemId > 0) itemId else null,
-                    documentType = initialType,
-                    onRequestProUpgrade = { trigger -> proUpsellTrigger = trigger }
-            )
-        }
-
         composable(
                 route = CardKeeperDestinations.ADD_DOCUMENT_ROUTE,
                 arguments = listOf(

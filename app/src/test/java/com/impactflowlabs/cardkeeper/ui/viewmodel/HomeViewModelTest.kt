@@ -2,24 +2,8 @@ package com.impactflowlabs.cardkeeper.ui.viewmodel
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import com.impactflowlabs.cardkeeper.data.entity.AccountType
-import com.impactflowlabs.cardkeeper.data.entity.DocumentType
-import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
-import com.impactflowlabs.cardkeeper.data.entity.GreenCard
-import com.impactflowlabs.cardkeeper.data.entity.IdentityDocument
-import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
-import com.impactflowlabs.cardkeeper.data.entity.InsuranceCardType
-import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
-import com.impactflowlabs.cardkeeper.data.repository.AadharCardRepository
-import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
-import com.impactflowlabs.cardkeeper.data.repository.GiftCardRepository
-import com.impactflowlabs.cardkeeper.data.repository.GreenCardRepository
-import com.impactflowlabs.cardkeeper.data.repository.IdentityRepository
-import com.impactflowlabs.cardkeeper.data.repository.InsuranceCardRepository
-import com.impactflowlabs.cardkeeper.data.repository.PassportRepository
-import com.impactflowlabs.cardkeeper.data.repository.PanCardRepository
-import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
+import com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -46,68 +30,38 @@ class HomeViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
     }
 
-    @Test
-    fun `bankAccounts emits only non-rewards and non-library financial accounts`() = runTest {
-        // Given
-        val bankAccount = FinancialAccount(id = 1, institutionName = "Test Bank", type = AccountType.BANK_ACCOUNT, accountName = "Test Account", holderName = "John Doe", number = "12345")
-        val creditCard = FinancialAccount(id = 2, institutionName = "Test CC", type = AccountType.CREDIT_CARD, accountName = "CC", holderName = "John Doe", number = "54321")
-        val rewardsCard = FinancialAccount(id = 3, institutionName = "Test Rewards", type = AccountType.REWARDS_CARD, accountName = "Rewards", holderName = "John Doe", number = "67890")
-        
-        val financialRepository: FinancialRepository = mockk {
-            every { allAccounts } returns flowOf(listOf(bankAccount, creditCard, rewardsCard))
-        }
-
-        // When
-        val viewModel = HomeViewModel(
-            financialRepository = financialRepository,
-            identityRepository = mockk(relaxed = true) { every { allDocuments } returns flowOf(emptyList()) },
-            passportRepository = mockk(relaxed = true) { every { allPassports } returns flowOf(emptyList()) },
-            greenCardRepository = mockk(relaxed = true) { every { allGreenCards } returns flowOf(emptyList()) },
-            aadharCardRepository = mockk(relaxed = true) { every { allAadharCards } returns flowOf(emptyList()) },
-            giftCardRepository = mockk(relaxed = true) { every { getAllGiftCards() } returns flowOf(emptyList()) },
-            panCardRepository = mockk(relaxed = true) { every { allPanCards } returns flowOf(emptyList()) },
-            rewardCardRepository = mockk(relaxed = true) { every { getAllRewardCards() } returns flowOf(emptyList()) },
-            insuranceCardRepository = mockk(relaxed = true) { every { allInsuranceCards } returns flowOf(emptyList()) },
-            organizationRepository = mockk(relaxed = true) { every { allAssignments } returns flowOf(emptyList()) }
-        )
-
-        // Then
-        viewModel.bankAccounts.test {
-            val emitted = awaitItem()
-            assertThat(emitted).containsExactly(bankAccount, creditCard)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
+    private fun record(
+        id: String,
+        title: String = "Document",
+        category: String = "travel",
+        qualifiedTypeId: String = "global:passport",
+        expiryEpochMs: Long? = null,
+        fieldsJson: String = "{}"
+    ) = DocumentRecord(
+        id = id,
+        qualifiedTypeId = qualifiedTypeId,
+        packId = qualifiedTypeId.substringBefore(':'),
+        category = category,
+        displayTitle = title,
+        fieldsJson = fieldsJson,
+        expiryEpochMs = expiryEpochMs,
+        createdAt = 1L,
+        updatedAt = 1L
+    )
 
     @Test
-    fun `rewardsCards emits only rewards and library cards`() = runTest {
-         // Given
-        val bankAccount = FinancialAccount(id = 1, institutionName = "Test Bank", type = AccountType.BANK_ACCOUNT, accountName = "Test Account", holderName = "John Doe", number = "12345")
-        // Use proper RewardCard entity
-        val rewardsCard = com.impactflowlabs.cardkeeper.data.entity.RewardCard(id = 2, name = "Rewards", type = AccountType.REWARDS_CARD)
-        
-        val financialRepository: FinancialRepository = mockk {
-            every { allAccounts } returns flowOf(listOf(bankAccount))
+    fun `dynamicDocuments emits standalone records and filters legacy mirrors`() = runTest {
+        val dynamic = record("doc:1", "Passport")
+        val migrated = record("migrated:financial:2", "Card", "finance", "global:credit_card")
+        val legacyMirror = record("legacy:financial:2", "Legacy Mirror", "finance", "global:credit_card")
+        val repository: DocumentRecordRepository = mockk {
+            every { observeAll() } returns flowOf(listOf(dynamic, migrated, legacyMirror))
         }
 
-        // When
-        val viewModel = HomeViewModel(
-            financialRepository = financialRepository,
-            identityRepository = mockk(relaxed = true) { every { allDocuments } returns flowOf(emptyList()) },
-            passportRepository = mockk(relaxed = true) { every { allPassports } returns flowOf(emptyList()) },
-            greenCardRepository = mockk(relaxed = true) { every { allGreenCards } returns flowOf(emptyList()) },
-            aadharCardRepository = mockk(relaxed = true) { every { allAadharCards } returns flowOf(emptyList()) },
-            giftCardRepository = mockk(relaxed = true) { every { getAllGiftCards() } returns flowOf(emptyList()) },
-            panCardRepository = mockk(relaxed = true) { every { allPanCards } returns flowOf(emptyList()) },
-            rewardCardRepository = mockk(relaxed = true) { every { getAllRewardCards() } returns flowOf(listOf(rewardsCard)) },
-            insuranceCardRepository = mockk(relaxed = true) { every { allInsuranceCards } returns flowOf(emptyList()) },
-            organizationRepository = mockk(relaxed = true) { every { allAssignments } returns flowOf(emptyList()) }
-        )
+        val viewModel = HomeViewModel(repository)
 
-        // Then
-        viewModel.rewardsCards.test {
-            val emitted = awaitItem()
-            assertThat(emitted).containsExactly(rewardsCard)
+        viewModel.dynamicDocuments.test {
+            assertThat(awaitItem()).containsExactly(dynamic, migrated).inOrder()
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -128,183 +82,87 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `findExpiringSoonItems includes 0 to 30 days sorted and excludes past or beyond 30 days`() {
+    fun `findExpiringSoonItems includes dynamic records 0 to 30 days sorted and excludes past or far future`() {
         val today = LocalDate(2026, 6, 1)
-
-        val expiresToday = FinancialAccount(
-            id = 1,
-            type = AccountType.CREDIT_CARD,
-            institutionName = "Chase",
-            accountName = "Sapphire",
-            holderName = "Alex",
-            number = "1234",
-            expiryDate = "2026-06-01"
+        val passport = record(
+            id = "migrated:passport:1",
+            title = "Migrated Passport",
+            expiryEpochMs = LocalDate(2026, 6, 11).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
         )
-        val expiresIn10Days = Passport(
-            id = 2,
-            passportNumber = "P123",
-            countryCode = "USA",
-            dateOfExpiry = "2026-06-11"
+        val insurance = record(
+            id = "migrated:insurance:2",
+            title = "Migrated Insurance",
+            category = "finance",
+            qualifiedTypeId = "us:health_insurance",
+            fieldsJson = DocumentRecord.encodeFields(mapOf("expiry_date" to "2026-06-21"))
         )
-        val expiresIn30Days = IdentityDocument(
-            id = 3,
-            type = DocumentType.DRIVER_LICENSE,
-            country = "USA",
-            docNumber = "DL123",
-            holderName = "Alex",
-            expiryDate = "2026-07-01"
+        val expiresToday = record(
+            id = "migrated:financial:4",
+            title = "Expires Today",
+            category = "finance",
+            qualifiedTypeId = "global:credit_card",
+            expiryEpochMs = LocalDate(2026, 6, 1).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
         )
-        val expiresIn31Days = GreenCard(
-            id = 4,
-            surname = "Doe",
-            givenName = "Alex",
-            uscisNumber = "A123",
-            category = "IR1",
-            countryOfBirth = "IND",
-            dob = "1990-01-01",
-            sex = "M",
-            expiryDate = "2026-07-02",
-            residentSince = "2020-01-01"
+        val expired = record(
+            id = "migrated:passport:3",
+            title = "Expired",
+            expiryEpochMs = LocalDate(2026, 5, 31).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
         )
-        val expiredYesterday = InsuranceCard(
-            id = 5,
-            providerName = "BlueCross",
-            type = InsuranceCardType.MEDICAL,
-            policyNumber = "POL1",
-            policyHolderName = "Alex",
-            expiryDate = "2026-05-31"
+        val farFuture = record(
+            id = "migrated:passport:5",
+            title = "Far Future",
+            expiryEpochMs = LocalDate(2026, 7, 2).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
         )
-        val invalidDateAccount = FinancialAccount(
-            id = 6,
-            type = AccountType.DEBIT_CARD,
-            institutionName = "Citi",
-            accountName = "Checking",
-            holderName = "Alex",
-            number = "5678",
-            expiryDate = "invalid"
+        val legacyMirror = record(
+            id = "legacy:passport:9",
+            title = "Legacy Mirror",
+            expiryEpochMs = LocalDate(2026, 6, 3).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
         )
 
         val result = findExpiringSoonItems(
-            bankAccounts = listOf(expiresToday, invalidDateAccount),
-            identityDocuments = listOf(expiresIn30Days),
-            passports = listOf(expiresIn10Days),
-            greenCards = listOf(expiresIn31Days),
-            insuranceCards = listOf(expiredYesterday),
+            dynamicDocuments = listOf(insurance, expired, passport, farFuture, legacyMirror, expiresToday),
             today = today
         )
 
         assertThat(result).containsExactly(
-            ExpiringItem(id = 1, title = "Chase Sapphire", category = ExpiringCategory.FINANCIAL, daysRemaining = 0),
-            ExpiringItem(id = 2, title = "Passport (USA)", category = ExpiringCategory.PASSPORT, daysRemaining = 10),
-            ExpiringItem(id = 3, title = "Driver License (Alex)", category = ExpiringCategory.IDENTITY, daysRemaining = 30)
+            ExpiringItem(title = "Expires Today", daysRemaining = 0, documentId = "migrated:financial:4"),
+            ExpiringItem(title = "Migrated Passport", daysRemaining = 10, documentId = "migrated:passport:1"),
+            ExpiringItem(title = "Migrated Insurance", daysRemaining = 20, documentId = "migrated:insurance:2")
         ).inOrder()
     }
 
     @Test
-    fun `expiringSoonItems emits sorted expiring items and keeps insurance separate from rewards`() = runTest {
+    fun `expiringSoonItems emits sorted expiring dynamic records`() = runTest {
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-        val in5Days = today.plus(DatePeriod(days = 5)).toString()
-        val in20Days = today.plus(DatePeriod(days = 20)).toString()
-
-        val insuranceCard = InsuranceCard(
-            id = 10,
-            providerName = "Aetna",
-            type = InsuranceCardType.MEDICAL,
-            policyNumber = "MEM999",
-            policyHolderName = "Priya",
-            expiryDate = in5Days
+        val in5Days = record(
+            id = "migrated:insurance:10",
+            title = "Aetna",
+            category = "finance",
+            qualifiedTypeId = "us:health_insurance",
+            expiryEpochMs = today.plus(DatePeriod(days = 5)).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
         )
-        val passport = Passport(
-            id = 20,
-            passportNumber = "Z999",
-            countryCode = "IND",
-            dateOfExpiry = in20Days
+        val in20Days = record(
+            id = "migrated:passport:20",
+            title = "Passport",
+            expiryEpochMs = today.plus(DatePeriod(days = 20)).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
         )
-
-        val insuranceRepo: InsuranceCardRepository = mockk {
-            every { allInsuranceCards } returns flowOf(listOf(insuranceCard))
-        }
-        val passportRepo: PassportRepository = mockk {
-            every { allPassports } returns flowOf(listOf(passport))
+        val farAway = record(
+            id = "doc:far",
+            title = "Far",
+            expiryEpochMs = today.plus(DatePeriod(days = 90)).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+        )
+        val repository: DocumentRecordRepository = mockk {
+            every { observeAll() } returns flowOf(listOf(in20Days, farAway, in5Days))
         }
 
-        val viewModel = HomeViewModel(
-            financialRepository = mockk(relaxed = true) { every { allAccounts } returns flowOf(emptyList()) },
-            identityRepository = mockk(relaxed = true) { every { allDocuments } returns flowOf(emptyList()) },
-            passportRepository = passportRepo,
-            greenCardRepository = mockk(relaxed = true) { every { allGreenCards } returns flowOf(emptyList()) },
-            aadharCardRepository = mockk(relaxed = true) { every { allAadharCards } returns flowOf(emptyList()) },
-            giftCardRepository = mockk(relaxed = true) { every { getAllGiftCards() } returns flowOf(emptyList()) },
-            panCardRepository = mockk(relaxed = true) { every { allPanCards } returns flowOf(emptyList()) },
-            rewardCardRepository = mockk(relaxed = true) { every { getAllRewardCards() } returns flowOf(emptyList()) },
-            insuranceCardRepository = insuranceRepo,
-            organizationRepository = mockk(relaxed = true) { every { allAssignments } returns flowOf(emptyList()) }
-        )
+        val viewModel = HomeViewModel(repository)
 
         viewModel.expiringSoonItems.test {
-            val emitted = awaitItem()
-            assertThat(emitted).containsExactly(
-                ExpiringItem(id = 10, title = "Aetna (Medical)", category = ExpiringCategory.INSURANCE, daysRemaining = 5),
-                ExpiringItem(id = 20, title = "Passport (IND)", category = ExpiringCategory.PASSPORT, daysRemaining = 20)
+            assertThat(awaitItem()).containsExactly(
+                ExpiringItem(title = "Aetna", daysRemaining = 5, documentId = "migrated:insurance:10"),
+                ExpiringItem(title = "Passport", daysRemaining = 20, documentId = "migrated:passport:20")
             ).inOrder()
             cancelAndIgnoreRemainingEvents()
         }
-
-        // Insurance cards are in Identity, while Rewards & Gift remain empty
-        assertThat(viewModel.insuranceCards.value).containsExactly(insuranceCard)
-        assertThat(viewModel.rewardsCards.value).isEmpty()
-        assertThat(viewModel.giftCards.value).isEmpty()
-    }
-
-    @Test
-    fun `findExpiringSoonItems includes dynamic document records and skips expired ones`() {
-        val today = LocalDate(2026, 6, 1)
-        val passport = DocumentRecord(
-            id = "migrated:passport:1",
-            qualifiedTypeId = "global:passport",
-            packId = "global",
-            category = "travel",
-            displayTitle = "Migrated Passport",
-            fieldsJson = "{}",
-            expiryEpochMs = LocalDate(2026, 6, 11).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),
-            createdAt = 1L,
-            updatedAt = 1L
-        )
-        val insurance = DocumentRecord(
-            id = "migrated:insurance:2",
-            qualifiedTypeId = "us:health_insurance",
-            packId = "us",
-            category = "finance",
-            displayTitle = "Migrated Insurance",
-            fieldsJson = DocumentRecord.encodeFields(mapOf("expiry_date" to "2026-06-21")),
-            createdAt = 1L,
-            updatedAt = 1L
-        )
-        val expired = passport.copy(
-            id = "migrated:passport:3",
-            expiryEpochMs = LocalDate(2026, 5, 31).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
-        )
-
-        val result = findExpiringSoonItems(
-            dynamicDocuments = listOf(insurance, expired, passport),
-            today = today
-        )
-
-        assertThat(result).containsExactly(
-            ExpiringItem(
-                id = 0,
-                title = "Migrated Passport",
-                category = ExpiringCategory.DOCUMENT,
-                daysRemaining = 10,
-                documentId = "migrated:passport:1"
-            ),
-            ExpiringItem(
-                id = 0,
-                title = "Migrated Insurance",
-                category = ExpiringCategory.DOCUMENT,
-                daysRemaining = 20,
-                documentId = "migrated:insurance:2"
-            )
-        ).inOrder()
     }
 }

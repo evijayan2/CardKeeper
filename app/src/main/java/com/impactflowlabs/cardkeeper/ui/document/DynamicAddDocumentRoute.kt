@@ -45,6 +45,7 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.data.entity.CustomCardCategories
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.monetization.FeatureGate
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
@@ -131,11 +132,11 @@ fun DynamicAddDocumentRoute(
         } else {
             val loaded = withContext(Dispatchers.IO) {
                 if (qualifiedTypeId == "custom:card") {
-                    existingRecord
+                    val category = existingRecord
                         ?.takeIf { it.packId == "global" && it.qualifiedTypeId == qualifiedTypeId }
-                        ?.let { record ->
-                            runCatching { customCardDocumentType(record.category) }.getOrNull()
-                        }
+                        ?.category
+                        ?: CustomCardCategories.FINANCE
+                    runCatching { customCardDocumentType(category) }.getOrNull()
                 } else {
                     loadBundledPackRegistry(context.applicationContext, setOf(packId))
                         ?.getDocumentType(qualifiedTypeId)
@@ -385,6 +386,13 @@ fun DynamicAddDocumentRoute(
             return@save
         }
         val now = System.currentTimeMillis()
+        val isCustomCard = targetType.qualifiedTypeId == "custom:card"
+        val savedCategory = resolveSavedDynamicCategory(
+            qualifiedTypeId = targetType.qualifiedTypeId,
+            definitionCategory = targetType.definition.category,
+            fieldValues = fieldValues,
+            existingRecord = existingRecord
+        )
         val displayTitle = buildDisplayTitle(targetType, fieldValues, localeTag)
         val normalizedFolder = organizationFolder.trim().takeIf { it.isNotEmpty() }
         val normalizedTags = parseOrganizationTagsInput(organizationTagsText)
@@ -396,14 +404,19 @@ fun DynamicAddDocumentRoute(
         } else {
             null
         }
-        val schemaSnapshotJson = encodeSchemaSnapshot(targetType)
-            ?: existingRecord?.schemaSnapshotJson
+        val schemaSnapshotJson = if (isCustomCard) {
+            runCatching { customCardDocumentType(savedCategory) }
+                .getOrNull()
+                ?.let(::encodeSchemaSnapshot)
+        } else {
+            encodeSchemaSnapshot(targetType) ?: existingRecord?.schemaSnapshotJson
+        }
         val record = DocumentRecord(
             id = existingRecord?.id ?: "doc:${UUID.randomUUID()}",
             profileId = existingRecord?.profileId ?: DocumentRecord.DEFAULT_PROFILE_ID,
             qualifiedTypeId = targetType.qualifiedTypeId,
             packId = targetType.packId,
-            category = targetType.definition.category,
+            category = savedCategory,
             displayTitle = displayTitle,
             fieldsJson = DocumentRecord.encodeFields(fieldValues),
             frontImageRef = frontImagePath,
@@ -458,7 +471,7 @@ fun DynamicAddDocumentRoute(
                 return@launch
             }
             sessionCreatedImages = emptySet()
-            navigateBack(homeTabIndexForCategory(targetType.definition.category))
+            navigateBack(homeTabIndexForCategory(savedCategory))
         }
     }
 
@@ -667,6 +680,23 @@ private fun buildDisplayTitle(
  * `valid_through`); custom templates should prefer explicit `expiry` naming.
  * Returns `null` when no expiry field exists or the value is unparseable.
  */
+/**
+ * Resolves the persisted category for a dynamic save. Custom cards map their free-text
+ * category field onto the 4 allowed categories; a blank field preserves the existing
+ * record's category instead of silently moving it to Finance.
+ */
+internal fun resolveSavedDynamicCategory(
+    qualifiedTypeId: String,
+    definitionCategory: String,
+    fieldValues: Map<String, String>,
+    existingRecord: DocumentRecord?
+): String {
+    if (qualifiedTypeId != "custom:card") return definitionCategory
+    val rawCategory = fieldValues["category"]?.takeIf { it.isNotBlank() }
+        ?: existingRecord?.category
+    return CustomCardCategories.normalize(rawCategory).lowercase()
+}
+
 internal fun extractExpiryEpochMs(
     docType: ResolvedDocumentType,
     fieldValues: Map<String, String>

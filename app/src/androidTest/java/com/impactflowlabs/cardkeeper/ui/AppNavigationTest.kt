@@ -2,6 +2,7 @@ package com.impactflowlabs.cardkeeper.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -49,16 +50,22 @@ class AppNavigationTest {
     }
 
     @Test
-    fun addItem_opensAddItemScreen() {
+    fun addItem_opensDynamicAddDocumentScreen() {
         // Click FAB (Floating Action Button) to open AddItemSheet
         composeTestRule.onNodeWithContentDescription("Add Item").performClick()
 
-        // Verify AddItemSheet appears with "Scan Document" and category tiles
-        composeTestRule.onNodeWithText("Scan Document").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Credit / Debit Card").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Credit / Debit Card").performClick()
+        // Pack document types load asynchronously; wait for the Credit Card tile.
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithText("Credit Card").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("Credit Card").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Custom Card").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Credit Card").performClick()
 
-        // Verify we navigated to the Add Item screen with the direct form title
-        composeTestRule.onNodeWithText("Add Financial Account").assertIsDisplayed()
+        // Verify we navigated to the schema-driven dynamic add form.
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithText("Add Credit Card").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("Add Credit Card").assertIsDisplayed()
     }
 }

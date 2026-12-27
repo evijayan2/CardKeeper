@@ -11,10 +11,10 @@ import kotlinx.coroutines.withContext
  * Android Option A entitlement manager (KARDS-304). Combines the verified Play Billing Pro
  * state (KARDS-303) with vault-wide record counts and exposes the shared [FeatureGate].
  *
- * Card counts read `document_records` (legacy mirrors are synced by startup migration).
- * Card-gate callers evaluate while holding the vault write/migration lock
- * (`AddItemViewModel.writeMutex` and `DynamicAddDocumentRoute`'s `vaultWriteLock`), so the
- * migration has finished before the count is trusted. Count failures fail open.
+ * Card counts read standalone `document_records` after startup migration removes legacy
+ * tables and mirrors. Card-gate callers evaluate while holding `vaultWriteLock` in
+ * `DynamicAddDocumentRoute`, so migration has finished before the count is trusted.
+ * Count failures fail open.
  */
 class EntitlementManager(
     billingRepository: BillingRepository,

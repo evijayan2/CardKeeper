@@ -6,6 +6,7 @@ import com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
 import com.impactflowlabs.cardkeeper.data.model.BackupData
 import com.impactflowlabs.cardkeeper.data.model.BackupPreferences
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+import com.impactflowlabs.cardkeeper.data.model.isStandaloneRecord
 import com.impactflowlabs.cardkeeper.di.AppContainer
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences
@@ -594,7 +595,7 @@ class AndroidBackupManager(
 
     // Legacy mirrors are derived from legacy tables; never export them as standalone records.
     internal fun isStandaloneBackupRecord(record: DocumentRecord): Boolean =
-        !record.id.startsWith("legacy:")
+        record.isStandaloneRecord()
 
     /**
      * Exports `document_records` (including dynamic Region Pack records and multipage images)

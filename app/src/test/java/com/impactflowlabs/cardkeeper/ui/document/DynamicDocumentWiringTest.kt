@@ -77,6 +77,43 @@ class DynamicDocumentWiringTest {
     }
 
     @Test
+    fun `resolveSavedDynamicCategory normalizes new custom cards and preserves missing edit category`() {
+        val existingRewards = DocumentRecord(
+            id = "doc:custom-1",
+            qualifiedTypeId = "custom:card",
+            packId = "global",
+            category = "rewards",
+            displayTitle = "Custom Card",
+            fieldsJson = "{}",
+            createdAt = 1L,
+            updatedAt = 1L
+        )
+
+        assertThat(resolveSavedDynamicCategory("custom:card", "finance", emptyMap(), null))
+            .isEqualTo("finance")
+        assertThat(resolveSavedDynamicCategory("custom:card", "finance", mapOf("category" to "Identity"), null))
+            .isEqualTo("identity")
+        assertThat(resolveSavedDynamicCategory("custom:card", "finance", emptyMap(), existingRewards))
+            .isEqualTo("rewards")
+        assertThat(
+            resolveSavedDynamicCategory(
+                "custom:card",
+                "finance",
+                mapOf("category" to "Travel"),
+                existingRewards
+            )
+        ).isEqualTo("travel")
+        assertThat(
+            resolveSavedDynamicCategory(
+                "global:credit_card",
+                "finance",
+                mapOf("category" to "Identity"),
+                null
+            )
+        ).isEqualTo("finance")
+    }
+
+    @Test
     fun `extractExpiryEpochMs parses declarative expiry date fields and ignores non-expiry dates`() {
         val docType = sampleDocType(
             listOf(
