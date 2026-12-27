@@ -46,6 +46,9 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+import com.impactflowlabs.cardkeeper.monetization.FeatureGate
+import com.impactflowlabs.cardkeeper.monetization.ProTrigger
+import com.impactflowlabs.cardkeeper.monetization.SaveOutcome
 import com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.pack.loadBundledPackRegistry
@@ -96,7 +99,8 @@ private enum class DynamicCaptureTarget { FRONT, BACK, EXTRA }
 fun DynamicAddDocumentRoute(
     qualifiedTypeId: String,
     recordId: String? = null,
-    navigateBack: (savedTabIndex: Int?) -> Unit
+    navigateBack: (savedTabIndex: Int?) -> Unit,
+    onRequestProUpgrade: (ProTrigger) -> Unit = {}
 ) {
     val context = LocalContext.current
     val activity = context as Activity
@@ -107,6 +111,7 @@ fun DynamicAddDocumentRoute(
         runCatching { (context.applicationContext as CardKeeperApplication).container }.getOrNull()
     }
     val repository = container?.documentRecordRepository
+    val featureGate = remember(container) { container?.entitlementManager ?: FeatureGate.AllowAll }
     val packId = remember(qualifiedTypeId) { qualifiedTypeId.substringBefore(':', "") }
     val existingRecord = remember(repository, recordId) {
         recordId?.takeIf { it.isNotBlank() }?.let { repository?.getById(it) }
@@ -408,32 +413,41 @@ fun DynamicAddDocumentRoute(
         )
         val safeTypeLabel = targetType.localizedDisplayName(localeTag)
         scope.launch {
-            withContext(Dispatchers.IO) {
-                val saveBlock: suspend () -> Unit = {
-                    repo.upsert(record)
-                    val remainingRefs = repo.getAll()
-                        .flatMap { it.allImageRefs() }
-                        .mapTo(mutableSetOf()) { canonicalImageKey(it, imageDirectory) }
-                    obsoleteDocumentImagePaths(existingRecord, record).forEach { path ->
-                        deleteOwnedImageIfUnreferenced(path, imageDirectory, remainingRefs)
-                    }
-                    runCatching {
-                        val expiryStore = ExpiryIndexStore(context)
-                        val expiryEntry = buildZeroPiiExpiryEntry(record, overrideDisplayLabel = safeTypeLabel)
-                        if (expiryEntry != null) {
-                            expiryStore.upsert(expiryEntry)
-                        } else {
-                            expiryStore.removeByDocumentId(record.id)
+            val outcome = withContext(Dispatchers.IO) {
+                val saveBlock: suspend () -> SaveOutcome = {
+                    saveDynamicDocumentGated(
+                        isNewRecord = existingRecord == null,
+                        featureGate = featureGate
+                    ) {
+                        repo.upsert(record)
+                        val remainingRefs = repo.getAll()
+                            .flatMap { it.allImageRefs() }
+                            .mapTo(mutableSetOf()) { canonicalImageKey(it, imageDirectory) }
+                        obsoleteDocumentImagePaths(existingRecord, record).forEach { path ->
+                            deleteOwnedImageIfUnreferenced(path, imageDirectory, remainingRefs)
                         }
-                    }.onFailure { err ->
-                        android.util.Log.w(
-                            TAG,
-                            "Expiry index update failed: ${err.javaClass.simpleName}"
-                        )
+                        runCatching {
+                            val expiryStore = ExpiryIndexStore(context)
+                            val expiryEntry = buildZeroPiiExpiryEntry(record, overrideDisplayLabel = safeTypeLabel)
+                            if (expiryEntry != null) {
+                                expiryStore.upsert(expiryEntry)
+                            } else {
+                                expiryStore.removeByDocumentId(record.id)
+                            }
+                        }.onFailure { err ->
+                            android.util.Log.w(
+                                TAG,
+                                "Expiry index update failed: ${err.javaClass.simpleName}"
+                            )
+                        }
                     }
                 }
                 val lock = container?.vaultWriteLock
                 if (lock != null) lock.runExclusively(saveBlock) else saveBlock()
+            }
+            if (outcome == SaveOutcome.PRO_REQUIRED) {
+                onRequestProUpgrade(ProTrigger.CARD_LIMIT)
+                return@launch
             }
             sessionCreatedImages = emptySet()
             navigateBack(homeTabIndexForCategory(targetType.definition.category))
@@ -576,6 +590,20 @@ fun DynamicAddDocumentRoute(
             )
         }
     }
+}
+
+/**
+ * Applies the KARDS-304 card gate to a standalone dynamic save. Call inside the vault write
+ * lock. Editing an existing record is always allowed.
+ */
+internal suspend fun saveDynamicDocumentGated(
+    isNewRecord: Boolean,
+    featureGate: FeatureGate,
+    save: suspend () -> Unit
+): SaveOutcome {
+    if (isNewRecord && !featureGate.canAddCard()) return SaveOutcome.PRO_REQUIRED
+    save()
+    return SaveOutcome.SAVED
 }
 
 internal fun resolveBarcodeScanMode(scanAction: String?): BarcodeScanMode = when (scanAction) {

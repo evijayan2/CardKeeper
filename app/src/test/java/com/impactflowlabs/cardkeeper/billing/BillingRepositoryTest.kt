@@ -178,6 +178,7 @@ class BillingRepositoryTest {
 
         val state = repo.state.value
         assertThat(state.isPro).isTrue()
+        assertThat(repo.isPro.value).isTrue()
         assertThat(state.isPending).isFalse()
         assertThat(state.canBuy).isFalse()
         assertThat(gateway.acknowledgedTokens).containsExactly("tok-1")

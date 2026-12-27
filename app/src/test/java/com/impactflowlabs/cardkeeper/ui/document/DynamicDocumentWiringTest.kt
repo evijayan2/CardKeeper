@@ -2,6 +2,9 @@ package com.impactflowlabs.cardkeeper.ui.document
 
 import com.google.common.truth.Truth.assertThat
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+import com.impactflowlabs.cardkeeper.monetization.EntitlementPolicy
+import com.impactflowlabs.cardkeeper.monetization.FeatureGate
+import com.impactflowlabs.cardkeeper.monetization.SaveOutcome
 import com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition
 import com.impactflowlabs.cardkeeper.pack.DocumentTypeDefinition
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
@@ -10,6 +13,8 @@ import com.impactflowlabs.cardkeeper.util.VaultWriteLock
 import com.impactflowlabs.cardkeeper.util.purgeRecordImages
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -37,6 +42,38 @@ class DynamicDocumentWiringTest {
             effectiveSupportedScans = definition.supportedScans,
             isDegraded = false
         )
+    }
+
+    private class ToggleCardGate(initialCanAdd: Boolean) : FeatureGate {
+        var canAdd = initialCanAdd
+        override val isPro: StateFlow<Boolean> = MutableStateFlow(false)
+        override suspend fun canAddCard(): Boolean = canAdd
+        override fun canEnableRegionPack(currentEnabledPackIds: Set<String>, packId: String): Boolean =
+            EntitlementPolicy.canEnableRegionPack(false, currentEnabledPackIds, packId)
+        override fun canUseSelectivePdfExport(): Boolean = false
+        override fun canExportRegions(selectedPackIds: Set<String>): Boolean = selectedPackIds.size <= 1
+        override fun canCreateCustomTemplate(currentTemplateCount: Int): Boolean = currentTemplateCount < 3
+        override fun canUseFamilyProfiles(profileCount: Int): Boolean = profileCount < 1
+    }
+
+    @Test
+    fun `standalone dynamic save gate blocks new records and always allows edits`() = runBlocking {
+        val gate = ToggleCardGate(initialCanAdd = false)
+        var saves = 0
+
+        val blocked = saveDynamicDocumentGated(isNewRecord = true, featureGate = gate) { saves++ }
+        assertThat(blocked).isEqualTo(SaveOutcome.PRO_REQUIRED)
+        assertThat(saves).isEqualTo(0)
+
+        gate.canAdd = true
+        val saved = saveDynamicDocumentGated(isNewRecord = true, featureGate = gate) { saves++ }
+        assertThat(saved).isEqualTo(SaveOutcome.SAVED)
+        assertThat(saves).isEqualTo(1)
+
+        gate.canAdd = false
+        val edited = saveDynamicDocumentGated(isNewRecord = false, featureGate = gate) { saves++ }
+        assertThat(edited).isEqualTo(SaveOutcome.SAVED)
+        assertThat(saves).isEqualTo(2)
     }
 
     @Test

@@ -40,6 +40,7 @@ interface AppContainer {
     val backupManager: com.impactflowlabs.cardkeeper.data.backup.AndroidBackupManager
     val vaultWriteLock: com.impactflowlabs.cardkeeper.util.VaultWriteLock
     val billingRepository: com.impactflowlabs.cardkeeper.billing.BillingRepository
+    val entitlementManager: com.impactflowlabs.cardkeeper.monetization.EntitlementManager
 }
 
 class DefaultAppContainer(private val context: Context) : AppContainer {
@@ -195,6 +196,14 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                     com.impactflowlabs.cardkeeper.billing.EntitlementCrypto.CACHE_DOMAIN
                 )
             }
+        )
+    }
+
+    // KARDS-304: lazy and shares the verified BillingRepository Pro flag.
+    override val entitlementManager: com.impactflowlabs.cardkeeper.monetization.EntitlementManager by lazy {
+        com.impactflowlabs.cardkeeper.monetization.EntitlementManager(
+            billingRepository = billingRepository,
+            documentRecordRepository = documentRecordRepository
         )
     }
 }

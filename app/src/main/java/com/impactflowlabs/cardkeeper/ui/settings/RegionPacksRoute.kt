@@ -50,7 +50,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.monetization.FeatureGate
+import com.impactflowlabs.cardkeeper.monetization.ProTrigger
 import com.impactflowlabs.cardkeeper.pack.DisablePackDecision
+import com.impactflowlabs.cardkeeper.pack.EnablePackResult
 import com.impactflowlabs.cardkeeper.pack.PackDisablePurger
 import com.impactflowlabs.cardkeeper.pack.PackHealthEntry
 import com.impactflowlabs.cardkeeper.pack.PackHealthStatus
@@ -76,7 +79,8 @@ import java.util.Locale
 @Composable
 fun RegionPacksRoute(
     navigateBack: () -> Unit,
-    onRequestBackupAndDisable: ((packId: String, onVerified: () -> Unit) -> Unit)? = null
+    onRequestBackupAndDisable: ((packId: String, onVerified: () -> Unit) -> Unit)? = null,
+    onRequestProUpgrade: (ProTrigger) -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -120,7 +124,8 @@ fun RegionPacksRoute(
     val container = remember(context) {
         runCatching { (context.applicationContext as CardKeeperApplication).container }.getOrNull()
     }
-    val manager = remember(context, documentRepo, container, healthStore, healthTracker) {
+    val featureGate = remember(container) { container?.entitlementManager ?: FeatureGate.AllowAll }
+    val manager = remember(context, documentRepo, container, healthStore, healthTracker, featureGate) {
         RegionPackManager(
             preferences = prefs,
             purger = object : PackDisablePurger {
@@ -152,7 +157,8 @@ fun RegionPacksRoute(
             },
             recordsByPackProvider = { packId ->
                 documentRepo?.getByPackId(packId).orEmpty()
-            }
+            },
+            featureGate = featureGate
         )
     }
 
@@ -235,8 +241,14 @@ fun RegionPacksRoute(
                     suggestedPackId = suggestedPackId,
                     onTogglePack = { packId, enable ->
                         if (enable) {
-                            manager.enablePack(packId)
-                            enabledPackIds = manager.enabledPackIds()
+                            when (manager.enablePack(packId)) {
+                                EnablePackResult.ENABLED -> {
+                                    enabledPackIds = manager.enabledPackIds()
+                                }
+                                EnablePackResult.PRO_REQUIRED -> {
+                                    onRequestProUpgrade(ProTrigger.SECOND_REGION_PACK)
+                                }
+                            }
                         } else {
                             when (val decision = manager.requestDisable(packId)) {
                                 DisablePackDecision.BlockedGlobalPack -> Unit

@@ -36,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -62,6 +63,7 @@ import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentTypeMapper
 import com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver
 import com.impactflowlabs.cardkeeper.di.AppContainer
+import com.impactflowlabs.cardkeeper.monetization.ProTrigger
 import com.impactflowlabs.cardkeeper.pack.FALLBACK_CAPTURE_MODES
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
@@ -82,6 +84,7 @@ import com.impactflowlabs.cardkeeper.util.deleteOwnedImageIfUnreferenced
 import com.impactflowlabs.cardkeeper.util.passportExtraExportImagePaths
 import com.impactflowlabs.cardkeeper.worker.ExpiryIndexStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -98,7 +101,8 @@ import java.util.Locale
 fun ViewDocumentRoute(
     recordId: String,
     navigateBack: () -> Unit,
-    onEditRoute: ((String) -> Unit)? = null
+    onEditRoute: ((String) -> Unit)? = null,
+    onRequestProUpgrade: (ProTrigger) -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -108,6 +112,9 @@ fun ViewDocumentRoute(
         runCatching { (context.applicationContext as CardKeeperApplication).container }.getOrNull()
     }
     val repository = container?.documentRecordRepository
+    val entitlementManager = remember(container) { container?.entitlementManager }
+    val fallbackProFlow = remember { MutableStateFlow(false) }
+    val isPro by (entitlementManager?.isPro ?: fallbackProFlow).collectAsState()
     var reloadTick by remember { mutableIntStateOf(0) }
 
     DisposableEffect(lifecycleOwner) {
@@ -263,8 +270,12 @@ fun ViewDocumentRoute(
         ExportOptionsDialog(
             itemTitle = record.displayTitle,
             availableImages = exportableImages,
-            isProUser = false,
+            isProUser = isPro,
             onDismiss = { showExportOptionsDialog = false },
+            onRequestProUpsell = {
+                showExportOptionsDialog = false
+                onRequestProUpgrade(ProTrigger.SELECTIVE_PDF_EXPORT)
+            },
             onConfirmExport = { request ->
                 showExportOptionsDialog = false
                 val securityConfig = if (request.passwordProtect) {

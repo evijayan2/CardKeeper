@@ -41,6 +41,11 @@ class BillingRepository(
     private val _state = MutableStateFlow(EntitlementState())
     val state: StateFlow<EntitlementState> = _state.asStateFlow()
 
+    private val _isPro = MutableStateFlow(false)
+
+    /** Lightweight Pro flag kept in lockstep with [state] for KARDS-304 gate checks. */
+    val isPro: StateFlow<Boolean> = _isPro.asStateFlow()
+
     private val mutex = Mutex()
     private var cache = EntitlementCache()
     private var cacheLoaded = false
@@ -328,6 +333,7 @@ class BillingRepository(
 
     private fun publish() {
         val isPro = cache.entitlement != null
+        _isPro.value = isPro
         val isPending = !isPro && cache.pendingSku == KARDS_PRO_SKU
         _state.value = EntitlementState(
             isPro = isPro,

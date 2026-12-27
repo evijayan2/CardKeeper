@@ -1,6 +1,7 @@
 package com.impactflowlabs.cardkeeper.pack
 
 import com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository
+import com.impactflowlabs.cardkeeper.monetization.FeatureGate
 
 /**
  * Resolves a single suggested default region pack on first launch using
@@ -53,21 +54,36 @@ interface PackDisablePurger {
  * Orchestrates Region Pack enable/disable state, enforcing `global` immutability,
  * backup-first confirmation for non-empty packs, and atomic secure purge.
  */
+enum class EnablePackResult {
+    ENABLED,
+    PRO_REQUIRED
+}
+
 class RegionPackManager(
     private val preferences: RegionPackPreferences,
     private val purger: PackDisablePurger,
+    private val featureGate: FeatureGate = FeatureGate.AllowAll,
     private val recordsByPackProvider: (packId: String) -> List<com.impactflowlabs.cardkeeper.data.model.DocumentRecord>
 ) {
     constructor(
         preferences: RegionPackPreferences,
         repository: DocumentRecordRepository,
-        purger: PackDisablePurger
-    ) : this(preferences, purger, { packId -> repository.getByPackId(packId) })
+        purger: PackDisablePurger,
+        featureGate: FeatureGate = FeatureGate.AllowAll
+    ) : this(preferences, purger, featureGate, { packId -> repository.getByPackId(packId) })
 
     fun enabledPackIds(): Set<String> = preferences.getEnabledPackIds() + "global"
 
-    fun enablePack(packId: String) {
+    /**
+     * Enables [packId] when the FeatureGate allows it (KARDS-304: Free allows global + 1
+     * active regional pack). Already enabled packs stay enabled without consuming a slot.
+     */
+    fun enablePack(packId: String): EnablePackResult {
+        if (!featureGate.canEnableRegionPack(enabledPackIds(), packId)) {
+            return EnablePackResult.PRO_REQUIRED
+        }
         preferences.setPackEnabled(packId, true)
+        return EnablePackResult.ENABLED
     }
 
     /**

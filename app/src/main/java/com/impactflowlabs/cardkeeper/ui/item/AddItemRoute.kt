@@ -44,6 +44,8 @@ import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
 import com.impactflowlabs.cardkeeper.data.entity.PanCard
 import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.data.entity.RewardCard
+import com.impactflowlabs.cardkeeper.monetization.ProTrigger
+import com.impactflowlabs.cardkeeper.monetization.SaveOutcome
 import com.impactflowlabs.cardkeeper.scanning.AadharQrScanner
 import com.impactflowlabs.cardkeeper.scanning.DriverLicenseScanner
 import com.impactflowlabs.cardkeeper.scanning.DynamicDocumentScanner
@@ -77,7 +79,8 @@ fun AddItemRoute(
     documentType: String?, // "financial" or "identity"
     initialCategory: Int = 0,
     navigateBack: (savedCategory: Int) -> Unit,
-    viewModel: AddItemViewModel = viewModel(factory = AppViewModelProvider.Factory)
+    viewModel: AddItemViewModel = viewModel(factory = AppViewModelProvider.Factory),
+    onRequestProUpgrade: (ProTrigger) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -428,7 +431,7 @@ fun AddItemRoute(
     val onSave: () -> Unit = {
         scope.launch {
             try {
-                when (selectedCategory) {
+                val outcome: SaveOutcome = when (selectedCategory) {
                     0 -> {
                         val acc = FinancialAccount(
                             id = if (documentId != null && (typeForLookup == "financial" || typeForLookup == "rewards")) documentId else 0,
@@ -633,6 +636,11 @@ fun AddItemRoute(
                         )
                         viewModel.saveCustomCard(cc, organizationFolder, organizationTags)
                     }
+                    else -> SaveOutcome.SAVED
+                }
+                if (outcome == SaveOutcome.PRO_REQUIRED) {
+                    onRequestProUpgrade(ProTrigger.CARD_LIMIT)
+                    return@launch
                 }
                 navigateBack(categoryToReturn) // Land on the tab that owns the saved item
             } catch (e: Exception) {

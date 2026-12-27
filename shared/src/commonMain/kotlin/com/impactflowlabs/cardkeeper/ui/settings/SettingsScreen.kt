@@ -47,10 +47,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.monetization.EntitlementState
+import com.impactflowlabs.cardkeeper.monetization.ProTrigger
 import com.impactflowlabs.cardkeeper.security.PasswordPolicy
 import com.impactflowlabs.cardkeeper.security.PasswordTier
 import com.impactflowlabs.cardkeeper.ui.components.HardenedPasswordField
 import com.impactflowlabs.cardkeeper.ui.components.PasswordStrengthMeter
+import com.impactflowlabs.cardkeeper.ui.export.ExportRegionOption
+import com.impactflowlabs.cardkeeper.ui.export.RegionExportPickerDialog
 import com.impactflowlabs.cardkeeper.ui.viewmodel.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,7 +75,11 @@ fun SettingsScreen(
     onOpenCompanyWebsite: (() -> Unit)? = null,
     proState: EntitlementState? = null,
     onBuyPro: (() -> Unit)? = null,
-    onRestorePurchases: (() -> Unit)? = null
+    onRestorePurchases: (() -> Unit)? = null,
+    isProUser: Boolean = false,
+    exportRegions: List<ExportRegionOption> = emptyList(),
+    onExportSelectedRegions: ((String, Set<String>) -> Unit)? = null,
+    onRequestProUpgrade: ((ProTrigger) -> Unit)? = null
 ) {
     val themeMode by viewModel.themeMode.collectAsState()
     val dateFormat by viewModel.dateFormat.collectAsState()
@@ -87,12 +94,45 @@ fun SettingsScreen(
     val showPasswordDialog = remember { mutableStateOf(false) }
     val isExportOperation = remember { mutableStateOf(true) }
     val showAboutDialog = remember { mutableStateOf(false) }
+    val showRegionExportDialog = remember { mutableStateOf(false) }
+    val pendingRegionExport = remember { mutableStateOf<Set<String>?>(null) }
 
     if (showAboutDialog.value) {
         AboutDialog(
             appVersion = appVersion,
             onDismiss = { showAboutDialog.value = false },
             onOpenCompanyWebsite = onOpenCompanyWebsite
+        )
+    }
+
+    if (showRegionExportDialog.value && exportRegions.isNotEmpty()) {
+        RegionExportPickerDialog(
+            regions = exportRegions,
+            isProUser = isProUser,
+            onDismiss = { showRegionExportDialog.value = false },
+            onRequestProUpgrade = {
+                showRegionExportDialog.value = false
+                onRequestProUpgrade?.invoke(ProTrigger.MULTI_REGION_EXPORT)
+            },
+            onConfirm = { selected ->
+                showRegionExportDialog.value = false
+                if (!isProUser && selected.size > 1) {
+                    onRequestProUpgrade?.invoke(ProTrigger.MULTI_REGION_EXPORT)
+                } else {
+                    pendingRegionExport.value = selected
+                }
+            }
+        )
+    }
+
+    pendingRegionExport.value?.let { selectedPackIds ->
+        PasswordDialog(
+            isExport = true,
+            onDismiss = { pendingRegionExport.value = null },
+            onConfirm = { password ->
+                pendingRegionExport.value = null
+                onExportSelectedRegions?.invoke(password, selectedPackIds)
+            }
         )
     }
 
@@ -328,6 +368,16 @@ fun SettingsScreen(
                 ) {
                     Text("Export Encrypted Backup")
                 }
+                if (onExportSelectedRegions != null && exportRegions.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { showRegionExportDialog.value = true },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Export Selected Regions (.kards)")
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
@@ -555,7 +605,8 @@ private fun KardsProSection(
                 )
             } else {
                 Text(
-                    text = "Unlock every Kards feature with a one-time purchase.",
+                    text = "Free includes 10 cards, global plus 1 region pack, and basic PDF export. " +
+                        "Pro unlocks every feature with a one-time purchase.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

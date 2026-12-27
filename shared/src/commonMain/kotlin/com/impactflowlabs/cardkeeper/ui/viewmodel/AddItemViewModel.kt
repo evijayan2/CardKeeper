@@ -21,6 +21,12 @@ import com.impactflowlabs.cardkeeper.data.repository.IdentityRepository
 import com.impactflowlabs.cardkeeper.data.repository.OrganizationRepository
 import com.impactflowlabs.cardkeeper.data.repository.PanCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.RewardCardRepository
+import com.impactflowlabs.cardkeeper.monetization.FeatureGate
+import com.impactflowlabs.cardkeeper.monetization.ProTrigger
+import com.impactflowlabs.cardkeeper.monetization.SaveOutcome
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -41,8 +47,18 @@ class AddItemViewModel(
         private val expirationScheduler: com.impactflowlabs.cardkeeper.domain.ExpirationScheduler,
         private val organizationRepository: OrganizationRepository,
         private val documentRecordRepository: com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository? = null,
-        private val writeMutex: Mutex = Mutex()
+        private val writeMutex: Mutex = Mutex(),
+        private val featureGate: FeatureGate = FeatureGate.AllowAll
 ) : ViewModel() {
+
+        private val _proRequiredEvents = MutableSharedFlow<ProTrigger>(extraBufferCapacity = 1)
+
+        /** Emits [ProTrigger.CARD_LIMIT] when a legacy id-based add is blocked (KARDS-304). */
+        val proRequiredEvents: SharedFlow<ProTrigger> = _proRequiredEvents.asSharedFlow()
+
+        private fun notifyProRequired() {
+                _proRequiredEvents.tryEmit(ProTrigger.CARD_LIMIT)
+        }
 
         private fun nowEpochMs(): Long = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
 
@@ -127,6 +143,10 @@ class AddItemViewModel(
                                         holderAddress = holderAddress?.ifBlank { null }
                                 )
                         writeMutex.withLock {
+                                if (id <= 0 && !featureGate.canAddCard()) {
+                                        notifyProRequired()
+                                        return@launch
+                                }
                                 val saved = if (id > 0) {
                                         financialRepository.updateAccount(account)
                                         account
@@ -142,8 +162,11 @@ class AddItemViewModel(
                         scheduleExpirationCheck()
                 }
 
-        suspend fun saveFinancialAccount(account: FinancialAccount, folderName: String? = null, tags: List<String> = emptyList()) {
+        suspend fun saveFinancialAccount(account: FinancialAccount, folderName: String? = null, tags: List<String> = emptyList()): SaveOutcome {
                         writeMutex.withLock {
+                                if (account.id <= 0 && !featureGate.canAddCard()) {
+                                        return SaveOutcome.PRO_REQUIRED
+                                }
                                 val saved = if (account.id > 0) {
                                         financialRepository.updateAccount(account)
                                         saveOrganization("financial", account.id, folderName, tags)
@@ -159,6 +182,7 @@ class AddItemViewModel(
                                 )
                         }
                         scheduleExpirationCheck()
+                        return SaveOutcome.SAVED
                 }
 
         suspend fun getFinancialAccount(id: Int) = financialRepository.getAccountById(id)
@@ -215,6 +239,10 @@ class AddItemViewModel(
                                         endorsements = endorsements
                                 )
                         writeMutex.withLock {
+                                if (id <= 0 && !featureGate.canAddCard()) {
+                                        notifyProRequired()
+                                        return@launch
+                                }
                                 if (id > 0) {
                                         identityRepository.updateDocument(doc)
                                 } else {
@@ -224,8 +252,11 @@ class AddItemViewModel(
                         scheduleExpirationCheck()
                 }
 
-        suspend fun saveIdentityDocument(document: IdentityDocument, folderName: String? = null, tags: List<String> = emptyList()) {
+        suspend fun saveIdentityDocument(document: IdentityDocument, folderName: String? = null, tags: List<String> = emptyList()): SaveOutcome {
                         writeMutex.withLock {
+                                if (document.id <= 0 && !featureGate.canAddCard()) {
+                                        return SaveOutcome.PRO_REQUIRED
+                                }
                                 val saved = if (document.id > 0) {
                                         identityRepository.updateDocument(document)
                                         saveOrganization("identity", document.id, folderName, tags)
@@ -241,10 +272,14 @@ class AddItemViewModel(
                                 )
                         }
                         scheduleExpirationCheck()
+                        return SaveOutcome.SAVED
                 }
 
-        suspend fun savePassport(passport: com.impactflowlabs.cardkeeper.data.entity.Passport, folderName: String? = null, tags: List<String> = emptyList()) {
+        suspend fun savePassport(passport: com.impactflowlabs.cardkeeper.data.entity.Passport, folderName: String? = null, tags: List<String> = emptyList()): SaveOutcome {
                         writeMutex.withLock {
+                                if (passport.id <= 0 && !featureGate.canAddCard()) {
+                                        return SaveOutcome.PRO_REQUIRED
+                                }
                                 val saved = if (passport.id > 0) {
                                         passportRepository.update(passport)
                                         saveOrganization("passport", passport.id, folderName, tags)
@@ -260,6 +295,7 @@ class AddItemViewModel(
                                 )
                         }
                         scheduleExpirationCheck()
+                        return SaveOutcome.SAVED
                 }
 
         fun deleteIdentityDocument(document: IdentityDocument) {
@@ -284,8 +320,11 @@ class AddItemViewModel(
                 }
         }
 
-        suspend fun saveGreenCard(greenCard: GreenCard, folderName: String? = null, tags: List<String> = emptyList()) {
+        suspend fun saveGreenCard(greenCard: GreenCard, folderName: String? = null, tags: List<String> = emptyList()): SaveOutcome {
                         writeMutex.withLock {
+                                if (greenCard.id <= 0 && !featureGate.canAddCard()) {
+                                        return SaveOutcome.PRO_REQUIRED
+                                }
                                 val saved = if (greenCard.id > 0) {
                                         greenCardRepository.update(greenCard)
                                         saveOrganization("greencard", greenCard.id, folderName, tags)
@@ -301,6 +340,7 @@ class AddItemViewModel(
                                 )
                         }
                         scheduleExpirationCheck()
+                        return SaveOutcome.SAVED
                 }
 
         fun deleteGreenCard(greenCard: GreenCard) {
@@ -314,8 +354,11 @@ class AddItemViewModel(
                 }
         }
 
-        suspend fun saveAadharCard(aadharCard: AadharCard, folderName: String? = null, tags: List<String> = emptyList()) {
+        suspend fun saveAadharCard(aadharCard: AadharCard, folderName: String? = null, tags: List<String> = emptyList()): SaveOutcome {
                         writeMutex.withLock {
+                                if (aadharCard.id <= 0 && !featureGate.canAddCard()) {
+                                        return SaveOutcome.PRO_REQUIRED
+                                }
                                 val saved = if (aadharCard.id > 0) {
                                         aadharCardRepository.update(aadharCard)
                                         saveOrganization("aadhar", aadharCard.id, folderName, tags)
@@ -331,6 +374,7 @@ class AddItemViewModel(
                                 )
                         }
                         scheduleExpirationCheck()
+                        return SaveOutcome.SAVED
                 }
 
         fun deleteAadharCard(aadharCard: AadharCard) {
@@ -344,8 +388,11 @@ class AddItemViewModel(
                 }
         }
 
-        suspend fun saveGiftCard(giftCard: GiftCard, folderName: String? = null, tags: List<String> = emptyList()) {
+        suspend fun saveGiftCard(giftCard: GiftCard, folderName: String? = null, tags: List<String> = emptyList()): SaveOutcome {
                         writeMutex.withLock {
+                                if (giftCard.id <= 0 && !featureGate.canAddCard()) {
+                                        return SaveOutcome.PRO_REQUIRED
+                                }
                                 val saved = if (giftCard.id > 0) {
                                         giftCardRepository.updateGiftCard(giftCard)
                                         saveOrganization("giftcard", giftCard.id, folderName, tags)
@@ -361,6 +408,7 @@ class AddItemViewModel(
                                 )
                         }
                         scheduleExpirationCheck()
+                        return SaveOutcome.SAVED
                 }
 
         fun deleteGiftCard(giftCard: GiftCard) {
@@ -374,8 +422,11 @@ class AddItemViewModel(
                 }
         }
 
-        suspend fun savePanCard(panCard: PanCard, folderName: String? = null, tags: List<String> = emptyList()) {
+        suspend fun savePanCard(panCard: PanCard, folderName: String? = null, tags: List<String> = emptyList()): SaveOutcome {
                 writeMutex.withLock {
+                        if (panCard.id <= 0 && !featureGate.canAddCard()) {
+                                return SaveOutcome.PRO_REQUIRED
+                        }
                         val saved = if (panCard.id > 0) {
                                 panCardRepository.update(panCard)
                                 saveOrganization("pancard", panCard.id, folderName, tags)
@@ -391,6 +442,7 @@ class AddItemViewModel(
                         )
                 }
                 scheduleExpirationCheck()
+                return SaveOutcome.SAVED
         }
 
         fun deletePanCard(panCard: PanCard) {
@@ -404,8 +456,11 @@ class AddItemViewModel(
                 }
         }
 
-        suspend fun saveRewardCard(rewardCard: RewardCard, folderName: String? = null, tags: List<String> = emptyList()) {
+        suspend fun saveRewardCard(rewardCard: RewardCard, folderName: String? = null, tags: List<String> = emptyList()): SaveOutcome {
                 writeMutex.withLock {
+                        if (rewardCard.id <= 0 && !featureGate.canAddCard()) {
+                                return SaveOutcome.PRO_REQUIRED
+                        }
                         val saved = if (rewardCard.id > 0) {
                                 rewardCardRepository.updateRewardCard(rewardCard)
                                 saveOrganization("rewards", rewardCard.id, folderName, tags)
@@ -421,10 +476,14 @@ class AddItemViewModel(
                         )
                 }
                 scheduleExpirationCheck()
+                return SaveOutcome.SAVED
         }
 
-        suspend fun saveInsuranceCard(insuranceCard: com.impactflowlabs.cardkeeper.data.entity.InsuranceCard, folderName: String? = null, tags: List<String> = emptyList()) {
+        suspend fun saveInsuranceCard(insuranceCard: com.impactflowlabs.cardkeeper.data.entity.InsuranceCard, folderName: String? = null, tags: List<String> = emptyList()): SaveOutcome {
                 writeMutex.withLock {
+                        if (insuranceCard.id <= 0 && !featureGate.canAddCard()) {
+                                return SaveOutcome.PRO_REQUIRED
+                        }
                         val saved = if (insuranceCard.id > 0) {
                                 insuranceCardRepository.update(insuranceCard)
                                 saveOrganization("insurance", insuranceCard.id, folderName, tags)
@@ -440,6 +499,7 @@ class AddItemViewModel(
                         )
                 }
                 scheduleExpirationCheck()
+                return SaveOutcome.SAVED
         }
 
         fun deleteInsuranceCard(insuranceCard: com.impactflowlabs.cardkeeper.data.entity.InsuranceCard) {
@@ -455,8 +515,11 @@ class AddItemViewModel(
 
         suspend fun getCustomCard(id: Int) = customCardRepository.getCustomCardById(id)
 
-        suspend fun saveCustomCard(customCard: com.impactflowlabs.cardkeeper.data.entity.CustomCard, folderName: String? = null, tags: List<String> = emptyList()) {
+        suspend fun saveCustomCard(customCard: com.impactflowlabs.cardkeeper.data.entity.CustomCard, folderName: String? = null, tags: List<String> = emptyList()): SaveOutcome {
                 writeMutex.withLock {
+                        if (customCard.id <= 0 && !featureGate.canAddCard()) {
+                                return SaveOutcome.PRO_REQUIRED
+                        }
                         val saved = if (customCard.id > 0) {
                                 customCardRepository.updateCustomCard(customCard)
                                 saveOrganization("customcard", customCard.id, folderName, tags)
@@ -472,6 +535,7 @@ class AddItemViewModel(
                         )
                 }
                 scheduleExpirationCheck()
+                return SaveOutcome.SAVED
         }
 
         fun deleteCustomCard(customCard: com.impactflowlabs.cardkeeper.data.entity.CustomCard) {

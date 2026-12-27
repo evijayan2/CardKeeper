@@ -1,14 +1,22 @@
 package com.impactflowlabs.cardkeeper.ui.navigation
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.fragment.app.FragmentActivity
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -16,6 +24,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.data.mapper.LegacyRecordRouteResolver
+import com.impactflowlabs.cardkeeper.monetization.ProTrigger
 import com.impactflowlabs.cardkeeper.ui.item.AddItemRoute
 import kotlinx.coroutines.launch
 
@@ -35,10 +44,12 @@ object CardKeeperDestinations {
 
 @Composable
 fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
+    var proUpsellTrigger by remember { mutableStateOf<ProTrigger?>(null) }
+    Box(modifier = modifier) {
     NavHost(
             navController = navController,
             startDestination = "home",
-            modifier = modifier
+            modifier = Modifier.fillMaxSize()
     ) {
         composable(
             route = CardKeeperDestinations.HOME_ROUTE,
@@ -202,6 +213,8 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val pendingImportUri = remember { mutableStateOf<android.net.Uri?>(null) }
             val importErrorMessage = remember { mutableStateOf<String?>(null) }
             val pendingRegionPacksToEnable = remember { mutableStateOf<List<String>>(emptyList()) }
+            val pendingV2ExportPassword = remember { mutableStateOf<String?>(null) }
+            val pendingV2ExportPacks = remember { mutableStateOf<Set<String>?>(null) }
             val packPrefs = remember(context) {
                 com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences(context)
             }
@@ -227,6 +240,37 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         } finally {
                             currentPassword.value = null // Always clear password
                         }
+                    }
+                }
+            }
+
+            val exportSelectedRegionsLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.CreateDocument("application/zip")
+            ) { uri ->
+                val password = pendingV2ExportPassword.value
+                val selectedPackIds = pendingV2ExportPacks.value
+                pendingV2ExportPassword.value = null
+                pendingV2ExportPacks.value = null
+                if (uri == null || password == null || selectedPackIds == null) {
+                    return@rememberLauncherForActivityResult
+                }
+                scope.launch {
+                    try {
+                        Toast.makeText(context, "Backing up selected regions...", Toast.LENGTH_SHORT).show()
+                        val app = context.applicationContext as CardKeeperApplication
+                        val result = app.container.backupManager.exportDataV2(password, uri, selectedPackIds)
+                        if (result.isSuccess) {
+                            Toast.makeText(context, "Backup Successful!", Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "Backup Failed: ${result.exceptionOrNull()?.message}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    } finally {
+                        pendingV2ExportPassword.value = null
+                        pendingV2ExportPacks.value = null
                     }
                 }
             }
@@ -297,11 +341,29 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                     confirmButton = {
                         androidx.compose.material3.TextButton(
                             onClick = {
+                                val app = context.applicationContext as CardKeeperApplication
+                                val gate = app.container.entitlementManager
+                                val enabledPacks = packPrefs.getEnabledPackIds().toMutableSet()
+                                var blockedCount = 0
                                 packsToPrompt.forEach { packId ->
-                                    packPrefs.setPackEnabled(packId, true)
+                                    if (gate.canEnableRegionPack(enabledPacks, packId)) {
+                                        packPrefs.setPackEnabled(packId, true)
+                                        enabledPacks.add(packId)
+                                    } else {
+                                        blockedCount += 1
+                                    }
                                 }
-                                Toast.makeText(context, "Enabled: $packNames", Toast.LENGTH_SHORT).show()
                                 pendingRegionPacksToEnable.value = emptyList()
+                                if (blockedCount > 0) {
+                                    Toast.makeText(
+                                        context,
+                                        "Upgrade to Kards Pro to enable more region packs.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                    proUpsellTrigger = ProTrigger.SECOND_REGION_PACK
+                                } else {
+                                    Toast.makeText(context, "Enabled: $packNames", Toast.LENGTH_SHORT).show()
+                                }
                             }
                         ) {
                             androidx.compose.material3.Text("Enable")
@@ -327,6 +389,22 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                     val timestamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.getDefault()).format(java.util.Date())
                     exportLauncher.launch("kards_backup_$timestamp.zip")
                 },
+                onExportSelectedRegions = { password, selectedPackIds ->
+                    val app = context.applicationContext as CardKeeperApplication
+                    if (!app.container.entitlementManager.canExportRegions(selectedPackIds)) {
+                        proUpsellTrigger = ProTrigger.MULTI_REGION_EXPORT
+                    } else {
+                        app.isExternalActionActive = true
+                        pendingV2ExportPassword.value = password
+                        pendingV2ExportPacks.value = selectedPackIds
+                        val timestamp = java.text.SimpleDateFormat(
+                            "yyyyMMdd_HHmmss",
+                            java.util.Locale.getDefault()
+                        ).format(java.util.Date())
+                        exportSelectedRegionsLauncher.launch("kards_backup_v2_$timestamp.zip")
+                    }
+                },
+                onRequestProUpgrade = { trigger -> proUpsellTrigger = trigger },
                 onPickImportFile = {
                     val app = context.applicationContext as CardKeeperApplication
                     app.isExternalActionActive = true
@@ -418,7 +496,8 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                 navigateBack = { navController.popBackStack() },
                 onRequestBackupAndDisable = { packId, onVerified ->
                     pendingBackupRequest.value = packId to onVerified
-                }
+                },
+                onRequestProUpgrade = { trigger -> proUpsellTrigger = trigger }
             )
         }
         composable(route = CardKeeperDestinations.EXPIRATIONS_ROUTE) {
@@ -473,7 +552,8 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                     },
                     initialCategory = category,
                     documentId = if (itemId > 0) itemId else null,
-                    documentType = initialType
+                    documentType = initialType,
+                    onRequestProUpgrade = { trigger -> proUpsellTrigger = trigger }
             )
         }
 
@@ -505,7 +585,8 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         } else {
                             navController.popBackStack()
                         }
-                    }
+                    },
+                    onRequestProUpgrade = { trigger -> proUpsellTrigger = trigger }
             )
         }
 
@@ -517,10 +598,38 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             com.impactflowlabs.cardkeeper.ui.document.ViewDocumentRoute(
                     recordId = recordId,
                     navigateBack = { navController.popBackStack() },
-                    onEditRoute = { route -> navController.navigate(route) }
+                    onEditRoute = { route -> navController.navigate(route) },
+                    onRequestProUpgrade = { trigger -> proUpsellTrigger = trigger }
             )
         }
     }
+
+        proUpsellTrigger?.let { trigger ->
+            val context = LocalContext.current
+            val app = context.applicationContext as CardKeeperApplication
+            val billingRepository = remember(app) { app.container.billingRepository }
+            val proState by billingRepository.state.collectAsState()
+            val scope = rememberCoroutineScope()
+            val hostActivity = remember(context) { context.findFragmentActivity() }
+            com.impactflowlabs.cardkeeper.ui.monetization.ProUpgradeBottomSheet(
+                trigger = trigger,
+                proState = proState,
+                onBuy = {
+                    hostActivity?.let { activity ->
+                        scope.launch { billingRepository.startPurchase(activity) }
+                    }
+                },
+                onRestore = { scope.launch { billingRepository.restorePurchases() } },
+                onDismiss = { proUpsellTrigger = null }
+            )
+        }
+    }
+}
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
 }
 
 private fun isBackupOutputNonEmpty(

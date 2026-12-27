@@ -49,7 +49,8 @@ object AppViewModelProvider {
                     scheduler,
                     app.container.organizationRepository,
                     app.container.documentRecordRepository,
-                    app.container.vaultWriteLock.migrationMutex()
+                    app.container.vaultWriteLock.migrationMutex(),
+                    app.container.entitlementManager
             )
         }
         initializer { 
@@ -73,7 +74,8 @@ object AppViewModelProvider {
         initializer { SearchViewModel(cardKeeperApplication().container.searchRepository) }
         initializer {
             SettingsViewModel(
-                cardKeeperApplication().container.userPreferencesRepository
+                cardKeeperApplication().container.userPreferencesRepository,
+                cardKeeperApplication().container.entitlementManager
             )
         }
         initializer {

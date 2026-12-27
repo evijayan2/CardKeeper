@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -21,9 +22,15 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.monetization.ProTrigger
+import com.impactflowlabs.cardkeeper.pack.RegionPackParser
+import com.impactflowlabs.cardkeeper.ui.export.ExportRegionOption
 import com.impactflowlabs.cardkeeper.ui.viewmodel.AppViewModelProvider
 import com.impactflowlabs.cardkeeper.ui.viewmodel.SettingsViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
 
 @Composable
 fun SettingsRoute(
@@ -33,13 +40,19 @@ fun SettingsRoute(
     onImport: (String) -> Unit = {},
     onPickImportFile: (() -> Unit)? = null,
     onOpenExpirations: () -> Unit = {},
-    onOpenRegionPacks: () -> Unit = {}
+    onOpenRegionPacks: () -> Unit = {},
+    onExportSelectedRegions: ((String, Set<String>) -> Unit)? = null,
+    onRequestProUpgrade: ((ProTrigger) -> Unit)? = null
 ) {
     val context = LocalContext.current
     var showFallbackPasswordDialog by remember { mutableStateOf(false) }
     val app = context.applicationContext as CardKeeperApplication
     val billingRepository = remember(app) { app.container.billingRepository }
     val proState by billingRepository.state.collectAsState()
+    val isProUser by viewModel.isPro.collectAsState()
+    val exportRegions by produceState(initialValue = emptyList<ExportRegionOption>(), app, context) {
+        value = withContext(Dispatchers.IO) { buildExportRegionOptions(context, app) }
+    }
     val coroutineScope = rememberCoroutineScope()
     val hostActivity = remember(context) { context.findFragmentActivity() }
 
@@ -77,6 +90,10 @@ fun SettingsRoute(
         onRestorePurchases = {
             coroutineScope.launch { billingRepository.restorePurchases() }
         },
+        isProUser = isProUser,
+        exportRegions = exportRegions,
+        onExportSelectedRegions = onExportSelectedRegions,
+        onRequestProUpgrade = onRequestProUpgrade,
         onOpenFallbackPassword = { showFallbackPasswordDialog = true },
         onOpenPrivacy = {
             context.startActivity(
@@ -126,6 +143,39 @@ fun SettingsRoute(
             }
         }
     )
+}
+
+private fun buildExportRegionOptions(
+    context: Context,
+    app: CardKeeperApplication
+): List<ExportRegionOption> {
+    val localeTag = Locale.getDefault().toLanguageTag()
+    val packs = runCatching {
+        val raw = context.assets.open("packs/pack-index.json").bufferedReader().use { it.readText() }
+        RegionPackParser.parseIndex(raw).packs
+    }.getOrDefault(emptyList())
+    val counts: Map<String, Int> = runCatching {
+        app.container.documentRecordRepository.getAll()
+            .filterNot { it.id.startsWith("legacy:") }
+            .groupingBy { it.packId }
+            .eachCount()
+    }.getOrDefault(emptyMap())
+    val indexed = packs.map { pack ->
+        ExportRegionOption(
+            packId = pack.packId,
+            label = pack.localizedDisplayName(localeTag),
+            documentCount = counts[pack.packId] ?: 0
+        )
+    }
+    val known = indexed.mapTo(mutableSetOf()) { it.packId }
+    val extras = counts.keys.filterNot { it in known }.sorted().map { packId ->
+        ExportRegionOption(
+            packId = packId,
+            label = packId.uppercase(),
+            documentCount = counts[packId] ?: 0
+        )
+    }
+    return indexed + extras
 }
 
 private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {

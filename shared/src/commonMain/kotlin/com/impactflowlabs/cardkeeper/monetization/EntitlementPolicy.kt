@@ -1,0 +1,53 @@
+package com.impactflowlabs.cardkeeper.monetization
+
+/**
+ * Option A Free vs Pro limits (KARDS-304). Pure functions so every gate can be unit tested
+ * without Android, Billing or a database. Callers supply the current vault counts/state.
+ */
+object EntitlementPolicy {
+    const val FREE_CARD_LIMIT: Int = 10
+    const val FREE_ACTIVE_REGION_PACK_LIMIT: Int = 1
+    const val FREE_CUSTOM_TEMPLATE_LIMIT: Int = 3
+    const val FREE_FAMILY_PROFILE_LIMIT: Int = 1
+    const val GLOBAL_PACK_ID: String = "global"
+
+    /** Free can save up to 10 total cards; Pro has no limit. Existing cards stay editable. */
+    fun canAddCard(isPro: Boolean, totalCards: Int): Boolean =
+        isPro || totalCards < FREE_CARD_LIMIT
+
+    /**
+     * Free includes global + at most 1 active regional pack. Re-enabling an already enabled
+     * pack (or global) is always allowed, so grandfathered multi-pack users keep their packs.
+     */
+    fun canEnableRegionPack(
+        isPro: Boolean,
+        currentEnabledPackIds: Set<String>,
+        packId: String
+    ): Boolean {
+        val normalizedPackId = packId.trim().lowercase()
+        if (normalizedPackId == GLOBAL_PACK_ID) return true
+        val enabled = currentEnabledPackIds.mapTo(mutableSetOf()) { it.trim().lowercase() }
+        if (normalizedPackId in enabled) return true
+        if (isPro) return true
+        return activeRegionalPackIds(enabled).size < FREE_ACTIVE_REGION_PACK_LIMIT
+    }
+
+    /** Selective page/image PDF export (full-item PDF export stays free). */
+    fun canUseSelectivePdfExport(isPro: Boolean): Boolean = isPro
+
+    /** Free exports one region per backup; Pro exports multiple selected regions together. */
+    fun canExportRegions(isPro: Boolean, selectedPackIds: Set<String>): Boolean =
+        isPro || selectedPackIds.size <= 1
+
+    /** Deferred Wave 3.1 feature: Free keeps up to 3 custom templates. */
+    fun canCreateCustomTemplate(isPro: Boolean, currentTemplateCount: Int): Boolean =
+        isPro || currentTemplateCount < FREE_CUSTOM_TEMPLATE_LIMIT
+
+    /** Deferred Wave 3.1 feature: Free keeps 1 family profile. */
+    fun canUseFamilyProfiles(isPro: Boolean, profileCount: Int): Boolean =
+        isPro || profileCount < FREE_FAMILY_PROFILE_LIMIT
+
+    /** Enabled regional packs, excluding the always-on `global` pack. */
+    fun activeRegionalPackIds(enabledPackIds: Set<String>): Set<String> =
+        enabledPackIds.filterNot { it.trim().equals(GLOBAL_PACK_ID, ignoreCase = true) }.toSet()
+}
