@@ -16,7 +16,7 @@
   - **UI:** Jetpack Compose (`compose-bom:2025.12.01`), Material 3, Navigation Compose `2.9.6`, Coil 3 (`3.0.4`).
   - **Serialization:** `kotlinx-serialization-json:1.7.0` (`kotlin("plugin.serialization")`) — **use this exclusively**; do not add Gson or Moshi.
   - **Coroutines & Time:** `kotlinx-coroutines-play-services:1.7.3` (use `.await()` for ML Kit tasks), `kotlinx-datetime:0.6.1`.
-  - **Storage & Security:** Room `2.8.4` (schemas exported to `app/schemas`), SQLDelight `2.0.2`, SQLCipher `4.12.0`, Bouncy Castle `1.70`, AndroidX Biometric `1.1.0`, DataStore Preferences `1.1.7`, WorkManager `2.10.0`.
+  - **Storage & Security:** SQLDelight `2.0.2`, SQLCipher `4.12.0`, Bouncy Castle `1.70`, AndroidX Biometric `1.1.0`, DataStore Preferences `1.1.7`, WorkManager `2.10.0` (pulls in `androidx.room:room-runtime:2.6.1` transitively for its internal `WorkDatabase`).
   - **Scanning & OCR:** CameraX `1.5.2`, ML Kit Text Recognition `19.0.1`, ML Kit Document Scanner `16.0.0`, ML Kit Barcode Scanning `18.3.1`, Play Services Code Scanner `16.1.0`, ZXing Core `3.5.4`.
   - **Testing:** **JUnit 5** (`junit-jupiter:5.10.0` via `useJUnitPlatform()`), **MockK** `1.14.7`, **Google Truth** `1.4.5`, `kotlinx-coroutines-test:1.10.2`, **Turbine** `1.2.1`.
   - **Play Billing:** Not yet added; introduce only in **Wave 3**.
@@ -41,7 +41,7 @@ Violating any rule below is a blocking PR defect:
    - Region packs and community templates are static JSON files downloaded once over HTTPS, verified by SHA-256 checksum, and cached locally for 100% offline use.
 
 4. **Strict PII & Secret Hygiene**
-   - All card records and sensitive fields (`"sensitive": true`) must be encrypted at rest using Room + SQLCipher with Android Keystore-backed keys.
+   - All card records and sensitive fields (`"sensitive": true`) must be encrypted at rest using SQLDelight + SQLCipher with Android Keystore-backed keys.
    - **Never** log, print, or include in exception messages any extracted field values (card numbers, CVVs, PANs, Aadhaar, EPIC numbers, names).
    - Debug traces (strictly gated behind `BuildConfig.DEBUG`) may record only step names, pass/fail booleans, and latency in milliseconds—**never raw OCR text or extracted values**.
    - **Never** commit real personal IDs, credit card photos, `.jks` keystores, or `key_pass.txt` files. Use synthetic/masked fixtures only.
@@ -104,7 +104,7 @@ Every Region Pack JSON must declare:
 - `packId` (slug: `"in"`, `"us"`, `"de"`), `displayName`, `version` (semver), `countryCode` (ISO 3166-1 alpha-2), `languages` (array), `checksum` (`"sha256-..."`), and `documentTypes`.
 - **Integrity Verification:** Strip the `sha256-` prefix and verify SHA-256 against the raw JSON payload (excluding the `checksum` field) or a detached `.sha256` file before loading or importing. Reject tampered/invalid packs cleanly.
 - **Runtime Registry:** Merge enabled packs into a unified runtime type registry in **<100ms** on cold start. Disabled packs must not appear in category lists.
-- **Pack Health Indicator:** Record the last successful OCR match timestamp per `typeId` locally (e.g., in DataStore/Room) so Settings can surface stale/brittle patterns.
+- **Pack Health Indicator:** Record the last successful OCR match timestamp per `typeId` locally (e.g., in DataStore/SQLDelight) so Settings can surface stale/brittle patterns.
 - **Aadhaar Offline QR Certs:** UIDAI public certificates are fetched by the `downloadUidaiCertificates` Gradle task into `app/src/main/assets/certs` during local `preBuild` (skipped automatically when `CI=true`). Do not break or hardcode network calls around this task.
 
 ### 4.2 Schema & Regex Hygiene
