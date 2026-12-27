@@ -38,6 +38,13 @@
     <init>(android.content.Context, androidx.work.WorkerParameters);
 }
 
+# ---- Room (WorkManager transitive room-runtime:2.6.1) ----
+# Room 2.6.1 consumer rules omit `<init>()`, which R8 full mode strips,
+# causing WorkManagerInitializer to crash with NoSuchMethodException on startup.
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
+
 # ---- kotlinx.coroutines (continuation names) ----
 -keepnames class kotlinx.coroutines.** { *; }
 
