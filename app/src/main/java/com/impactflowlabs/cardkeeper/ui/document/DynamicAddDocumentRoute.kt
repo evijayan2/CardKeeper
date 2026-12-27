@@ -466,12 +466,14 @@ fun DynamicAddDocumentRoute(
                 val lock = container?.vaultWriteLock
                 if (lock != null) lock.runExclusively(saveBlock) else saveBlock()
             }
-            if (outcome == SaveOutcome.PRO_REQUIRED) {
-                onRequestProUpgrade(ProTrigger.CARD_LIMIT)
-                return@launch
+            withContext(Dispatchers.Main.immediate) {
+                if (outcome == SaveOutcome.PRO_REQUIRED) {
+                    onRequestProUpgrade(ProTrigger.CARD_LIMIT)
+                } else {
+                    sessionCreatedImages = emptySet()
+                    navigateBack(homeTabIndexForCategory(savedCategory))
+                }
             }
-            sessionCreatedImages = emptySet()
-            navigateBack(homeTabIndexForCategory(savedCategory))
         }
     }
 

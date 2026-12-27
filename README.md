@@ -102,6 +102,20 @@ CI=true ./gradlew :app:testDebugUnitTest :shared:test
 CI=true ./gradlew :app:lintDebug
 ```
 
+### Emulator UI Tests
+Run the instrumented UI tests on an emulator (not a physical device). They use synthetic data and a test passphrase, so start from clean test app data and replace `emulator-5558` with your emulator serial.
+
+```bash
+CI=true ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+adb -s emulator-5558 install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s emulator-5558 install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s emulator-5558 shell pm clear com.impactflowlabs.cardkeeper
+adb -s emulator-5558 shell am instrument -w -r \
+  -e class com.impactflowlabs.cardkeeper.ui.DynamicCardFlowsUiTest,com.impactflowlabs.cardkeeper.ui.StartupRetryUiTest \
+  com.impactflowlabs.cardkeeper.test/androidx.test.runner.AndroidJUnitRunner
+```
+These tests cover normal card add, custom card add, export region counts, and the startup retry screen. Expect `OK (4 tests)`.
+
 ### Generating Release APK & AAB
 ```bash
 CI=true ./gradlew :app:assembleRelease :app:bundleRelease
