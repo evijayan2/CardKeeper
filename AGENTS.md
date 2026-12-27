@@ -19,7 +19,7 @@
   - **Storage & Security:** SQLDelight `2.0.2`, SQLCipher `4.12.0`, Bouncy Castle `1.70`, AndroidX Biometric `1.1.0`, DataStore Preferences `1.1.7`, WorkManager `2.10.0` (pulls in `androidx.room:room-runtime:2.6.1` transitively for its internal `WorkDatabase`).
   - **Scanning & OCR:** CameraX `1.5.2`, ML Kit Text Recognition `19.0.1`, ML Kit Document Scanner `16.0.0`, ML Kit Barcode Scanning `18.3.1`, Play Services Code Scanner `16.1.0`, ZXing Core `3.5.4`.
   - **Testing:** **JUnit 5** (`junit-jupiter:5.10.0` via `useJUnitPlatform()`), **MockK** `1.14.7`, **Google Truth** `1.4.5`, `kotlinx-coroutines-test:1.10.2`, **Turbine** `1.2.1`.
-  - **Play Billing:** Not yet added; introduce only in **Wave 3**.
+  - **Play Billing:** Not yet added; introduce only in **Wave 3** with `com.android.billingclient:billing-ktx:9.2.1` (or `8.3.0`; 7.x is no longer accepted by Google Play for updates).
 
 ---
 
@@ -120,7 +120,7 @@ Agents must check which wave an issue belongs to and avoid pulling future-wave s
 
 - **Wave 1 (Active — `KARDS-101` to `KARDS-108`):** Generic extraction pipeline interpreter (`crop`, `threshold`, `ocr`, `regex`, `validate`, `reject_if`, `fallback`), topological dependency sorter, migrate Credit Card & CVV to JSON, delete legacy OCR branches, golden-image regression suite (≥95% accuracy, 0 last-4-as-CVV false positives), R8/ProGuard verification.
 - **Wave 2:** Region Pack manifest loader + SHA-256 verification, Settings pack checkboxes, India & US built-in packs (3–5 doc types each), first-launch SIM/locale smart suggestion, Pack Health indicator.
-- **Wave 3:** Custom Template Engine (dynamic form renderer, JSON import/export), 3-custom-card Free cap vs. uncapped Pro, Google Play Billing entitlement manager with encrypted offline caching.
+- **Wave 3:** Custom Template Engine (dynamic form renderer, JSON import/export), 3-custom-card Free cap vs. uncapped Pro, Google Play Billing (`billing-ktx:9.2.1` or `8.3.0`) entitlement manager with encrypted offline caching, Family Profiles, and zero-PII FTS5 search. New tables and columns (custom templates if stored in SQLDelight, `VaultProfile.sq`, `isPinned`, `document_search_fts`) add the next free `.sqm` in merge order; `34.sqm` is already used by Wave 2's `extraImageRefsJson`, so do not reserve fixed migration numbers in tickets.
 - **Wave 4:** Static GitHub/site Community Template Registry browser + 3rd built-in Region Pack (e.g., Germany).
 
 ---
