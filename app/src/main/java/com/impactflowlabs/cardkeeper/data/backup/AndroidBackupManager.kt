@@ -2,6 +2,7 @@ package com.impactflowlabs.cardkeeper.data.backup
 
 import android.content.Context
 import android.net.Uri
+import com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
 import com.impactflowlabs.cardkeeper.data.model.BackupData
 import com.impactflowlabs.cardkeeper.data.model.BackupPreferences
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
@@ -439,8 +440,12 @@ internal fun detectRegionalPackIds(
     if (data.aadharCards.isNotEmpty() || data.panCards.isNotEmpty()) {
         add("in")
     }
-    if (data.greenCards.isNotEmpty() || data.identityDocuments.isNotEmpty() || data.insuranceCards.isNotEmpty()) {
+    if (data.greenCards.isNotEmpty() || data.insuranceCards.isNotEmpty()) {
         add("us")
+    }
+    data.identityDocuments.forEach { doc ->
+        val packId = LegacyDocumentRecordConverter.packIdForIdentityDocument(doc)
+        if (packId != "global") add(packId)
     }
     data.documentRecords.forEach { record ->
         if (record.packId != "global") {

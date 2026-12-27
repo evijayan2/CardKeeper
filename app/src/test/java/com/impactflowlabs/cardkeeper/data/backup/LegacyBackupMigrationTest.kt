@@ -167,4 +167,124 @@ class LegacyBackupMigrationTest {
         assertThat(byId.getValue("migrated:greencard:5").reminderDaysJson).isNotNull()
         assertThat(byId.getValue("migrated:aadhaar:2").expiryEpochMs).isNull()
     }
+
+    @Test
+    fun `migration preserves optional fields, logo images, and identity types`() {
+        val backup = BackupData(
+            timestamp = 2000L,
+            financialAccounts = listOf(
+                FinancialAccount(
+                    id = 21,
+                    type = AccountType.BANK_ACCOUNT,
+                    institutionName = "QA Bank",
+                    accountName = "QA Savings",
+                    holderName = "Test User",
+                    number = "1234",
+                    pinHint = "hint",
+                    colorTheme = 555L,
+                    logoImagePath = "/old/bank-logo.enc"
+                )
+            ),
+            aadharCards = listOf(
+                AadharCard(
+                    id = 22,
+                    referenceId = "ref",
+                    holderName = "Test User",
+                    dob = "1990-01-01",
+                    gender = "M",
+                    address = "1 Test Street",
+                    maskedAadhaarNumber = "XXXX-XXXX-1234",
+                    photoBase64 = "cGhvdG8=",
+                    digitalSignature = "sig",
+                    certificateId = "cert"
+                )
+            ),
+            identityDocuments = listOf(
+                IdentityDocument(
+                    id = 23,
+                    type = DocumentType.DRIVER_LICENSE,
+                    country = "IND",
+                    docNumber = "DL-1",
+                    holderName = "Test User",
+                    metadata = "meta"
+                )
+            ),
+            customCards = listOf(
+                CustomCard(
+                    id = 24,
+                    title = "QA Custom",
+                    category = "Identity",
+                    cardNumber = "C1",
+                    logoImagePath = "/old/custom-logo.enc",
+                    extraImagePaths = listOf("/old/custom-page.enc")
+                )
+            )
+        )
+
+        val byId = migrateLegacyBackupToDocumentRecords(backup, fallbackTimestampMs = 9999L)
+            .associateBy { it.id }
+
+        val financial = byId.getValue("migrated:financial:21")
+        assertThat(financial.fieldsMap()["pin_hint"]).isEqualTo("hint")
+        assertThat(financial.fieldsMap()["color_theme"]).isEqualTo("555")
+        assertThat(financial.extraImageRefs()).containsExactly("/old/bank-logo.enc")
+
+        val aadhaar = byId.getValue("migrated:aadhaar:22")
+        assertThat(aadhaar.fieldsMap()["photo_base64"]).isEqualTo("cGhvdG8=")
+        assertThat(aadhaar.fieldsMap()["digital_signature"]).isEqualTo("sig")
+        assertThat(aadhaar.fieldsMap()["certificate_id"]).isEqualTo("cert")
+
+        val identity = byId.getValue("migrated:identity:23")
+        assertThat(identity.qualifiedTypeId).isEqualTo("in:driving_license")
+        assertThat(identity.packId).isEqualTo("in")
+        assertThat(identity.fieldsMap()["dl_number"]).isEqualTo("DL-1")
+        assertThat(identity.fieldsMap()["metadata"]).isEqualTo("meta")
+
+        val custom = byId.getValue("migrated:customcard:24")
+        assertThat(custom.extraImageRefs())
+            .containsExactly("/old/custom-logo.enc", "/old/custom-page.enc")
+            .inOrder()
+    }
+
+    @Test
+    fun `detectRegionalPackIds uses the converted identity document pack`() {
+        val backup = BackupData(
+            timestamp = 1L,
+            identityDocuments = listOf(
+                IdentityDocument(
+                    id = 40,
+                    type = DocumentType.DRIVER_LICENSE,
+                    country = "IND",
+                    docNumber = "DL-1",
+                    holderName = "Test User"
+                )
+            )
+        )
+
+        assertThat(detectRegionalPackIds(backup)).containsExactly("in")
+    }
+
+    @Test
+    fun `migration rekeys colliding ids without overwriting existing dynamic records`() {
+        val existing = DocumentRecord(
+            id = "migrated:pan:30",
+            qualifiedTypeId = "in:pan",
+            packId = "in",
+            category = "identity",
+            displayTitle = "Existing PAN",
+            fieldsJson = "{}",
+            createdAt = 1L,
+            updatedAt = 1L
+        )
+        val backup = BackupData(
+            timestamp = 500L,
+            panCards = listOf(PanCard(id = 30, panNumber = "ABCDE1234F", holderName = "Test User")),
+            documentRecords = listOf(existing)
+        )
+
+        val migrated = migrateLegacyBackupToDocumentRecords(backup, fallbackTimestampMs = 9999L)
+
+        assertThat(migrated.map { it.id }).containsExactly("migrated:pan:30:1", "migrated:pan:30")
+        assertThat(migrated.first { it.id == "migrated:pan:30" }.displayTitle).isEqualTo("Existing PAN")
+    }
 }

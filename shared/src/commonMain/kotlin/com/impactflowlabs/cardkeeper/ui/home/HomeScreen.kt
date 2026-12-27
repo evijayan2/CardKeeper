@@ -338,6 +338,7 @@ fun HomeScreen(
                             ExpiringCategory.GREEN_CARD -> navigateToGreenCardView(soonest.id)
                             ExpiringCategory.INSURANCE -> navigateToInsuranceView(soonest.id)
                             ExpiringCategory.CUSTOM -> navigateToCustomCardView(soonest.id)
+                            ExpiringCategory.DOCUMENT -> soonest.documentId?.let(navigateToDocumentView)
                         }
                     },
                     onDismiss = { isBannerDismissed = true },

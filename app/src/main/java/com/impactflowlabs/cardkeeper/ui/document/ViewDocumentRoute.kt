@@ -130,7 +130,7 @@ fun ViewDocumentRoute(
     val record = remember(repository, recordId, reloadTick) { repository?.getById(recordId) }
     val editRoute = remember(recordId, record?.qualifiedTypeId) {
         LegacyRecordRouteResolver.editRouteFor(recordId)
-            ?: record?.takeIf { it.qualifiedTypeId != "custom:card" }?.let {
+            ?: record?.let {
                 "add_document?qualifiedTypeId=${Uri.encode(it.qualifiedTypeId)}&recordId=${Uri.encode(it.id)}"
             }
     }

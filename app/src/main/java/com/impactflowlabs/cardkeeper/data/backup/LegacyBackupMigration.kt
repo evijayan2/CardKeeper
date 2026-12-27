@@ -114,8 +114,14 @@ internal fun migrateLegacyBackupToDocumentRecords(
 private fun applyExpiry(record: DocumentRecord): DocumentRecord {
     if (record.expiryEpochMs != null) return record
     val fields = runCatching { record.fieldsMap() }.getOrDefault(emptyMap())
-    val rawExpiry = listOf("expiry_date", "date_of_expiry")
-        .firstNotNullOfOrNull { key -> fields[key]?.takeIf { it.isNotBlank() } }
+    val rawExpiry = listOf(
+        "expiry_date",
+        "date_of_expiry",
+        "valid_until",
+        "valid_till",
+        "valid_to",
+        "valid_through"
+    ).firstNotNullOfOrNull { key -> fields[key]?.takeIf { it.isNotBlank() } }
         ?: return record
     val expiryEpochMs = parseExpiryDate(rawExpiry)
         ?.atStartOfDayIn(TimeZone.UTC)

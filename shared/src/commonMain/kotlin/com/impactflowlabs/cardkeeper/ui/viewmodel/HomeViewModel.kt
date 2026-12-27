@@ -34,10 +34,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 
 enum class ExpiringCategory {
@@ -46,14 +48,16 @@ enum class ExpiringCategory {
     PASSPORT,
     GREEN_CARD,
     INSURANCE,
-    CUSTOM
+    CUSTOM,
+    DOCUMENT
 }
 
 data class ExpiringItem(
     val id: Int,
     val title: String,
     val category: ExpiringCategory,
-    val daysRemaining: Int
+    val daysRemaining: Int,
+    val documentId: String? = null
 )
 
 private val MONTH_YEAR_REGEX = Regex("""\d{1,2}/\d{2}""")
@@ -93,6 +97,7 @@ fun findExpiringSoonItems(
     greenCards: List<GreenCard> = emptyList(),
     insuranceCards: List<InsuranceCard> = emptyList(),
     customCards: List<CustomCard> = emptyList(),
+    dynamicDocuments: List<DocumentRecord> = emptyList(),
     today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
 ): List<ExpiringItem> {
     val result = mutableListOf<ExpiringItem>()
@@ -140,6 +145,26 @@ fun findExpiringSoonItems(
 
     customCards.forEach { card ->
         maybeAdd(card.id, card.title, ExpiringCategory.CUSTOM, card.expiryDate)
+    }
+
+    dynamicDocuments.forEach { doc ->
+        val fields = runCatching { doc.fieldsMap() }.getOrDefault(emptyMap())
+        val expiryDate = doc.expiryEpochMs
+            ?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date }
+            ?: parseExpiryDate(fields["expiry_date"] ?: fields["date_of_expiry"])
+            ?: return@forEach
+        val daysRemaining = today.daysUntil(expiryDate)
+        if (daysRemaining in 0..30) {
+            result.add(
+                ExpiringItem(
+                    id = 0,
+                    title = doc.displayTitle,
+                    category = ExpiringCategory.DOCUMENT,
+                    daysRemaining = daysRemaining,
+                    documentId = doc.id
+                )
+            )
+        }
     }
 
     return result.sortedBy { it.daysRemaining }
@@ -265,7 +290,8 @@ class HomeViewModel(
                     passports,
                     greenCards,
                     insuranceCards,
-                    customCards
+                    customCards,
+                    dynamicDocuments
             ) { results ->
                 @Suppress("UNCHECKED_CAST")
                 findExpiringSoonItems(
@@ -274,7 +300,8 @@ class HomeViewModel(
                     passports = results[2] as List<Passport>,
                     greenCards = results[3] as List<GreenCard>,
                     insuranceCards = results[4] as List<InsuranceCard>,
-                    customCards = results[5] as List<CustomCard>
+                    customCards = results[5] as List<CustomCard>,
+                    dynamicDocuments = results[6] as List<DocumentRecord>
                 )
             }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 }

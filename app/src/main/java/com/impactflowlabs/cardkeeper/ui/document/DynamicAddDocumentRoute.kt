@@ -130,11 +130,19 @@ fun DynamicAddDocumentRoute(
             false to null
         } else {
             val loaded = withContext(Dispatchers.IO) {
-                loadBundledPackRegistry(context.applicationContext, setOf(packId))
-                    ?.getDocumentType(qualifiedTypeId)
-                    ?: existingRecord
-                        ?.takeIf { it.packId == packId && it.qualifiedTypeId == qualifiedTypeId }
-                        ?.let { decodeSchemaSnapshot(it) }
+                if (qualifiedTypeId == "custom:card") {
+                    existingRecord
+                        ?.takeIf { it.packId == "global" && it.qualifiedTypeId == qualifiedTypeId }
+                        ?.let { record ->
+                            runCatching { customCardDocumentType(record.category) }.getOrNull()
+                        }
+                } else {
+                    loadBundledPackRegistry(context.applicationContext, setOf(packId))
+                        ?.getDocumentType(qualifiedTypeId)
+                        ?: existingRecord
+                            ?.takeIf { it.packId == packId && it.qualifiedTypeId == qualifiedTypeId }
+                            ?.let { decodeSchemaSnapshot(it) }
+                }
             }
             false to loaded
         }

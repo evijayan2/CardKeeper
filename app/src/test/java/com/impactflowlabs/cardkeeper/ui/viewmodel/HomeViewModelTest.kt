@@ -10,6 +10,7 @@ import com.impactflowlabs.cardkeeper.data.entity.IdentityDocument
 import com.impactflowlabs.cardkeeper.data.entity.InsuranceCard
 import com.impactflowlabs.cardkeeper.data.entity.InsuranceCardType
 import com.impactflowlabs.cardkeeper.data.entity.Passport
+import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.data.repository.AadharCardRepository
 import com.impactflowlabs.cardkeeper.data.repository.FinancialRepository
 import com.impactflowlabs.cardkeeper.data.repository.GiftCardRepository
@@ -31,6 +32,7 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 import org.junit.jupiter.api.BeforeEach
@@ -252,5 +254,57 @@ class HomeViewModelTest {
         assertThat(viewModel.insuranceCards.value).containsExactly(insuranceCard)
         assertThat(viewModel.rewardsCards.value).isEmpty()
         assertThat(viewModel.giftCards.value).isEmpty()
+    }
+
+    @Test
+    fun `findExpiringSoonItems includes dynamic document records and skips expired ones`() {
+        val today = LocalDate(2026, 6, 1)
+        val passport = DocumentRecord(
+            id = "migrated:passport:1",
+            qualifiedTypeId = "global:passport",
+            packId = "global",
+            category = "travel",
+            displayTitle = "Migrated Passport",
+            fieldsJson = "{}",
+            expiryEpochMs = LocalDate(2026, 6, 11).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),
+            createdAt = 1L,
+            updatedAt = 1L
+        )
+        val insurance = DocumentRecord(
+            id = "migrated:insurance:2",
+            qualifiedTypeId = "us:health_insurance",
+            packId = "us",
+            category = "finance",
+            displayTitle = "Migrated Insurance",
+            fieldsJson = DocumentRecord.encodeFields(mapOf("expiry_date" to "2026-06-21")),
+            createdAt = 1L,
+            updatedAt = 1L
+        )
+        val expired = passport.copy(
+            id = "migrated:passport:3",
+            expiryEpochMs = LocalDate(2026, 5, 31).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+        )
+
+        val result = findExpiringSoonItems(
+            dynamicDocuments = listOf(insurance, expired, passport),
+            today = today
+        )
+
+        assertThat(result).containsExactly(
+            ExpiringItem(
+                id = 0,
+                title = "Migrated Passport",
+                category = ExpiringCategory.DOCUMENT,
+                daysRemaining = 10,
+                documentId = "migrated:passport:1"
+            ),
+            ExpiringItem(
+                id = 0,
+                title = "Migrated Insurance",
+                category = ExpiringCategory.DOCUMENT,
+                daysRemaining = 20,
+                documentId = "migrated:insurance:2"
+            )
+        ).inOrder()
     }
 }
