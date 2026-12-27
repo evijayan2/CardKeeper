@@ -238,6 +238,39 @@ class KardsBackupV2Test {
     }
 
     @Test
+    fun `RegionImportPlanner accepts migrated custom card records under the global pack`() {
+        val customCard = DocumentRecord(
+            id = "migrated:customcard:10",
+            qualifiedTypeId = "custom:card",
+            packId = "global",
+            category = "identity",
+            displayTitle = "Custom Card",
+            fieldsJson = """{"title":"Custom Card"}""",
+            createdAt = 1L,
+            updatedAt = 1L
+        )
+        val payload = BackupV2Payload(
+            createdAtEpochMs = 1L,
+            regions = mapOf("global" to listOf(customCard))
+        )
+
+        val imported = RegionImportPlanner.filterRecordsForImport(
+            payload = payload,
+            selectedPackIds = setOf("global"),
+            existingRecordIds = emptySet()
+        )
+
+        assertThat(imported.map { it.id }).containsExactly("migrated:customcard:10")
+        assertThrows<IllegalArgumentException> {
+            RegionImportPlanner.filterRecordsForImport(
+                payload = payload.copy(regions = mapOf("in" to listOf(customCard.copy(packId = "in")))),
+                selectedPackIds = setOf("in"),
+                existingRecordIds = emptySet()
+            )
+        }
+    }
+
+    @Test
     fun `decodeV2ZipPayload rejects duplicate archive entries, oversized entries, and excess image counts`() {
         val payloadJson = Json.encodeToString(
             BackupV2Payload(

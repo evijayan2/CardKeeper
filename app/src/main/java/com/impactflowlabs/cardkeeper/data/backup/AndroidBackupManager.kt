@@ -5,7 +5,6 @@ import android.net.Uri
 import com.impactflowlabs.cardkeeper.data.model.BackupData
 import com.impactflowlabs.cardkeeper.data.model.BackupPreferences
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
-import com.impactflowlabs.cardkeeper.data.model.OrganizationAssignment
 import com.impactflowlabs.cardkeeper.di.AppContainer
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences
@@ -835,8 +834,7 @@ class AndroidBackupManager(
                 require(record.packId in installedPackIds) {
                     "Backup contains an unknown region pack."
                 }
-                val parts = record.qualifiedTypeId.split(':')
-                require(parts.size == 2 && parts[0] == record.packId && parts[1].isNotBlank()) {
+                require(isValidRecordTypeForPack(record)) {
                     "Backup contains an invalid document type reference."
                 }
                 validateImportedRecordPayloads(record)
@@ -974,17 +972,15 @@ class AndroidBackupManager(
     }
 
     private suspend fun restoreVaultState(data: BackupData) {
-        // Replace the unified document index before migration recreates legacy mirrors.
+        // Imported v1 backups are migrated to new-format DocumentRecords; no legacy rows are restored.
+        val records = migrateLegacyBackupToDocumentRecords(data)
         container.documentRecordRepository.observeAll().first().forEach { existing ->
             container.documentRecordRepository.deleteById(existing.id)
         }
         ExpiryIndexStore(context).clear()
-        replaceLegacyTables(data)
-        container.organizationRepository.replaceAssignments(validOrganizationAssignments(data))
-        // Keep the unified document_records index in sync with restored legacy rows so
-        // ViewDocumentRoute can resolve `legacy:<kind>:<id>` routes immediately.
-        container.legacyDocumentMigrationManager.performMigrationLocked()
-        data.documentRecords.forEach { record ->
+        replaceLegacyTables(BackupData(timestamp = data.timestamp))
+        container.organizationRepository.replaceAssignments(emptyList())
+        records.forEach { record ->
             container.documentRecordRepository.upsert(record)
             syncZeroPiiExpiryIndex(record)
         }
@@ -1012,24 +1008,6 @@ class AndroidBackupManager(
                 }
                 throw e
             }
-        }
-    }
-
-    private fun validOrganizationAssignments(data: BackupData): List<OrganizationAssignment> {
-        val itemIdsByType: Map<String, Set<Int>> = mapOf(
-            "financial" to data.financialAccounts.mapTo(mutableSetOf()) { it.id },
-            "customcard" to data.customCards.mapTo(mutableSetOf()) { it.id },
-            "identity" to data.identityDocuments.mapTo(mutableSetOf()) { it.id },
-            "passport" to data.passports.mapTo(mutableSetOf()) { it.id },
-            "greencard" to data.greenCards.mapTo(mutableSetOf()) { it.id },
-            "aadhar" to data.aadharCards.mapTo(mutableSetOf()) { it.id },
-            "giftcard" to data.giftCards.mapTo(mutableSetOf()) { it.id },
-            "pancard" to data.panCards.mapTo(mutableSetOf()) { it.id },
-            "rewards" to data.rewardCards.mapTo(mutableSetOf()) { it.id },
-            "insurance" to data.insuranceCards.mapTo(mutableSetOf()) { it.id }
-        )
-        return data.organizationAssignments.filter { assignment ->
-            assignment.itemId > 0 && assignment.itemId in itemIdsByType[assignment.itemType].orEmpty()
         }
     }
 

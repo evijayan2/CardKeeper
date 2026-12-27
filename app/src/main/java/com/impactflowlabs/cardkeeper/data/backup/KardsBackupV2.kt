@@ -201,12 +201,21 @@ object RegionImportPlanner {
         require(record.packId == regionPackId) {
             "Imported record packId does not match its archive region."
         }
-        val parts = record.qualifiedTypeId.split(':')
-        require(parts.size == 2 && parts[0] == record.packId && parts[1].isNotBlank()) {
+        require(isValidRecordTypeForPack(record)) {
             "Imported record qualifiedTypeId does not match its packId."
         }
         validateImportedRecordPayloads(record)
     }
+}
+
+/**
+ * Returns true when [record]'s qualified type belongs to its region pack.
+ * Legacy-style custom cards keep the synthetic `custom:card` type under `global`.
+ */
+internal fun isValidRecordTypeForPack(record: DocumentRecord): Boolean {
+    if (record.qualifiedTypeId == "custom:card") return record.packId == "global"
+    val parts = record.qualifiedTypeId.split(':')
+    return parts.size == 2 && parts[0] == record.packId && parts[1].isNotBlank()
 }
 
 /**

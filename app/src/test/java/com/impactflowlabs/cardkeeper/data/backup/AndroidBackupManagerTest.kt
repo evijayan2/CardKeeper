@@ -42,6 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertArrayEquals
@@ -208,7 +209,7 @@ class AndroidBackupManagerTest {
     }
 
     @Test
-    fun `restore imports only metadata for items in current backup`() = runTest {
+    fun `restore migrates legacy rows and metadata into new-format records`() = runTest {
         val assignment = OrganizationAssignment("passport", 7, "Travel", listOf("Work"))
         val orphanedAssignment = OrganizationAssignment("passport", 8, "Family", listOf("Personal"))
         val backup = BackupData(
@@ -216,12 +217,19 @@ class AndroidBackupManagerTest {
             passports = listOf(Passport(id = 7, passportNumber = "P123", countryCode = "US")),
             organizationAssignments = listOf(assignment, orphanedAssignment)
         )
+        val records = linkedMapOf<String, DocumentRecord>()
+        statefulRecordRepo(records)
 
         manager.restoreRepositories(backup)
 
-        coVerify(exactly = 0) { organizationRepository.clear() }
-        coVerify(exactly = 1) { organizationRepository.replaceAssignments(listOf(assignment)) }
-        coVerify(exactly = 1) { legacyDocumentMigrationManager.performMigrationLocked(any()) }
+        val migrated = records.getValue("migrated:passport:7")
+        assertEquals("global:passport", migrated.qualifiedTypeId)
+        assertEquals("Travel", migrated.folderName)
+        assertEquals(listOf("Work"), Json.decodeFromString<List<String>>(migrated.tagsJson!!))
+        assertEquals(1, records.size)
+        coVerify(exactly = 1) { organizationRepository.replaceAssignments(emptyList()) }
+        coVerify(exactly = 0) { legacyDocumentMigrationManager.performMigrationLocked(any()) }
+        coVerify(exactly = 0) { passportRepository.insert(any()) }
     }
 
     @Test
@@ -466,7 +474,7 @@ class AndroidBackupManagerTest {
     }
 
     @Test
-    fun `restoreRepositories upserts dynamic documentRecords after legacy migration`() = runTest {
+    fun `restoreRepositories upserts dynamic documentRecords without legacy migration`() = runTest {
         val dynamic = DocumentRecord(
             id = "doc:voter-1",
             qualifiedTypeId = "in:voter_id",
@@ -484,7 +492,7 @@ class AndroidBackupManagerTest {
 
         manager.restoreRepositories(backup)
 
-        coVerify(exactly = 1) { legacyDocumentMigrationManager.performMigrationLocked(any()) }
+        coVerify(exactly = 0) { legacyDocumentMigrationManager.performMigrationLocked(any()) }
         coVerify(exactly = 1) { documentRecordRepository.upsert(dynamic) }
     }
 
@@ -531,7 +539,7 @@ class AndroidBackupManagerTest {
         verify(exactly = 1) { documentRecordRepository.deleteById(staleRecord.id) }
         verify(exactly = 1) { editor.remove("entries_json") }
         verify(exactly = 1) { documentRecordRepository.upsert(restored) }
-        coVerify(exactly = 1) { legacyDocumentMigrationManager.performMigrationLocked(any()) }
+        coVerify(exactly = 0) { legacyDocumentMigrationManager.performMigrationLocked(any()) }
     }
 
     @Test
@@ -920,7 +928,7 @@ class AndroidBackupManagerTest {
     }
 
     @Test
-    fun `restoreRepositories propagates migration failure and rolls back vault snapshot`() {
+    fun `restoreRepositories rolls back vault snapshot when restore fails`() {
         val records = linkedMapOf<String, DocumentRecord>()
         val stale = DocumentRecord(
             id = "doc:stale",
@@ -934,7 +942,11 @@ class AndroidBackupManagerTest {
         )
         records[stale.id] = stale
         statefulRecordRepo(records)
-        coEvery { legacyDocumentMigrationManager.performMigrationLocked(any()) } throws IllegalStateException("migration failed")
+        every { documentRecordRepository.upsert(any()) } answers {
+            val record = firstArg<DocumentRecord>()
+            if (record.id == "doc:incoming") throw IllegalStateException("restore failed")
+            records[record.id] = record
+        }
         val failingManager = AndroidBackupManager(fakePrefsContext(), container)
         val incoming = stale.copy(id = "doc:incoming", displayTitle = "Incoming")
 
@@ -1478,6 +1490,99 @@ class AndroidBackupManagerTest {
 
             assertTrue(result.isFailure)
             assertTrue(records.isEmpty())
+        } finally {
+            imageDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `importData migrates legacy v1 backup into new-format records and clears legacy tables`() = runTest {
+        val imageDir = Files.createTempDirectory("v1-migrate-legacy-").toFile()
+        try {
+            val records = linkedMapOf<String, DocumentRecord>()
+            statefulRecordRepo(records)
+            val stalePassport = Passport(id = 99, passportNumber = "STALE", countryCode = "US")
+            every { passportRepository.allPassports } returns flowOf(listOf(stalePassport))
+            val context = fakePrefsContext(imageDir)
+            val resolver = mockk<ContentResolver>(relaxed = true)
+            every { context.contentResolver } returns resolver
+            val backup = BackupData(
+                timestamp = 1234L,
+                financialAccounts = listOf(
+                    FinancialAccount(
+                        id = 1,
+                        type = AccountType.CREDIT_CARD,
+                        institutionName = "QA Bank",
+                        accountName = "QA Card",
+                        holderName = "Test User",
+                        number = "4111111111111111"
+                    )
+                ),
+                aadharCards = listOf(
+                    AadharCard(
+                        id = 2,
+                        referenceId = "ref",
+                        holderName = "Test User",
+                        dob = "1990-01-01",
+                        gender = "M",
+                        address = "1 Test Street",
+                        maskedAadhaarNumber = "XXXX-XXXX-1234"
+                    )
+                ),
+                passports = listOf(
+                    Passport(
+                        id = 7,
+                        passportNumber = "P1234567",
+                        countryCode = "US",
+                        dateOfExpiry = "2030-05-15",
+                        frontImagePath = "/old/passport.enc"
+                    )
+                ),
+                organizationAssignments = listOf(
+                    OrganizationAssignment("passport", 7, "Travel", listOf("Work"))
+                )
+            )
+            val archive = encryptBackupArchiveBytes(
+                v1Zip(backup, mapOf("passport.jpg" to byteArrayOf(7))),
+                "correct horse battery",
+                iterations = 1_000
+            )
+            every { resolver.openInputStream(any()) } returns ByteArrayInputStream(archive)
+            val migrateManager = AndroidBackupManager(
+                context = context,
+                container = container,
+                enabledPackIdsProvider = { setOf("global") },
+                installedPackIdsProvider = { setOf("global", "in", "us") },
+                imageWriteEncrypted = { bytes, dest -> dest.writeBytes(bytes) }
+            )
+
+            val result = migrateManager.importData("correct horse battery", mockk<Uri>(relaxed = true))
+
+            assertTrue(result.isSuccess, result.exceptionOrNull()?.message ?: "")
+            assertEquals(setOf("in"), result.getOrNull())
+            assertEquals(
+                setOf("migrated:financial:1", "migrated:aadhaar:2", "migrated:passport:7"),
+                records.keys
+            )
+            val passport = records.getValue("migrated:passport:7")
+            assertEquals("global:passport", passport.qualifiedTypeId)
+            assertEquals("Travel", passport.folderName)
+            assertEquals(listOf("Work"), Json.decodeFromString<List<String>>(passport.tagsJson!!))
+            val restoredImage = File(imageDir, "passport.enc")
+            assertEquals(restoredImage.absolutePath, passport.frontImageRef)
+            assertEquals(listOf<Byte>(7), restoredImage.readBytes().toList())
+            val aadhaar = records.getValue("migrated:aadhaar:2")
+            assertEquals("in:aadhaar", aadhaar.qualifiedTypeId)
+            assertEquals("in", aadhaar.packId)
+            assertTrue(records.keys.none { it.startsWith("legacy:") })
+            val expiryEntries = ExpiryIndexStore(context).getAll()
+            assertEquals(1, expiryEntries.size)
+            assertEquals("migrated:passport:7", expiryEntries.single().documentId)
+            assertTrue(passport.expiryEpochMs != null)
+            coVerify(exactly = 1) { passportRepository.delete(stalePassport) }
+            coVerify(exactly = 0) { passportRepository.insert(any()) }
+            coVerify(exactly = 1) { organizationRepository.replaceAssignments(emptyList()) }
+            coVerify(exactly = 0) { legacyDocumentMigrationManager.performMigrationLocked(any()) }
         } finally {
             imageDir.deleteRecursively()
         }
