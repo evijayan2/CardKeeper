@@ -50,6 +50,6 @@ class EntitlementManager(
     override fun canCreateCustomTemplate(currentTemplateCount: Int): Boolean =
         EntitlementPolicy.canCreateCustomTemplate(isPro.value, currentTemplateCount)
 
-    override fun canUseFamilyProfiles(profileCount: Int): Boolean =
-        EntitlementPolicy.canUseFamilyProfiles(isPro.value, profileCount)
+    override fun canUseFamilyProfiles(existingProfileCount: Int): Boolean =
+        EntitlementPolicy.canUseFamilyProfiles(isPro.value, existingProfileCount)
 }

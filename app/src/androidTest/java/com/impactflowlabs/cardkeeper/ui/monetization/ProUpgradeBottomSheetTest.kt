@@ -75,7 +75,7 @@ class ProUpgradeBottomSheetTest {
     }
 
     @Test
-    fun regionPicker_freeUserSelectingTwoRegions_offersPaywallInsteadOfExport() {
+    fun regionPicker_freeUserDefaultMultiRegion_showsUnlockProAndOpensPaywall() {
         var upsell = false
         var confirmed: Set<String>? = null
         composeTestRule.setContent {
@@ -93,10 +93,34 @@ class ProUpgradeBottomSheetTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Global").performClick()
+        composeTestRule.onNodeWithText("Unlock Pro").assertIsDisplayed().performClick()
+        assertThat(upsell).isTrue()
+        assertThat(confirmed).isNull()
+    }
+
+    @Test
+    fun regionPicker_freeUserWithOneRegion_continuesToPasswordDialog() {
+        var upsell = false
+        var confirmed: Set<String>? = null
+        composeTestRule.setContent {
+            MaterialTheme {
+                RegionExportPickerDialog(
+                    regions = listOf(
+                        ExportRegionOption("global", "Global", 2),
+                        ExportRegionOption("in", "India", 1)
+                    ),
+                    isProUser = false,
+                    onDismiss = {},
+                    onRequestProUpgrade = { upsell = true },
+                    onConfirm = { confirmed = it }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("India").performClick()
         composeTestRule.onNodeWithText("Continue").performClick()
         assertThat(upsell).isFalse()
-        assertThat(confirmed).containsExactly("in")
+        assertThat(confirmed).containsExactly("global")
     }
 
     @Test

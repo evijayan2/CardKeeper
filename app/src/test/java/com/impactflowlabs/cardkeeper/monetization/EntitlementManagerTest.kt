@@ -84,17 +84,15 @@ class EntitlementManagerTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
     }
 
-    private fun testScopeRepository(gateway: FakeBillingGateway) = BillingRepository(
-        gateway = gateway,
-        cacheStore = FakeCacheStore(),
-        keyProvider = { cacheKey.copyOf() },
-        scope = kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined),
-        json = json
-    )
-
     private fun manager(gateway: FakeBillingGateway, cardCount: Long): EntitlementManager {
         every { mirrorRepository.countAll() } returns cardCount
-        return EntitlementManager(testScopeRepository(gateway), mirrorRepository)
+        val repository = BillingRepository(
+            gateway = gateway,
+            cacheStore = FakeCacheStore(),
+            keyProvider = { cacheKey.copyOf() },
+            json = json
+        )
+        return EntitlementManager(repository, mirrorRepository)
     }
 
     private fun viewModel(gate: FeatureGate) = AddItemViewModel(

@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.impactflowlabs.cardkeeper.monetization.EntitlementPolicy
 
 /** One selectable region row in the encrypted `.kards` v2 export picker. */
 data class ExportRegionOption(
@@ -48,7 +49,7 @@ fun RegionExportPickerDialog(
         }
     }
     var selected by remember(regions) { mutableStateOf(defaultSelection) }
-    val requiresPro = selected.size > 1 && !isProUser
+    val requiresPro = !EntitlementPolicy.canExportRegions(isProUser, selected)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -58,6 +59,11 @@ fun RegionExportPickerDialog(
                 Text(
                     text = "Choose the regions to include in your encrypted .kards backup.",
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Counts include documents saved in Region Packs and custom templates.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 regions.forEach { region ->

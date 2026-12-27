@@ -32,7 +32,7 @@ class RegionPackManagerTest {
         override fun canExportRegions(selectedPackIds: Set<String>): Boolean =
             proFlow.value || selectedPackIds.size <= 1
         override fun canCreateCustomTemplate(currentTemplateCount: Int): Boolean = proFlow.value
-        override fun canUseFamilyProfiles(profileCount: Int): Boolean = proFlow.value
+        override fun canUseFamilyProfiles(existingProfileCount: Int): Boolean = proFlow.value
         fun setPro(value: Boolean) { proFlow.value = value }
     }
 

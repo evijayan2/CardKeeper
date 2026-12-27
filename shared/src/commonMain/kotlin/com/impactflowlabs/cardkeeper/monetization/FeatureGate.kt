@@ -35,7 +35,7 @@ interface FeatureGate {
     fun canCreateCustomTemplate(currentTemplateCount: Int): Boolean
 
     /** Reserved for Wave 3.1 family profiles. Not wired in KARDS-304. */
-    fun canUseFamilyProfiles(profileCount: Int): Boolean
+    fun canUseFamilyProfiles(existingProfileCount: Int): Boolean
 
     companion object {
         /** Permissive gate for Compose previews and legacy unit tests. */
@@ -46,7 +46,7 @@ interface FeatureGate {
             override fun canUseSelectivePdfExport(): Boolean = true
             override fun canExportRegions(selectedPackIds: Set<String>): Boolean = true
             override fun canCreateCustomTemplate(currentTemplateCount: Int): Boolean = true
-            override fun canUseFamilyProfiles(profileCount: Int): Boolean = true
+            override fun canUseFamilyProfiles(existingProfileCount: Int): Boolean = true
         }
     }
 }

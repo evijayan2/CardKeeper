@@ -43,9 +43,12 @@ object EntitlementPolicy {
     fun canCreateCustomTemplate(isPro: Boolean, currentTemplateCount: Int): Boolean =
         isPro || currentTemplateCount < FREE_CUSTOM_TEMPLATE_LIMIT
 
-    /** Deferred Wave 3.1 feature: Free keeps 1 family profile. */
-    fun canUseFamilyProfiles(isPro: Boolean, profileCount: Int): Boolean =
-        isPro || profileCount < FREE_FAMILY_PROFILE_LIMIT
+    /**
+     * Deferred Wave 3.1 feature: Free keeps 1 family profile. [existingProfileCount] is the
+     * number of profiles before adding; adding a second profile (>1 total) requires Pro.
+     */
+    fun canUseFamilyProfiles(isPro: Boolean, existingProfileCount: Int): Boolean =
+        isPro || existingProfileCount < FREE_FAMILY_PROFILE_LIMIT
 
     /** Enabled regional packs, excluding the always-on `global` pack. */
     fun activeRegionalPackIds(enabledPackIds: Set<String>): Set<String> =

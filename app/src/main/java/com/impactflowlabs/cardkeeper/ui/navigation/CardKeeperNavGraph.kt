@@ -391,8 +391,12 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                 },
                 onExportSelectedRegions = { password, selectedPackIds ->
                     val app = context.applicationContext as CardKeeperApplication
-                    if (!app.container.entitlementManager.canExportRegions(selectedPackIds)) {
-                        proUpsellTrigger = ProTrigger.MULTI_REGION_EXPORT
+                    val paywallTrigger = com.impactflowlabs.cardkeeper.ui.settings.regionExportPaywallTrigger(
+                        selectedPackIds,
+                        app.container.entitlementManager
+                    )
+                    if (paywallTrigger != null) {
+                        proUpsellTrigger = paywallTrigger
                     } else {
                         app.isExternalActionActive = true
                         pendingV2ExportPassword.value = password

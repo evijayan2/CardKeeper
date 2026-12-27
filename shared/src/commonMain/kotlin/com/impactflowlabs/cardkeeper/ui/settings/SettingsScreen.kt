@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.impactflowlabs.cardkeeper.monetization.EntitlementPolicy
 import com.impactflowlabs.cardkeeper.monetization.EntitlementState
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
 import com.impactflowlabs.cardkeeper.security.PasswordPolicy
@@ -116,7 +117,7 @@ fun SettingsScreen(
             },
             onConfirm = { selected ->
                 showRegionExportDialog.value = false
-                if (!isProUser && selected.size > 1) {
+                if (!EntitlementPolicy.canExportRegions(isProUser, selected)) {
                     onRequestProUpgrade?.invoke(ProTrigger.MULTI_REGION_EXPORT)
                 } else {
                     pendingRegionExport.value = selected

@@ -53,7 +53,7 @@ class DynamicDocumentWiringTest {
         override fun canUseSelectivePdfExport(): Boolean = false
         override fun canExportRegions(selectedPackIds: Set<String>): Boolean = selectedPackIds.size <= 1
         override fun canCreateCustomTemplate(currentTemplateCount: Int): Boolean = currentTemplateCount < 3
-        override fun canUseFamilyProfiles(profileCount: Int): Boolean = profileCount < 1
+        override fun canUseFamilyProfiles(existingProfileCount: Int): Boolean = existingProfileCount < 1
     }
 
     @Test
