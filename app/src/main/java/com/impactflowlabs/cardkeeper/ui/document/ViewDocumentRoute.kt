@@ -2,7 +2,6 @@ package com.impactflowlabs.cardkeeper.ui.document
 
 import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -61,6 +60,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentTypeMapper
+import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
 import com.impactflowlabs.cardkeeper.pack.FALLBACK_CAPTURE_MODES
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
@@ -77,8 +77,9 @@ import com.impactflowlabs.cardkeeper.util.PdfExportSecurityConfig
 import com.impactflowlabs.cardkeeper.util.SecureClipboardHelper
 import com.impactflowlabs.cardkeeper.util.allImageRefs
 import com.impactflowlabs.cardkeeper.util.appCardImagesDirectory
-import com.impactflowlabs.cardkeeper.util.canonicalImageKey
-import com.impactflowlabs.cardkeeper.util.deleteOwnedImageIfUnreferenced
+import com.impactflowlabs.cardkeeper.util.deleteUnreferencedImages
+import com.impactflowlabs.cardkeeper.util.findFragmentActivity
+import com.impactflowlabs.cardkeeper.util.referencedImageKeys
 import com.impactflowlabs.cardkeeper.worker.ExpiryIndexStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -123,38 +124,30 @@ fun ViewDocumentRoute(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val record = remember(repository, recordId, reloadTick) { repository?.getById(recordId) }
+    val contentState by produceState(
+        initialValue = ViewDocumentContent(isLoading = true),
+        context,
+        repository,
+        recordId,
+        reloadTick
+    ) {
+        value = withContext(Dispatchers.IO) {
+            val loaded = repository?.getById(recordId)
+            ViewDocumentContent(
+                isLoading = false,
+                record = loaded,
+                docType = loaded?.let { loadViewDocumentType(context, it) }
+            )
+        }
+    }
+    val isContentLoading = contentState.isLoading
+    val record = contentState.record
+    val resolvedType = contentState.docType
     val editRoute = remember(record?.id, record?.qualifiedTypeId) {
         record?.let {
             "add_document?qualifiedTypeId=${Uri.encode(it.qualifiedTypeId)}&recordId=${Uri.encode(it.id)}"
         }
     }
-    val resolvedTypeState by produceState<Pair<Boolean, ResolvedDocumentType?>>(
-        initialValue = (record != null) to null,
-        context,
-        record?.packId,
-        record?.qualifiedTypeId,
-        record?.category,
-        record?.schemaSnapshotJson
-    ) {
-        val target = record
-        if (target == null) {
-            value = false to null
-            return@produceState
-        }
-        val loaded = withContext(Dispatchers.IO) {
-            if (target.qualifiedTypeId == "custom:card") {
-                runCatching { customCardDocumentType(target.category) }.getOrNull()
-            } else {
-                loadBundledPackRegistry(context.applicationContext, setOf(target.packId))
-                    ?.getDocumentType(target.qualifiedTypeId)
-                    ?: decodeSchemaSnapshot(target)
-            }
-        }
-        value = false to loaded
-    }
-    val isSchemaLoading = resolvedTypeState.first
-    val resolvedType = resolvedTypeState.second
     var extraImagePaths by remember(recordId) { mutableStateOf<List<String>>(emptyList()) }
     var extraExportImages by remember(recordId) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var extraPagesLabel by remember(recordId) { mutableStateOf("Additional pages") }
@@ -168,9 +161,20 @@ fun ViewDocumentRoute(
             }
     }
     val barcodePayload = record?.barcodePayload?.trim()?.takeIf { it.isNotEmpty() }
-    val inlineBarcodeBitmap = remember(barcodePayload, record?.barcodeFormat, isQrOnly) {
-        if (isQrOnly || barcodePayload == null) null
-        else generateBarcodeBitmap(barcodePayload, resolveBarcodeFormat(record.barcodeFormat))
+    val barcodeFormat = record?.barcodeFormat
+    val inlineBarcodeBitmap by produceState<Bitmap?>(
+        initialValue = null,
+        barcodePayload,
+        barcodeFormat,
+        isQrOnly
+    ) {
+        value = if (isQrOnly || barcodePayload == null) {
+            null
+        } else {
+            withContext(Dispatchers.Default) {
+                generateBarcodeBitmap(barcodePayload, resolveBarcodeFormat(barcodeFormat))
+            }
+        }
     }
 
     LaunchedEffect(showFullscreenBarcode, barcodePayload, isQrOnly) {
@@ -254,12 +258,12 @@ fun ViewDocumentRoute(
                                                 "Expiry index removal failed: ${err.javaClass.simpleName}"
                                             )
                                         }
-                                    val remainingRefs = repository.getAll()
-                                        .flatMap { it.allImageRefs() }
-                                        .mapTo(mutableSetOf()) { canonicalImageKey(it, imageDirectory) }
-                                    record.allImageRefs().forEach { path ->
-                                        deleteOwnedImageIfUnreferenced(path, imageDirectory, remainingRefs)
-                                    }
+                                    val remainingRefs = referencedImageKeys(repository.getAll(), imageDirectory)
+                                    deleteUnreferencedImages(
+                                        record.allImageRefs(),
+                                        imageDirectory,
+                                        remainingRefs
+                                    )
                                 }
                                 val lock = container?.vaultWriteLock
                                 if (lock != null) lock.runExclusively(deleteBlock) else deleteBlock()
@@ -309,20 +313,31 @@ fun ViewDocumentRoute(
             )
         }
     ) { padding ->
-        if (record != null && isSchemaLoading) {
+        if (isContentLoading) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center
             ) {
                 androidx.compose.material3.CircularProgressIndicator()
             }
-        } else if (record == null || resolvedType == null) {
+        } else if (record == null) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (record == null) "Document not found." else "Schema unavailable for this document type.",
+                    text = "Document not found.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else if (resolvedType == null) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Schema unavailable for this document type.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -472,14 +487,21 @@ fun ViewDocumentRoute(
     }
 }
 
-private fun Context.findFragmentActivity(): FragmentActivity? {
-    var ctx: Context? = this
-    while (ctx != null) {
-        if (ctx is FragmentActivity) return ctx
-        ctx = if (ctx is ContextWrapper) ctx.baseContext else null
+private data class ViewDocumentContent(
+    val isLoading: Boolean,
+    val record: DocumentRecord? = null,
+    val docType: ResolvedDocumentType? = null
+)
+
+private fun loadViewDocumentType(context: Context, record: DocumentRecord): ResolvedDocumentType? =
+    if (record.qualifiedTypeId == "custom:card") {
+        runCatching { customCardDocumentType(record.category) }.getOrNull()
+    } else {
+        loadBundledPackRegistry(context.applicationContext, setOf(record.packId))
+            ?.getDocumentType(record.qualifiedTypeId)
+            ?: decodeSchemaSnapshot(record)
     }
-    return null
-}
+
 
 /** Falls back to a record's stored `schemaSnapshotJson` when its pack definition is unavailable. */
 internal fun decodeSchemaSnapshot(

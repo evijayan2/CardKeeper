@@ -265,6 +265,81 @@ class LegacyBackupMigrationTest {
     }
 
     @Test
+    fun `shared legacy row specs cover every migration kind exactly once`() {
+        val backup = BackupData(
+            timestamp = 1L,
+            financialAccounts = listOf(
+                FinancialAccount(1, AccountType.CREDIT_CARD, "Bank", "Card", "Name", "4111")
+            ),
+            aadharCards = listOf(
+                AadharCard(
+                    id = 2,
+                    referenceId = "ref",
+                    holderName = "Name",
+                    dob = "1990-01-01",
+                    gender = "M",
+                    address = "Addr",
+                    maskedAadhaarNumber = "XXXX-XXXX-1234"
+                )
+            ),
+            panCards = listOf(PanCard(3, "ABCDE1234F", "Name")),
+            passports = listOf(Passport(4, "P1234567", "IN")),
+            greenCards = listOf(
+                GreenCard(
+                    id = 5,
+                    surname = "S",
+                    givenName = "G",
+                    uscisNumber = "U1",
+                    category = "IR1",
+                    countryOfBirth = "IN",
+                    dob = "01/01/1990",
+                    sex = "M",
+                    expiryDate = "12/30",
+                    residentSince = "01/01/2020"
+                )
+            ),
+            identityDocuments = listOf(
+                IdentityDocument(6, DocumentType.DRIVER_LICENSE, "US", "D1", "Name")
+            ),
+            insuranceCards = listOf(
+                InsuranceCard(
+                    id = 7,
+                    providerName = "QA Health",
+                    type = InsuranceCardType.MEDICAL,
+                    policyNumber = "POL-1",
+                    policyHolderName = "Name"
+                )
+            ),
+            giftCards = listOf(GiftCard(8, "QA Gift", "GIFT-1")),
+            rewardCards = listOf(RewardCard(9, "QA Rewards", AccountType.REWARDS_CARD)),
+            customCards = listOf(CustomCard(10, "QA Custom", "Identity", "CUSTOM-1"))
+        )
+
+        val rows = backup.legacyRowMigrations()
+
+        assertThat(rows.map { it.kind })
+            .containsExactlyElementsIn(LegacyMigrationKind.entries)
+        assertThat(rows.map { it.kind.migratedId(it.legacyId) }).containsExactly(
+            "migrated:financial:1",
+            "migrated:aadhaar:2",
+            "migrated:pan:3",
+            "migrated:passport:4",
+            "migrated:greencard:5",
+            "migrated:identity:6",
+            "migrated:insurance:7",
+            "migrated:giftcard:8",
+            "migrated:rewards:9",
+            "migrated:customcard:10"
+        )
+        assertThat(rows.map { it.kind.migratedId(it.legacyId) })
+            .containsExactlyElementsIn(
+                migrateLegacyBackupToDocumentRecords(backup, fallbackTimestampMs = 99L)
+                    .map { it.id }
+                    .filter { it.startsWith("migrated:") }
+            )
+    }
+
+    @Test
     fun `migration rekeys colliding ids without overwriting existing dynamic records`() {
         val existing = DocumentRecord(
             id = "migrated:pan:30",

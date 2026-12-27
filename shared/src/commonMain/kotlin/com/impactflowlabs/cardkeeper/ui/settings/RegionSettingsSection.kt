@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.impactflowlabs.cardkeeper.pack.DisablePackDecision
 import com.impactflowlabs.cardkeeper.pack.PackIndexEntry
+import com.impactflowlabs.cardkeeper.util.formatDocumentTypeLabel
 
 /**
  * Region Packs settings list with immutable `global` pack and regional toggles.
@@ -146,7 +147,7 @@ fun DisablePackConfirmationDialog(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = formatPackTypeLabel(qualifiedId),
+                                            text = formatDocumentTypeLabel(qualifiedId),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -189,8 +190,3 @@ fun DisablePackConfirmationDialog(
     }
 }
 
-private fun formatPackTypeLabel(qualifiedId: String): String =
-    qualifiedId.substringAfter(':')
-        .split('_')
-        .filter { it.isNotBlank() }
-        .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }

@@ -121,7 +121,7 @@ fun RegionExportPickerDialog(
                         onRequestProUpgrade()
                     }
                 ) {
-                    Text("Unlock Pro")
+                    Text("Unlock Kards Pro")
                 }
             } else {
                 Button(

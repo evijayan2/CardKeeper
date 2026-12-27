@@ -10,7 +10,9 @@ import com.impactflowlabs.cardkeeper.pack.DocumentTypeDefinition
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.util.VaultWriteLock
+import com.impactflowlabs.cardkeeper.util.deleteUnreferencedImages
 import com.impactflowlabs.cardkeeper.util.purgeRecordImages
+import com.impactflowlabs.cardkeeper.util.referencedImageKeys
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -466,6 +468,50 @@ class DynamicDocumentWiringTest {
             assertThat(back.exists()).isFalse()
             assertThat(extra1.exists()).isFalse()
             assertThat(extra2.exists()).isFalse()
+            assertThat(shared.exists()).isTrue()
+            assertThat(nested.exists()).isTrue()
+            assertThat(outside.exists()).isTrue()
+        } finally {
+            tempDir.deleteRecursively()
+            outsideDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `deleteUnreferencedImages deletes only owned unreferenced files and counts them`() {
+        val tempDir = File(System.getProperty("java.io.tmpdir"), "delete-unreferenced-${System.nanoTime()}").apply { mkdirs() }
+        val outsideDir = File(System.getProperty("java.io.tmpdir"), "delete-unreferenced-outside-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            val orphan = File(tempDir, "orphan.enc").apply { writeBytes(byteArrayOf(1)) }
+            val shared = File(tempDir, "shared.enc").apply { writeBytes(byteArrayOf(2)) }
+            val nested = File(tempDir, "nested/extra.enc").apply {
+                parentFile?.mkdirs()
+                writeBytes(byteArrayOf(3))
+            }
+            val outside = File(outsideDir, "outside.enc").apply { writeBytes(byteArrayOf(4)) }
+            val remaining = listOf(
+                DocumentRecord(
+                    id = "doc:2",
+                    qualifiedTypeId = "global:passport",
+                    packId = "global",
+                    category = "travel",
+                    displayTitle = "Passport",
+                    fieldsJson = "{}",
+                    frontImageRef = shared.absolutePath,
+                    createdAt = 1L,
+                    updatedAt = 1L
+                )
+            )
+            val referenced = referencedImageKeys(remaining, tempDir)
+
+            val deletedCount = deleteUnreferencedImages(
+                listOf(orphan.absolutePath, shared.absolutePath, nested.absolutePath, outside.absolutePath),
+                tempDir,
+                referenced
+            )
+
+            assertThat(deletedCount).isEqualTo(1)
+            assertThat(orphan.exists()).isFalse()
             assertThat(shared.exists()).isTrue()
             assertThat(nested.exists()).isTrue()
             assertThat(outside.exists()).isTrue()

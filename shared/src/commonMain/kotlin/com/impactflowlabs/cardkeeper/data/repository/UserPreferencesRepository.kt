@@ -158,6 +158,11 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    /** Removes every stored preference. Used by test-reset and wipe flows. */
+    suspend fun clearAll() {
+        dataStore.edit { preferences -> preferences.clear() }
+    }
+
     /** Active Region Pack IDs (`"global"` is always included). */
     val enabledRegionPacks: Flow<Set<String>> = dataStore.data
         .catch { exception ->

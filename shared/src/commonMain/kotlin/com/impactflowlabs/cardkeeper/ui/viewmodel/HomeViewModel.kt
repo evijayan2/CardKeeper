@@ -6,6 +6,7 @@ import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.data.model.isStandaloneRecord
 import com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository
 import com.impactflowlabs.cardkeeper.util.DateNormalizer
+import com.impactflowlabs.cardkeeper.util.EXPIRY_FIELD_KEYS
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -70,14 +71,7 @@ fun findExpiringSoonItems(
             val fields = runCatching { doc.fieldsMap() }.getOrDefault(emptyMap())
             val expiryDate = doc.expiryEpochMs
                 ?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date }
-                ?: listOf(
-                    "expiry_date",
-                    "date_of_expiry",
-                    "valid_until",
-                    "valid_till",
-                    "valid_to",
-                    "valid_through"
-                ).firstNotNullOfOrNull { key ->
+                ?: EXPIRY_FIELD_KEYS.firstNotNullOfOrNull { key ->
                     fields[key]?.takeIf { it.isNotBlank() }?.let(::parseExpiryDate)
                 }
                 ?: return@forEach
@@ -118,8 +112,9 @@ class HomeViewModel(
             .map { records -> records.filter { it.isStandaloneRecord() } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    // Derived from the single standalone-record stream so the repository is observed once.
     val expiringSoonItems: StateFlow<List<ExpiringItem>> =
-        documentRecordRepository.observeAll()
-            .map { records -> findExpiringSoonItems(records.filter { it.isStandaloneRecord() }) }
+        dynamicDocuments
+            .map(::findExpiringSoonItems)
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 }

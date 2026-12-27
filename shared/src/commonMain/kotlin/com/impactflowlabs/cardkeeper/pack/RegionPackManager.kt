@@ -2,6 +2,8 @@ package com.impactflowlabs.cardkeeper.pack
 
 import com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository
 import com.impactflowlabs.cardkeeper.monetization.FeatureGate
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * Resolves a single suggested default region pack on first launch using
@@ -45,9 +47,9 @@ interface RegionPackPreferences {
 
 /** Atomic cleanup hooks invoked when a Region Pack is confirmed disabled. */
 interface PackDisablePurger {
-    fun purgeRecordsAndImages(packId: String)
-    fun cancelExpiryReminders(packId: String)
-    fun resetPackHealth(packId: String)
+    suspend fun purgeRecordsAndImages(packId: String)
+    suspend fun cancelExpiryReminders(packId: String)
+    suspend fun resetPackHealth(packId: String)
 }
 
 /**
@@ -90,13 +92,15 @@ class RegionPackManager(
      * Evaluates disabling [packId]. Immediately disables when 0 saved documents exist;
      * otherwise returns [DisablePackDecision.RequiresConfirmation] with counts and types.
      */
-    fun requestDisable(packId: String): DisablePackDecision {
+    suspend fun requestDisable(packId: String): DisablePackDecision {
         if (packId == "global") return DisablePackDecision.BlockedGlobalPack
         val records = recordsByPackProvider(packId)
         if (records.isEmpty()) {
-            purger.cancelExpiryReminders(packId)
-            purger.resetPackHealth(packId)
-            preferences.setPackEnabled(packId, false)
+            withContext(NonCancellable) {
+                purger.cancelExpiryReminders(packId)
+                purger.resetPackHealth(packId)
+                preferences.setPackEnabled(packId, false)
+            }
             return DisablePackDecision.DisabledImmediately
         }
         val breakdown = records.groupingBy { it.qualifiedTypeId }.eachCount()
@@ -111,7 +115,7 @@ class RegionPackManager(
      * Completes **Backup [Region] & Disable**. Purges data ONLY if [backupVerifiedNonEmpty]
      * is `true`; canceling the file picker leaves the pack safely enabled.
      */
-    fun disableAfterBackup(packId: String, backupVerifiedNonEmpty: Boolean): Boolean {
+    suspend fun disableAfterBackup(packId: String, backupVerifiedNonEmpty: Boolean): Boolean {
         if (packId == "global" || !backupVerifiedNonEmpty) return false
         performAtomicPurge(packId)
         return true
@@ -120,13 +124,14 @@ class RegionPackManager(
     /**
      * Completes **Delete Without Backup**. Requires explicit [biometricConfirmed] == `true`.
      */
-    fun disableWithoutBackup(packId: String, biometricConfirmed: Boolean): Boolean {
+    suspend fun disableWithoutBackup(packId: String, biometricConfirmed: Boolean): Boolean {
         if (packId == "global" || !biometricConfirmed) return false
         performAtomicPurge(packId)
         return true
     }
 
-    private fun performAtomicPurge(packId: String) {
+    // NonCancellable keeps the purge atomic if the calling UI scope is cancelled mid-way.
+    private suspend fun performAtomicPurge(packId: String) = withContext(NonCancellable) {
         purger.purgeRecordsAndImages(packId)
         purger.cancelExpiryReminders(packId)
         purger.resetPackHealth(packId)

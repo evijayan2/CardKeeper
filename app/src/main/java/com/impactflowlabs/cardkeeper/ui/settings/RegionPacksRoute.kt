@@ -1,7 +1,6 @@
 package com.impactflowlabs.cardkeeper.ui.settings
 
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -37,7 +36,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +59,7 @@ import com.impactflowlabs.cardkeeper.pack.PackDisablePurger
 import com.impactflowlabs.cardkeeper.pack.PackHealthEntry
 import com.impactflowlabs.cardkeeper.pack.PackHealthStatus
 import com.impactflowlabs.cardkeeper.pack.PackHealthStore
+import com.impactflowlabs.cardkeeper.pack.PackHealthTracker
 import com.impactflowlabs.cardkeeper.pack.PackIndexEntry
 import com.impactflowlabs.cardkeeper.pack.RegionPackManager
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
@@ -65,10 +67,13 @@ import com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences
 import com.impactflowlabs.cardkeeper.pack.buildLayoutChangeIssueUrl
 import com.impactflowlabs.cardkeeper.util.RegionDeviceHelper
 import com.impactflowlabs.cardkeeper.util.appCardImagesDirectory
+import com.impactflowlabs.cardkeeper.util.findFragmentActivity
+import com.impactflowlabs.cardkeeper.util.formatDocumentTypeLabel
 import com.impactflowlabs.cardkeeper.util.purgeRecordImages
 import com.impactflowlabs.cardkeeper.worker.ExpiryIndexStore
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
@@ -84,27 +89,45 @@ fun RegionPacksRoute(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
     val localeTag = remember { Locale.getDefault().toLanguageTag() }
-    val packIndex = remember(context) {
-        runCatching {
-            val raw = context.assets.open("packs/pack-index.json").bufferedReader().use { it.readText() }
-            RegionPackParser.parseIndex(raw)
-        }.getOrNull()
-    }
-    val packs: List<PackIndexEntry> = packIndex?.packs.orEmpty()
-    val packTypeIdsByPack = remember(context, packs) {
-        packs.associate { pack ->
-            pack.packId to loadDeclaredQualifiedTypeIds(context, pack)
+    val prefs = remember(context) { SharedPrefsRegionPackPreferences(context) }
+    val screenData by produceState(initialValue = RegionPacksScreenData(), context, prefs) {
+        value = withContext(Dispatchers.IO) {
+            val packs = runCatching {
+                val raw = context.assets.open("packs/pack-index.json").bufferedReader().use { it.readText() }
+                RegionPackParser.parseIndex(raw).packs
+            }.getOrDefault(emptyList())
+            val declaredTypeIds = packs.associate { pack ->
+                pack.packId to loadDeclaredQualifiedTypeIds(context, pack)
+            }
+            val suggested = runCatching {
+                RegionDeviceHelper.suggestDefaultPackId(context, packs.map { it.packId }.toSet())
+            }.getOrNull()
+            val enabled = runCatching { prefs.getEnabledPackIds() }
+                .getOrDefault(setOf("global")) + "global"
+            RegionPacksScreenData(
+                packs = packs,
+                packTypeIdsByPack = declaredTypeIds,
+                suggestedPackId = suggested,
+                enabledPackIds = enabled,
+                isLoading = false
+            )
         }
     }
-    val suggestedPackId = remember(context, packs) {
-        RegionDeviceHelper.suggestDefaultPackId(context, packs.map { it.packId }.toSet())
-    }
+    val packs = screenData.packs
+    val packTypeIdsByPack = screenData.packTypeIdsByPack
+    val suggestedPackId = screenData.suggestedPackId
 
-    val prefs = remember(context) { SharedPrefsRegionPackPreferences(context) }
     val healthStore = remember(context) { PackHealthStore(context) }
     var healthReloadTick by remember { mutableIntStateOf(0) }
-    val healthTracker = remember(healthStore, healthReloadTick) { healthStore.loadTracker() }
+    val healthTracker by produceState(
+        initialValue = PackHealthTracker(),
+        healthStore,
+        healthReloadTick
+    ) {
+        value = withContext(Dispatchers.IO) { healthStore.loadTracker() }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -125,11 +148,12 @@ fun RegionPacksRoute(
         runCatching { (context.applicationContext as CardKeeperApplication).container }.getOrNull()
     }
     val featureGate = remember(container) { container?.entitlementManager ?: FeatureGate.AllowAll }
-    val manager = remember(context, documentRepo, container, healthStore, healthTracker, featureGate) {
+    // healthTracker is read through produceState, so the manager stays stable across resumes.
+    val manager = remember(context, prefs, documentRepo, container, healthStore, featureGate) {
         RegionPackManager(
             preferences = prefs,
             purger = object : PackDisablePurger {
-                override fun purgeRecordsAndImages(packId: String) {
+                override suspend fun purgeRecordsAndImages(packId: String) {
                     val repo = documentRepo ?: return
                     val imageDirectory = appCardImagesDirectory(context)
                     val purgeBlock: suspend () -> Unit = {
@@ -141,18 +165,17 @@ fun RegionPacksRoute(
                         purgeRecordImages(records, imageDirectory, remaining)
                     }
                     val lock = container?.vaultWriteLock
-                    runBlocking(Dispatchers.IO) {
-                        if (lock != null) lock.runExclusively(purgeBlock) else purgeBlock()
-                    }
+                    if (lock != null) lock.runExclusively(purgeBlock) else purgeBlock()
                 }
 
-                override fun cancelExpiryReminders(packId: String) {
+                override suspend fun cancelExpiryReminders(packId: String) {
                     ExpiryIndexStore(context).removeByPackId(packId)
                 }
 
-                override fun resetPackHealth(packId: String) {
-                    healthTracker.resetPack(packId)
-                    healthStore.saveTracker(healthTracker)
+                override suspend fun resetPackHealth(packId: String) {
+                    val tracker = healthStore.loadTracker()
+                    tracker.resetPack(packId)
+                    healthStore.saveTracker(tracker)
                 }
             },
             recordsByPackProvider = { packId ->
@@ -162,7 +185,8 @@ fun RegionPacksRoute(
         )
     }
 
-    var enabledPackIds by remember { mutableStateOf(manager.enabledPackIds()) }
+    var enabledPackIdsOverride by remember(manager) { mutableStateOf<Set<String>?>(null) }
+    val enabledPackIds = enabledPackIdsOverride ?: screenData.enabledPackIds
     var pendingDisable by remember { mutableStateOf<DisablePackDecision.RequiresConfirmation?>(null) }
     var isPackHealthExpanded by remember { mutableStateOf(false) }
     var expandedHealthRegions by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -176,9 +200,14 @@ fun RegionPacksRoute(
             onBackupAndDisable = {
                 if (onRequestBackupAndDisable != null) {
                     onRequestBackupAndDisable(decision.packId) {
-                        manager.disableAfterBackup(decision.packId, backupVerifiedNonEmpty = true)
-                        enabledPackIds = manager.enabledPackIds()
-                        healthReloadTick += 1
+                        scope.launch {
+                            val updated = withContext(Dispatchers.IO) {
+                                manager.disableAfterBackup(decision.packId, backupVerifiedNonEmpty = true)
+                                manager.enabledPackIds()
+                            }
+                            enabledPackIdsOverride = updated
+                            healthReloadTick += 1
+                        }
                     }
                 } else {
                     Toast.makeText(context, "Export a backup from Settings before disabling.", Toast.LENGTH_SHORT).show()
@@ -194,9 +223,14 @@ fun RegionPacksRoute(
                         activity = activity,
                         regionDisplayName = displayName,
                         onConfirmed = {
-                            manager.disableWithoutBackup(decision.packId, biometricConfirmed = true)
-                            enabledPackIds = manager.enabledPackIds()
-                            healthReloadTick += 1
+                            scope.launch {
+                                val updated = withContext(Dispatchers.IO) {
+                                    manager.disableWithoutBackup(decision.packId, biometricConfirmed = true)
+                                    manager.enabledPackIds()
+                                }
+                                enabledPackIdsOverride = updated
+                                healthReloadTick += 1
+                            }
                         },
                         onCancelled = { message ->
                             Toast.makeText(
@@ -240,24 +274,27 @@ fun RegionPacksRoute(
                     localeTag = localeTag,
                     suggestedPackId = suggestedPackId,
                     onTogglePack = { packId, enable ->
-                        if (enable) {
-                            when (manager.enablePack(packId)) {
-                                EnablePackResult.ENABLED -> {
-                                    enabledPackIds = manager.enabledPackIds()
+                        scope.launch {
+                            if (enable) {
+                                when (withContext(Dispatchers.IO) { manager.enablePack(packId) }) {
+                                    EnablePackResult.ENABLED -> {
+                                        enabledPackIdsOverride = withContext(Dispatchers.IO) { manager.enabledPackIds() }
+                                    }
+                                    EnablePackResult.PRO_REQUIRED -> {
+                                        onRequestProUpgrade(ProTrigger.SECOND_REGION_PACK)
+                                    }
                                 }
-                                EnablePackResult.PRO_REQUIRED -> {
-                                    onRequestProUpgrade(ProTrigger.SECOND_REGION_PACK)
-                                }
-                            }
-                        } else {
-                            when (val decision = manager.requestDisable(packId)) {
-                                DisablePackDecision.BlockedGlobalPack -> Unit
-                                DisablePackDecision.DisabledImmediately -> {
-                                    enabledPackIds = manager.enabledPackIds()
-                                    healthReloadTick += 1
-                                }
-                                is DisablePackDecision.RequiresConfirmation -> {
-                                    pendingDisable = decision
+                            } else {
+                                val decision = withContext(Dispatchers.IO) { manager.requestDisable(packId) }
+                                when (decision) {
+                                    DisablePackDecision.BlockedGlobalPack -> Unit
+                                    DisablePackDecision.DisabledImmediately -> {
+                                        enabledPackIdsOverride = withContext(Dispatchers.IO) { manager.enabledPackIds() }
+                                        healthReloadTick += 1
+                                    }
+                                    is DisablePackDecision.RequiresConfirmation -> {
+                                        pendingDisable = decision
+                                    }
                                 }
                             }
                         }
@@ -289,7 +326,11 @@ fun RegionPacksRoute(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "${enabledPacks.size} ${if (enabledPacks.size == 1) "region" else "regions"}",
+                                text = if (screenData.isLoading) {
+                                    "…"
+                                } else {
+                                    "${enabledPacks.size} ${if (enabledPacks.size == 1) "region" else "regions"}"
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -358,7 +399,7 @@ fun RegionPacksRoute(
                                                     horizontalArrangement = Arrangement.SpaceBetween
                                                 ) {
                                                     Text(
-                                                        text = formatQualifiedTypeLabel(entry.qualifiedTypeId),
+                                                        text = formatDocumentTypeLabel(entry.qualifiedTypeId),
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
@@ -402,6 +443,14 @@ fun RegionPacksRoute(
     }
 }
 
+private data class RegionPacksScreenData(
+    val packs: List<PackIndexEntry> = emptyList(),
+    val packTypeIdsByPack: Map<String, List<String>> = emptyMap(),
+    val suggestedPackId: String? = null,
+    val enabledPackIds: Set<String> = setOf("global"),
+    val isLoading: Boolean = true
+)
+
 @Composable
 private fun statusColor(status: PackHealthStatus) = when (status) {
     PackHealthStatus.VERIFIED -> MaterialTheme.colorScheme.primary
@@ -415,12 +464,6 @@ internal fun aggregatePackHealthStatus(entries: List<PackHealthEntry>): PackHeal
     else -> PackHealthStatus.UNTESTED
 }
 
-internal fun formatQualifiedTypeLabel(qualifiedTypeId: String): String =
-    qualifiedTypeId.substringAfter(':')
-        .split('_')
-        .filter { it.isNotBlank() }
-        .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
-
 private fun loadDeclaredQualifiedTypeIds(context: Context, pack: PackIndexEntry): List<String> =
     runCatching {
         val raw = context.assets.open("packs/${pack.file}").bufferedReader().use { it.readText() }
@@ -432,12 +475,6 @@ private fun loadDeclaredQualifiedTypeIds(context: Context, pack: PackIndexEntry)
         }
         (inlineIds + splitIds).distinct()
     }.getOrDefault(emptyList())
-
-private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
-    is FragmentActivity -> this
-    is ContextWrapper -> baseContext.findFragmentActivity()
-    else -> null
-}
 
 private fun confirmDestructiveDisableWithBiometrics(
     activity: FragmentActivity,

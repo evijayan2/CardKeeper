@@ -11,24 +11,6 @@ object AppViewModelProvider {
         initializer {
             HomeViewModel(cardKeeperApplication().container.documentRecordRepository)
         }
-        initializer { 
-            val app = cardKeeperApplication()
-            ViewItemViewModel(
-                app.container.financialRepository,
-                app.container.giftCardRepository,
-                app.container.identityRepository,
-                app.container.passportRepository,
-                app.container.greenCardRepository,
-                app.container.aadharCardRepository,
-                app.container.panCardRepository,
-                app.container.rewardCardRepository,
-                app.container.insuranceCardRepository,
-                app.container.organizationRepository,
-                app.container.customCardRepository,
-                app.container.vaultWriteLock.migrationMutex()
-            ) 
-        }
-
         initializer { SearchViewModel(cardKeeperApplication().container.searchRepository) }
         initializer {
             SettingsViewModel(

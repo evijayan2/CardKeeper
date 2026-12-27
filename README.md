@@ -103,18 +103,20 @@ CI=true ./gradlew :app:lintDebug
 ```
 
 ### Emulator UI Tests
-Run the instrumented UI tests on an emulator (not a physical device). They use synthetic data and a test passphrase, so start from clean test app data and replace `emulator-5558` with your emulator serial.
+
+Run the instrumented UI tests on an emulator only. The script builds the APKs, boots an AVD when no emulator is running, selects only an emulator serial, and stops an emulator that it started. It never targets a physical device. The tests reset Kards vault state on that emulator before they run, so you do not need to wipe app data first. This erases any Kards vault data on the test emulator. On a physical device the tests fail before they reset anything. The script dismisses a default swipe keyguard, but it cannot unlock an AVD with a secure PIN or pattern.
 
 ```bash
-CI=true ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
-adb -s emulator-5558 install -r app/build/outputs/apk/debug/app-debug.apk
-adb -s emulator-5558 install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s emulator-5558 shell pm clear com.impactflowlabs.cardkeeper
-adb -s emulator-5558 shell am instrument -w -r \
-  -e class com.impactflowlabs.cardkeeper.ui.DynamicCardFlowsUiTest,com.impactflowlabs.cardkeeper.ui.StartupRetryUiTest \
-  com.impactflowlabs.cardkeeper.test/androidx.test.runner.AndroidJUnitRunner
+# Boot AVD "myEmu" when no emulator is running (or use the only running emulator)
+./scripts/run-emulator-ui-tests.sh -a myEmu
+
+# Or target a running emulator
+./scripts/run-emulator-ui-tests.sh -s emulator-5558
 ```
-These tests cover normal card add, custom card add, export region counts, and the startup retry screen. Expect `OK (4 tests)`.
+
+Options: `-a NAME` (or `CARDKEEPER_AVD`), `-s SERIAL` (or `ANDROID_SERIAL`), and `-c CLASSES` (or `UI_TEST_CLASSES`). If several AVDs exist and no emulator is running, pass `-a NAME`. Set `UI_TEST_HEADLESS=1` to hide the emulator window, and `UI_TEST_SKIP_BUILD=1` to reuse built APKs. The tests cover normal card add, custom card add, export region counts, and the startup retry screen. Expect `OK (4 tests)`.
+
+The `.github/workflows/emulator-ui-tests.yml` workflow runs the same script on an Ubuntu emulator for pull requests and pushes to `main` and `wave-3`.
 
 ### Generating Release APK & AAB
 ```bash

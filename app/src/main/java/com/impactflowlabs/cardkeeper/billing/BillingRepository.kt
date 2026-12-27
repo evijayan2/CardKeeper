@@ -3,6 +3,7 @@ package com.impactflowlabs.cardkeeper.billing
 import android.app.Activity
 import com.impactflowlabs.cardkeeper.monetization.EntitlementState
 import com.impactflowlabs.cardkeeper.monetization.KARDS_PRO_SKU
+import com.impactflowlabs.cardkeeper.util.KardsJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,10 @@ import kotlinx.serialization.json.Json
  *   active purchase exists. A failed or unavailable store keeps the cached entitlement.
  * - Never unlocks Pro for a PENDING purchase. Grants Pro on PURCHASED and acknowledges
  *   the purchase; a failed acknowledgement is retried on the next reconcile.
+ *
+ * Threat-model boundary: Kards has no accounts and no server, so entitlement state comes
+ * only from the local Play Billing client (`queryPurchasesAsync`). The cached entitlement
+ * is sealed with a vault-key-derived AES-256-GCM key so local edits fail closed.
  */
 class BillingRepository(
     private val gateway: BillingGateway,
@@ -33,10 +38,7 @@ class BillingRepository(
     private val keyProvider: () -> ByteArray?,
     private val now: () -> Long = System::currentTimeMillis,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-    private val json: Json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+    private val json: Json = KardsJson
 ) {
     private val _state = MutableStateFlow(EntitlementState())
     val state: StateFlow<EntitlementState> = _state.asStateFlow()
@@ -71,22 +73,18 @@ class BillingRepository(
             if (lastReconcileFinishedAt != 0L && elapsed >= 0L && elapsed < RECONCILE_THROTTLE_MS) {
                 return
             }
-            try {
-                runSyncLocked(userInitiated = false)
-            } finally {
-                lastReconcileFinishedAt = now()
-            }
+            val synced = runSyncLocked(userInitiated = false)
+            // A failed store query must not throttle the next resume so a transient
+            // connection error can recover immediately.
+            lastReconcileFinishedAt = if (synced) now() else 0L
         }
     }
 
     /** User-triggered "Restore Purchases": ignores the throttle and reports the outcome. */
     suspend fun restorePurchases() {
         mutex.withLock {
-            try {
-                runSyncLocked(userInitiated = true)
-            } finally {
-                lastReconcileFinishedAt = now()
-            }
+            val synced = runSyncLocked(userInitiated = true)
+            lastReconcileFinishedAt = if (synced) now() else 0L
         }
     }
 
@@ -154,14 +152,19 @@ class BillingRepository(
             ensureLoadedLocked()
             when (result) {
                 is BillingGatewayResult.Failure -> {
+                    if (result.reason == BillingFailureReason.STORE_UNAVAILABLE) {
+                        storeAvailable = false
+                        buyReady = false
+                    }
                     message = failureMessage(result.reason)
                     publish()
                 }
                 is BillingGatewayResult.Success -> {
+                    // A successful Play callback proves the store is reachable. An empty or
+                    // unrelated purchase list is not a cancellation; leave the message alone.
+                    storeAvailable = true
                     val purchase = result.value.firstOrNull { KARDS_PRO_SKU in it.products }
-                    if (purchase == null) {
-                        message = "Purchase canceled."
-                    } else {
+                    if (purchase != null) {
                         applyPurchaseLocked(purchase, userInitiated = true)
                     }
                     publish()
@@ -170,7 +173,8 @@ class BillingRepository(
         }
     }
 
-    private suspend fun runSyncLocked(userInitiated: Boolean) {
+    /** Returns true when Google Play answered the purchase query (even if with an error code). */
+    private suspend fun runSyncLocked(userInitiated: Boolean): Boolean {
         ensureLoadedLocked()
         val hadEntitlement = cache.entitlement != null
         if (userInitiated) {
@@ -185,7 +189,7 @@ class BillingRepository(
                 buyReady = false
                 if (userInitiated) message = failureMessage(purchasesResult.reason)
                 publish()
-                return
+                return false
             }
             storeAvailable = true
             buyReady = false
@@ -230,6 +234,7 @@ class BillingRepository(
                 }
             }
             publish()
+            return true
         } finally {
             if (userInitiated) {
                 busy = false

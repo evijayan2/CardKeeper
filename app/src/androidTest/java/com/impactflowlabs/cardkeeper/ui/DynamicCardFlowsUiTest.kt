@@ -20,6 +20,7 @@ import com.impactflowlabs.cardkeeper.data.model.isStandaloneRecord
 import com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository
 import org.junit.After
 import org.junit.Before
+import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,7 +42,6 @@ class DynamicCardFlowsUiTest {
     @Before
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
-        installTestPassphrase()
         repository = app.container.documentRecordRepository
         clearAllDocumentRecords(app)
     }
@@ -173,12 +173,18 @@ class DynamicCardFlowsUiTest {
         )
     }
 
-    private companion object {
-        const val NORMAL_CARD_NUMBER = "QA-EMU-NORMAL-0001"
-        const val NORMAL_CARDHOLDER_NAME = "QA Emu Normal"
-        const val NORMAL_CARD_DISPLAY_TITLE = "Credit Card (QA Emu Normal)"
-        const val CUSTOM_CARD_TITLE = "QA Emu Custom Card"
-        const val CUSTOM_CARD_CATEGORY = "Rewards"
-        const val CUSTOM_CARD_DISPLAY_TITLE = "Custom Card (QA Emu Custom Card)"
+    companion object {
+        @JvmStatic
+        @BeforeClass
+        fun prepareVault() {
+            prepareTestVault()
+        }
+
+        private const val NORMAL_CARD_NUMBER = "QA-EMU-NORMAL-0001"
+        private const val NORMAL_CARDHOLDER_NAME = "QA Emu Normal"
+        private const val NORMAL_CARD_DISPLAY_TITLE = "Credit Card (QA Emu Normal)"
+        private const val CUSTOM_CARD_TITLE = "QA Emu Custom Card"
+        private const val CUSTOM_CARD_CATEGORY = "Rewards"
+        private const val CUSTOM_CARD_DISPLAY_TITLE = "Custom Card (QA Emu Custom Card)"
     }
 }

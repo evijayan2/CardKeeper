@@ -3,11 +3,11 @@ package com.impactflowlabs.cardkeeper.data.backup
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.pack.PackValidationException
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
+import com.impactflowlabs.cardkeeper.util.KardsJson
 import com.impactflowlabs.cardkeeper.util.PasswordKdf
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -225,7 +225,7 @@ internal fun isValidRecordTypeForPack(record: DocumentRecord): Boolean {
  */
 internal fun validateImportedRecordPayloads(record: DocumentRecord) {
     val fieldsElement = try {
-        Json.parseToJsonElement(record.fieldsJson)
+        KardsJson.parseToJsonElement(record.fieldsJson)
     } catch (e: SerializationException) {
         throw IllegalArgumentException("Backup contains invalid document field data.", e)
     } catch (e: IllegalArgumentException) {
@@ -257,10 +257,7 @@ internal fun validateImportedRecordPayloads(record: DocumentRecord) {
  */
 object KardsBackupV2Codec {
     private val MAGIC = "KARDSV2\n".encodeToByteArray()
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+    private val json = KardsJson
 
     fun isV2(bytes: ByteArray): Boolean {
         if (bytes.size < MAGIC.size + 4) return false

@@ -42,7 +42,7 @@ class ProUpgradeBottomSheetTest {
         composeTestRule.onNodeWithText("Unlock more regions with Kards Pro").assertIsDisplayed()
         composeTestRule.onNodeWithText("One-Time Purchase — No Subscription").assertIsDisplayed()
         composeTestRule.onNodeWithText("$4.99 · one-time purchase").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Restore Purchase").performClick()
+        composeTestRule.onNodeWithText("Restore Purchases").performClick()
         composeTestRule.onNodeWithText("Unlock Kards Pro").performClick()
         assertThat(restored).isTrue()
         assertThat(bought).isTrue()
@@ -93,7 +93,7 @@ class ProUpgradeBottomSheetTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Unlock Pro").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithText("Unlock Kards Pro").assertIsDisplayed().performClick()
         assertThat(upsell).isTrue()
         assertThat(confirmed).isNull()
     }

@@ -49,6 +49,22 @@ internal fun deleteOwnedImageIfUnreferenced(
     return runCatching { file.isFile && file.delete() }.getOrDefault(false)
 }
 
+/** Canonical keys of every image referenced by [records]. */
+internal fun referencedImageKeys(records: List<DocumentRecord>, imageDirectory: File): Set<String> =
+    records.flatMapTo(mutableSetOf()) { record ->
+        record.allImageRefs().map { canonicalImageKey(it, imageDirectory) }
+    }
+
+/**
+ * Deletes each owned path in [paths] that is not in [referencedPaths]. Returns the number
+ * of deleted files.
+ */
+internal fun deleteUnreferencedImages(
+    paths: Collection<String>,
+    imageDirectory: File,
+    referencedPaths: Set<String>
+): Int = paths.count { path -> deleteOwnedImageIfUnreferenced(path, imageDirectory, referencedPaths) }
+
 /**
  * Deletes all image files referenced by [records] that are inside [imageDirectory] and not
  * still referenced by [remainingRecords]. DB rows must be deleted by the caller first so an
@@ -60,9 +76,7 @@ internal fun purgeRecordImages(
     remainingRecords: List<DocumentRecord> = emptyList(),
     deleteFile: (String) -> Unit = { path -> runCatching { File(path).delete() } }
 ) {
-    val referenced = remainingRecords
-        .flatMap { it.allImageRefs() }
-        .mapTo(mutableSetOf()) { canonicalImageKey(it, imageDirectory) }
+    val referenced = referencedImageKeys(remainingRecords, imageDirectory)
     val paths = linkedSetOf<String>()
     records.forEach { rec -> paths.addAll(rec.allImageRefs()) }
     paths.forEach { path ->

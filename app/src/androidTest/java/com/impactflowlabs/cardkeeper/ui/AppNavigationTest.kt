@@ -13,14 +13,19 @@ import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 
+private const val FINANCE_EMPTY_MESSAGE =
+    "No financial cards yet. Scan or add a card to get started."
+private const val IDENTITY_EMPTY_MESSAGE =
+    "No identity or insurance cards yet. Scan or add a document to get started."
+
 class AppNavigationTest {
 
     companion object {
         @JvmStatic
         @BeforeClass
         fun setupClass() {
-            // Bypass authentication before the compose rule launches MainActivity.
-            installTestPassphrase()
+            // Reset vault state and bypass authentication before the compose rule launches MainActivity.
+            prepareTestVault()
         }
     }
 
@@ -47,12 +52,16 @@ class AppNavigationTest {
 
     @Test
     fun navigation_switchTabs() {
-        // Click on Identity Tab
+        // Finance is the default tab and shows its empty state in a clean vault.
+        composeTestRule.waitForText(FINANCE_EMPTY_MESSAGE)
+        composeTestRule.onNodeWithText(FINANCE_EMPTY_MESSAGE).assertIsDisplayed()
+
         composeTestRule.onNodeWithText("Identity").performClick()
 
-        // Verify we are on the Identity screen
-        // (Since tabs are just text labels in a PrimaryTabRow, asserting they exist and are clickable is the main test here)
-        composeTestRule.onNodeWithText("Identity").assertIsDisplayed()
+        // The Identity tab now shows its own empty state instead of the Finance one.
+        composeTestRule.waitForText(IDENTITY_EMPTY_MESSAGE)
+        composeTestRule.onNodeWithText(IDENTITY_EMPTY_MESSAGE).assertIsDisplayed()
+        composeTestRule.onNodeWithText(FINANCE_EMPTY_MESSAGE).assertDoesNotExist()
     }
 
     @Test

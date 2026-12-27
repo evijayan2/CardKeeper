@@ -52,6 +52,17 @@ object KeyManager {
     }
 
     /**
+     * Test-only hook: installs [passphrase] in memory without touching Keystore or
+     * preferences. Used by instrumentation tests to bypass authentication.
+     */
+    internal fun setTestPassphrase(passphrase: String) {
+        synchronized(this) {
+            cachedPassphrase?.fill(0)
+            cachedPassphrase = passphrase.toByteArray()
+        }
+    }
+
+    /**
      * Derives a domain-separated 256-bit key from the unlocked VMK using
      * HMAC-SHA256 (see [com.impactflowlabs.cardkeeper.billing.EntitlementCrypto]).
      * Returns `null` when the vault is locked. Callers must zero the returned array.

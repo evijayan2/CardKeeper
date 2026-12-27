@@ -67,6 +67,9 @@ import com.impactflowlabs.cardkeeper.util.allImageRefs
 import com.impactflowlabs.cardkeeper.util.appCardImagesDirectory
 import com.impactflowlabs.cardkeeper.util.canonicalImageKey
 import com.impactflowlabs.cardkeeper.util.deleteOwnedImageIfUnreferenced
+import com.impactflowlabs.cardkeeper.util.deleteUnreferencedImages
+import com.impactflowlabs.cardkeeper.util.isExpiryDateFieldKey
+import com.impactflowlabs.cardkeeper.util.referencedImageKeys
 import com.impactflowlabs.cardkeeper.util.saveImageToInternalStorage
 import com.impactflowlabs.cardkeeper.worker.ExpiryIndexEntry
 import com.impactflowlabs.cardkeeper.worker.ExpiryIndexStore
@@ -89,6 +92,12 @@ import java.util.UUID
 private const val TAG = "DynamicAddDocument"
 
 private enum class DynamicCaptureTarget { FRONT, BACK, EXTRA }
+
+private data class DynamicAddLoadedState(
+    val isLoading: Boolean = true,
+    val record: DocumentRecord? = null,
+    val docType: ResolvedDocumentType? = null
+)
 
 /**
  * Generic Android Add/Edit route for any Region Pack document type (`qualifiedTypeId`).
@@ -114,25 +123,23 @@ fun DynamicAddDocumentRoute(
     val repository = container?.documentRecordRepository
     val featureGate = remember(container) { container?.entitlementManager ?: FeatureGate.AllowAll }
     val packId = remember(qualifiedTypeId) { qualifiedTypeId.substringBefore(':', "") }
-    val existingRecord = remember(repository, recordId) {
-        recordId?.takeIf { it.isNotBlank() }?.let { repository?.getById(it) }
-    }
-
-    val docTypeState by produceState<Pair<Boolean, ResolvedDocumentType?>>(
-        initialValue = true to null,
+    // Load the existing record and its schema off the main thread in one pass so the form
+    // never reads SQLCipher synchronously during composition.
+    val loadedState by produceState(
+        initialValue = DynamicAddLoadedState(),
         context,
+        repository,
+        recordId,
         packId,
-        qualifiedTypeId,
-        existingRecord?.id,
-        existingRecord?.schemaSnapshotJson,
-        existingRecord?.category
+        qualifiedTypeId
     ) {
         value = if (packId.isBlank()) {
-            false to null
+            DynamicAddLoadedState(isLoading = false)
         } else {
-            val loaded = withContext(Dispatchers.IO) {
-                if (qualifiedTypeId == "custom:card") {
-                    val category = existingRecord
+            withContext(Dispatchers.IO) {
+                val loadedRecord = recordId?.takeIf { it.isNotBlank() }?.let { repository?.getById(it) }
+                val loadedType = if (qualifiedTypeId == "custom:card") {
+                    val category = loadedRecord
                         ?.takeIf { it.packId == "global" && it.qualifiedTypeId == qualifiedTypeId }
                         ?.category
                         ?: CustomCardCategories.FINANCE
@@ -140,16 +147,21 @@ fun DynamicAddDocumentRoute(
                 } else {
                     loadBundledPackRegistry(context.applicationContext, setOf(packId))
                         ?.getDocumentType(qualifiedTypeId)
-                        ?: existingRecord
+                        ?: loadedRecord
                             ?.takeIf { it.packId == packId && it.qualifiedTypeId == qualifiedTypeId }
                             ?.let { decodeSchemaSnapshot(it) }
                 }
+                DynamicAddLoadedState(
+                    isLoading = false,
+                    record = loadedRecord,
+                    docType = loadedType
+                )
             }
-            false to loaded
         }
     }
-    val isSchemaLoading = docTypeState.first
-    val docType = docTypeState.second
+    val isSchemaLoading = loadedState.isLoading
+    val existingRecord = loadedState.record
+    val docType = loadedState.docType
     val imageDirectory = remember(context) { appCardImagesDirectory(context) }
     var sessionCreatedImages by remember(existingRecord?.id) { mutableStateOf<Set<String>>(emptySet()) }
 
@@ -236,7 +248,7 @@ fun DynamicAddDocumentRoute(
             isScanning = true
             try {
                 val path = withContext(Dispatchers.IO) {
-                    saveImageToInternalStorage(context, bitmap, "doc_${System.currentTimeMillis()}")
+                    saveImageToInternalStorage(context, bitmap, "doc_${UUID.randomUUID()}")
                 }
                 sessionCreatedImages = sessionCreatedImages + path
                 when (target) {
@@ -441,12 +453,12 @@ fun DynamicAddDocumentRoute(
                         featureGate = featureGate
                     ) {
                         repo.upsert(record)
-                        val remainingRefs = repo.getAll()
-                            .flatMap { it.allImageRefs() }
-                            .mapTo(mutableSetOf()) { canonicalImageKey(it, imageDirectory) }
-                        obsoleteDocumentImagePaths(existingRecord, record).forEach { path ->
-                            deleteOwnedImageIfUnreferenced(path, imageDirectory, remainingRefs)
-                        }
+                        val remainingRefs = referencedImageKeys(repo.getAll(), imageDirectory)
+                        deleteUnreferencedImages(
+                            obsoleteDocumentImagePaths(existingRecord, record),
+                            imageDirectory,
+                            remainingRefs
+                        )
                         runCatching {
                             val expiryStore = ExpiryIndexStore(context)
                             val expiryEntry = buildZeroPiiExpiryEntry(record, overrideDisplayLabel = safeTypeLabel)
@@ -482,7 +494,7 @@ fun DynamicAddDocumentRoute(
             topBar = {
                 TopAppBar(
                     title = {
-                        val verb = if (existingRecord != null) "Edit" else "Add"
+                        val verb = if (existingRecord != null || !recordId.isNullOrBlank()) "Edit" else "Add"
                         Text(docType?.localizedDisplayName(localeTag)?.let { "$verb $it" } ?: "$verb Document")
                     },
                     navigationIcon = {
@@ -676,13 +688,6 @@ private fun buildDisplayTitle(
 }
 
 /**
- * Extracts UTC start-of-day epoch milliseconds from the first declarative expiry date field
- * declared by [docType]. Expiry fields are identified by `inputType == "date"` plus a key
- * containing `expir` or a common validity suffix (`valid_until`, `valid_till`, `valid_to`,
- * `valid_through`); custom templates should prefer explicit `expiry` naming.
- * Returns `null` when no expiry field exists or the value is unparseable.
- */
-/**
  * Resolves the persisted category for a dynamic save. Custom cards map their free-text
  * category field onto the 4 allowed categories; a blank field preserves the existing
  * record's category instead of silently moving it to Finance.
@@ -699,6 +704,13 @@ internal fun resolveSavedDynamicCategory(
     return CustomCardCategories.normalize(rawCategory).lowercase()
 }
 
+/**
+ * Extracts UTC start-of-day epoch milliseconds from the first declarative expiry date field
+ * declared by [docType]. Expiry fields are identified by `inputType == "date"` plus a key
+ * containing `expir` or a common validity suffix (`valid_until`, `valid_till`, `valid_to`,
+ * `valid_through`); custom templates should prefer explicit `expiry` naming.
+ * Returns `null` when no expiry field exists or the value is unparseable.
+ */
 internal fun extractExpiryEpochMs(
     docType: ResolvedDocumentType,
     fieldValues: Map<String, String>
@@ -711,10 +723,7 @@ internal fun extractExpiryEpochMs(
     return parsed.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
 }
 
-private val EXPIRY_FIELD_KEY_HINTS = listOf("expir", "valid_until", "valid_till", "valid_to", "valid_through")
-
-internal fun isExpiryFieldKey(key: String): Boolean =
-    EXPIRY_FIELD_KEY_HINTS.any { hint -> key.contains(hint, ignoreCase = true) }
+internal fun isExpiryFieldKey(key: String): Boolean = isExpiryDateFieldKey(key)
 
 /** Returns all front, back, and multipage extra image refs persisted on [record]. */
 internal fun documentImageRefs(record: DocumentRecord): Set<String> = buildSet {

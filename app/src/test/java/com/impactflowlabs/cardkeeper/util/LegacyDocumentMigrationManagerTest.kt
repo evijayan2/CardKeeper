@@ -276,6 +276,39 @@ class LegacyDocumentMigrationManagerTest {
     }
 
     @Test
+    fun `mergePreservingMetadata unions extra image refs from existing mirror and migrated record`() {
+        val existing = DocumentRecord(
+            id = "migrated:customcard:10",
+            qualifiedTypeId = "custom:card",
+            packId = "global",
+            category = "identity",
+            displayTitle = "Existing mirror",
+            fieldsJson = "{}",
+            extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(listOf("/page1.enc")),
+            createdAt = 10L,
+            updatedAt = 20L
+        )
+        val migrated = existing.copy(
+            displayTitle = "Migrated card",
+            extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(
+                listOf("/logo.enc", "/page1.enc")
+            ),
+            barcodePayload = "QR-1",
+            createdAt = 30L,
+            updatedAt = 40L
+        )
+
+        val merged = mergePreservingMetadata(existing, migrated)
+
+        assertThat(merged.extraImageRefs())
+            .containsExactly("/page1.enc", "/logo.enc")
+            .inOrder()
+        assertThat(merged.createdAt).isEqualTo(10L)
+        assertThat(merged.displayTitle).isEqualTo("Migrated card")
+        assertThat(merged.barcodePayload).isEqualTo("QR-1")
+    }
+
+    @Test
     fun `failed migration leaves legacy data and a retry completes cleanly`() = runBlocking<Unit> {
         val financialFlow = MutableStateFlow(
             listOf(

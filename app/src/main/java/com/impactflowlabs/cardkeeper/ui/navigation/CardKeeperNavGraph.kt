@@ -1,23 +1,23 @@
 package com.impactflowlabs.cardkeeper.ui.navigation
 
 import android.content.Context
-import android.content.ContextWrapper
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.fragment.app.FragmentActivity
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -25,7 +25,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
+import com.impactflowlabs.cardkeeper.pack.RegionPackParser
+import com.impactflowlabs.cardkeeper.util.findFragmentActivity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 object CardKeeperDestinations {
     const val HOME_ROUTE = "home?tab={tab}"
@@ -119,39 +126,47 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val context = LocalContext.current
             val scope = androidx.compose.runtime.rememberCoroutineScope()
             
-            // State to hold password temporarily during export file picker interaction
-            val currentPassword = remember { mutableStateOf<String?>(null) }
+            // Passwords live in zeroable holders and are cleared when consumed or on dispose.
+            val currentPassword = remember { EphemeralPassword() }
+            val pendingV2ExportPassword = remember { EphemeralPassword() }
+            DisposableEffect(Unit) {
+                onDispose {
+                    currentPassword.clear()
+                    pendingV2ExportPassword.clear()
+                }
+            }
             // State to hold selected backup file while prompting for import password
             val pendingImportUri = remember { mutableStateOf<android.net.Uri?>(null) }
             val importErrorMessage = remember { mutableStateOf<String?>(null) }
             val pendingRegionPacksToEnable = remember { mutableStateOf<List<String>>(emptyList()) }
-            val pendingV2ExportPassword = remember { mutableStateOf<String?>(null) }
             val pendingV2ExportPacks = remember { mutableStateOf<Set<String>?>(null) }
             val packPrefs = remember(context) {
                 com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences(context)
             }
-            
+
             val exportLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.CreateDocument("application/zip")
             ) { uri ->
-                if (uri == null) {
-                    currentPassword.value = null
+                val password = currentPassword.take()
+                if (uri == null || password == null) {
                     return@rememberLauncherForActivityResult
                 }
-                currentPassword.value?.let { password ->
-                    scope.launch {
-                        try {
-                            Toast.makeText(context, "Backing up...", Toast.LENGTH_SHORT).show()
-                            val app = context.applicationContext as CardKeeperApplication
-                            val result = app.container.backupManager.exportData(password, uri)
-                            if (result.isSuccess) {
-                                Toast.makeText(context, "Backup Successful!", Toast.LENGTH_LONG).show()
-                            } else {
-                                Toast.makeText(context, "Backup Failed: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
-                            }
-                        } finally {
-                            currentPassword.value = null // Always clear password
+                scope.launch {
+                    try {
+                        Toast.makeText(context, "Backing up...", Toast.LENGTH_SHORT).show()
+                        val app = context.applicationContext as CardKeeperApplication
+                        val result = app.container.backupManager.exportData(password, uri)
+                        if (result.isSuccess) {
+                            Toast.makeText(context, "Backup Successful!", Toast.LENGTH_LONG).show()
+                        } else {
+                            val reason = userFacingBackupError(
+                                result.exceptionOrNull(),
+                                "Backup failed. Check free storage and try again."
+                            )
+                            Toast.makeText(context, "Backup Failed: $reason", Toast.LENGTH_LONG).show()
                         }
+                    } finally {
+                        currentPassword.clear()
                     }
                 }
             }
@@ -159,9 +174,8 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val exportSelectedRegionsLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.CreateDocument("application/zip")
             ) { uri ->
-                val password = pendingV2ExportPassword.value
+                val password = pendingV2ExportPassword.take()
                 val selectedPackIds = pendingV2ExportPacks.value
-                pendingV2ExportPassword.value = null
                 pendingV2ExportPacks.value = null
                 if (uri == null || password == null || selectedPackIds == null) {
                     return@rememberLauncherForActivityResult
@@ -174,14 +188,14 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         if (result.isSuccess) {
                             Toast.makeText(context, "Backup Successful!", Toast.LENGTH_LONG).show()
                         } else {
-                            Toast.makeText(
-                                context,
-                                "Backup Failed: ${result.exceptionOrNull()?.message}",
-                                Toast.LENGTH_LONG
-                            ).show()
+                            val reason = userFacingBackupError(
+                                result.exceptionOrNull(),
+                                "Backup failed. Check free storage and try again."
+                            )
+                            Toast.makeText(context, "Backup Failed: $reason", Toast.LENGTH_LONG).show()
                         }
                     } finally {
-                        pendingV2ExportPassword.value = null
+                        pendingV2ExportPassword.clear()
                         pendingV2ExportPacks.value = null
                     }
                 }
@@ -221,7 +235,10 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                                     }
                                 },
                                 onFailure = { error ->
-                                    val msg = error.message ?: "Restore failed"
+                                    val msg = userFacingBackupError(
+                                        error,
+                                        "Restore failed. Check the file and password, then try again."
+                                    )
                                     importErrorMessage.value = msg
                                     Toast.makeText(context, "Restore Failed: $msg", Toast.LENGTH_LONG).show()
                                 }
@@ -233,73 +250,81 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
 
             if (pendingRegionPacksToEnable.value.isNotEmpty()) {
                 val packsToPrompt = pendingRegionPacksToEnable.value
-                val packNames = packsToPrompt.joinToString(", ") { packId ->
-                    when (packId) {
-                        "in" -> "India"
-                        "us" -> "United States"
-                        else -> packId.uppercase()
+                // Wait for localized names so the dialog never flashes raw pack IDs.
+                val packNamesById by produceState<Map<String, String>?>(
+                    initialValue = null,
+                    context,
+                    packsToPrompt
+                ) {
+                    value = withContext(Dispatchers.IO) {
+                        loadPackDisplayNames(context, packsToPrompt)
                     }
                 }
-                val isSingle = packsToPrompt.size == 1
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { pendingRegionPacksToEnable.value = emptyList() },
-                    title = { androidx.compose.material3.Text("Enable Region Packs?") },
-                    text = {
-                        androidx.compose.material3.Text(
-                            "This backup contains documents from $packNames. Your imported documents are already visible. " +
-                                "Enable ${if (isSingle) "this region pack" else "these region packs"} to add new documents for ${if (isSingle) "it" else "them"}?"
-                        )
-                    },
-                    confirmButton = {
-                        androidx.compose.material3.TextButton(
-                            onClick = {
-                                val app = context.applicationContext as CardKeeperApplication
-                                val gate = app.container.entitlementManager
-                                val enabledPacks = packPrefs.getEnabledPackIds().toMutableSet()
-                                var blockedCount = 0
-                                packsToPrompt.forEach { packId ->
-                                    if (gate.canEnableRegionPack(enabledPacks, packId)) {
-                                        packPrefs.setPackEnabled(packId, true)
-                                        enabledPacks.add(packId)
+                val resolvedNames = packNamesById
+                if (resolvedNames != null) {
+                    val packNames = packsToPrompt.joinToString(", ") { packId ->
+                        resolvedNames[packId] ?: packId.uppercase()
+                    }
+                    val isSingle = packsToPrompt.size == 1
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { pendingRegionPacksToEnable.value = emptyList() },
+                        title = { androidx.compose.material3.Text("Enable Region Packs?") },
+                        text = {
+                            androidx.compose.material3.Text(
+                                "This backup contains documents from $packNames. Your imported documents are already visible. " +
+                                    "Enable ${if (isSingle) "this region pack" else "these region packs"} to add new documents for ${if (isSingle) "it" else "them"}?"
+                            )
+                        },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(
+                                onClick = {
+                                    val app = context.applicationContext as CardKeeperApplication
+                                    val gate = app.container.entitlementManager
+                                    val enabledPacks = packPrefs.getEnabledPackIds().toMutableSet()
+                                    var blockedCount = 0
+                                    packsToPrompt.forEach { packId ->
+                                        if (gate.canEnableRegionPack(enabledPacks, packId)) {
+                                            packPrefs.setPackEnabled(packId, true)
+                                            enabledPacks.add(packId)
+                                        } else {
+                                            blockedCount += 1
+                                        }
+                                    }
+                                    pendingRegionPacksToEnable.value = emptyList()
+                                    if (blockedCount > 0) {
+                                        Toast.makeText(
+                                            context,
+                                            "Upgrade to Kards Pro to enable more region packs.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                        proUpsellTrigger = ProTrigger.SECOND_REGION_PACK
                                     } else {
-                                        blockedCount += 1
+                                        Toast.makeText(context, "Enabled: $packNames", Toast.LENGTH_SHORT).show()
                                     }
                                 }
-                                pendingRegionPacksToEnable.value = emptyList()
-                                if (blockedCount > 0) {
-                                    Toast.makeText(
-                                        context,
-                                        "Upgrade to Kards Pro to enable more region packs.",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                    proUpsellTrigger = ProTrigger.SECOND_REGION_PACK
-                                } else {
-                                    Toast.makeText(context, "Enabled: $packNames", Toast.LENGTH_SHORT).show()
-                                }
+                            ) {
+                                androidx.compose.material3.Text("Enable")
                             }
-                        ) {
-                            androidx.compose.material3.Text("Enable")
+                        },
+                        dismissButton = {
+                            androidx.compose.material3.TextButton(
+                                onClick = { pendingRegionPacksToEnable.value = emptyList() }
+                            ) {
+                                androidx.compose.material3.Text("Not Now")
+                            }
                         }
-                    },
-                    dismissButton = {
-                        androidx.compose.material3.TextButton(
-                            onClick = { pendingRegionPacksToEnable.value = emptyList() }
-                        ) {
-                            androidx.compose.material3.Text("Not Now")
-                        }
-                    }
-                )
+                    )
+                }
             }
 
             com.impactflowlabs.cardkeeper.ui.settings.SettingsRoute(
                 navigateBack = { navController.popBackStack() },
                 viewModel = settingsViewModel,
                 onExport = { password ->
-                    currentPassword.value = password
+                    currentPassword.store(password)
                     val app = context.applicationContext as CardKeeperApplication
                     app.isExternalActionActive = true
-                    val timestamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.getDefault()).format(java.util.Date())
-                    exportLauncher.launch("kards_backup_$timestamp.zip")
+                    exportLauncher.launch(backupFileName("kards_backup"))
                 },
                 onExportSelectedRegions = { password, selectedPackIds ->
                     val app = context.applicationContext as CardKeeperApplication
@@ -311,13 +336,9 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         proUpsellTrigger = paywallTrigger
                     } else {
                         app.isExternalActionActive = true
-                        pendingV2ExportPassword.value = password
+                        pendingV2ExportPassword.store(password)
                         pendingV2ExportPacks.value = selectedPackIds
-                        val timestamp = java.text.SimpleDateFormat(
-                            "yyyyMMdd_HHmmss",
-                            java.util.Locale.getDefault()
-                        ).format(java.util.Date())
-                        exportSelectedRegionsLauncher.launch("kards_backup_v2_$timestamp.zip")
+                        exportSelectedRegionsLauncher.launch(backupFileName("kards_backup_v2"))
                     }
                 },
                 onRequestProUpgrade = { trigger -> proUpsellTrigger = trigger },
@@ -340,13 +361,21 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val pendingBackupRequest = remember {
                 mutableStateOf<Pair<String, () -> Unit>?>(null)
             }
-            val pendingBackupPassword = remember { mutableStateOf<String?>(null) }
+            val pendingBackupPassword = remember { EphemeralPassword() }
+            var awaitingBackupUri by remember { mutableStateOf(false) }
+            DisposableEffect(Unit) {
+                onDispose { pendingBackupPassword.clear() }
+            }
 
             val regionBackupLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.CreateDocument("application/zip")
             ) { uri ->
                 val request = pendingBackupRequest.value
-                val password = pendingBackupPassword.value
+                val password = pendingBackupPassword.take()
+                // Clear the request before the export coroutine starts so the password dialog
+                // cannot render again while the backup is being written.
+                pendingBackupRequest.value = null
+                awaitingBackupUri = false
                 if (uri == null || request == null || password == null) {
                     if (uri == null && request != null) {
                         Toast.makeText(
@@ -355,8 +384,7 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                             Toast.LENGTH_SHORT
                         ).show()
                     }
-                    pendingBackupRequest.value = null
-                    pendingBackupPassword.value = null
+                    pendingBackupPassword.clear()
                     return@rememberLauncherForActivityResult
                 }
                 val (_, onVerified) = request
@@ -367,12 +395,20 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         // Full v1 backup includes legacy repositories plus non-legacy dynamic records,
                         // so a backup-before-disable can restore every card in the app.
                         val result = app.container.backupManager.exportData(password, uri)
-                        val nonEmpty = result.isSuccess && isBackupOutputNonEmpty(context, uri)
+                        val nonEmpty = result.isSuccess &&
+                            withContext(Dispatchers.IO) { isBackupOutputNonEmpty(context, uri) }
                         if (nonEmpty) {
                             Toast.makeText(context, "Backup verified. Disabling region pack.", Toast.LENGTH_LONG).show()
                             onVerified()
                         } else {
-                            val reason = result.exceptionOrNull()?.message ?: "backup file was empty"
+                            val reason = if (result.isSuccess) {
+                                "backup file was empty"
+                            } else {
+                                userFacingBackupError(
+                                    result.exceptionOrNull(),
+                                    "backup could not be created"
+                                )
+                            }
                             Toast.makeText(
                                 context,
                                 "Backup failed ($reason). Region pack was not disabled.",
@@ -381,28 +417,27 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         }
                     } finally {
                         pendingBackupRequest.value = null
-                        pendingBackupPassword.value = null
+                        pendingBackupPassword.clear()
+                        awaitingBackupUri = false
                     }
                 }
             }
 
             pendingBackupRequest.value?.let { (packId, _) ->
-                if (pendingBackupPassword.value == null) {
+                if (!awaitingBackupUri) {
                     com.impactflowlabs.cardkeeper.ui.settings.PasswordDialog(
                         isExport = true,
                         onDismiss = {
                             pendingBackupRequest.value = null
-                            pendingBackupPassword.value = null
+                            pendingBackupPassword.clear()
+                            awaitingBackupUri = false
                         },
                         onConfirm = { password ->
-                            pendingBackupPassword.value = password
+                            pendingBackupPassword.store(password)
+                            awaitingBackupUri = true
                             val app = context.applicationContext as CardKeeperApplication
                             app.isExternalActionActive = true
-                            val timestamp = java.text.SimpleDateFormat(
-                                "yyyyMMdd_HHmmss",
-                                java.util.Locale.getDefault()
-                            ).format(java.util.Date())
-                            regionBackupLauncher.launch("kards_backup_${packId}_$timestamp.zip")
+                            regionBackupLauncher.launch(backupFileName("kards_backup_$packId"))
                         }
                     )
                 }
@@ -495,11 +530,50 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
     }
 }
 
-private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
-    is FragmentActivity -> this
-    is ContextWrapper -> baseContext.findFragmentActivity()
-    else -> null
+private fun backupFileName(prefix: String): String {
+    val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+    return "${prefix}_$timestamp.zip"
 }
+
+private val USER_SAFE_BACKUP_MESSAGES = setOf(
+    "Incorrect backup password or corrupted backup file.",
+    "Cannot open file stream",
+    "Cannot open output file stream",
+    "Backup passphrase must not be empty",
+    "Input is not a valid .kards v2 archive",
+    "Backup contains an unknown region pack.",
+    "Backup contains invalid document field data.",
+    "Backup contains an invalid document schema snapshot.",
+    "Backup archive exceeds the maximum allowed size.",
+    "Backup metadata entry exceeds the maximum allowed size.",
+    "Backup image entry exceeds the maximum allowed size.",
+    "Invalid Backup: Missing data.json",
+    "Invalid backup file (too short)",
+    "Unable to resolve an image for backup",
+    "An image file is missing from backup",
+    "Unable to decrypt an image for backup",
+    "Duplicate image name in backup",
+    "Unable to resolve a document image for backup",
+    "A document image file is missing from backup",
+    "Duplicate document image name in backup",
+    "Unable to decrypt a document image for backup"
+)
+
+/** Maps unexpected backup exceptions to user-safe copy so internals never reach the UI. */
+internal fun userFacingBackupError(error: Throwable?, fallback: String): String {
+    val message = error?.message?.trim().orEmpty()
+    return if (message in USER_SAFE_BACKUP_MESSAGES) message else fallback
+}
+
+/** Resolves localized pack names from the bundled index instead of hardcoded per-pack labels. */
+internal fun loadPackDisplayNames(context: Context, packIds: List<String>): Map<String, String> =
+    runCatching {
+        val raw = context.assets.open("packs/pack-index.json").bufferedReader().use { it.readText() }
+        val localeTag = Locale.getDefault().toLanguageTag()
+        RegionPackParser.parseIndex(raw).packs
+            .filter { it.packId in packIds }
+            .associate { it.packId to it.localizedDisplayName(localeTag) }
+    }.getOrDefault(emptyMap())
 
 private fun isBackupOutputNonEmpty(
     context: android.content.Context,

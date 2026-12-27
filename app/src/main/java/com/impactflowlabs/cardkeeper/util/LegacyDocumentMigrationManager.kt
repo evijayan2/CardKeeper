@@ -2,6 +2,7 @@ package com.impactflowlabs.cardkeeper.util
 
 import android.util.Log
 import com.impactflowlabs.cardkeeper.BuildConfig
+import com.impactflowlabs.cardkeeper.data.backup.legacyRowMigrations
 import com.impactflowlabs.cardkeeper.data.backup.migrateLegacyBackupToDocumentRecords
 import com.impactflowlabs.cardkeeper.data.model.BackupData
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
@@ -87,12 +88,8 @@ class LegacyDocumentMigrationManager(
                     rewardCards = rewardCardRepository.getAllRewardCards().first(),
                     organizationAssignments = organizationRepository.allAssignments.first()
                 )
-                val legacyRowCount = with(legacyData) {
-                    financialAccounts.size + aadharCards.size + panCards.size +
-                        passports.size + greenCards.size + identityDocuments.size +
-                        insuranceCards.size + giftCards.size + rewardCards.size +
-                        customCards.size
-                }
+                val legacyRows = legacyData.legacyRowMigrations()
+                val legacyRowCount = legacyRows.size
                 val existingRecords = documentRecordRepository.getAll()
                 val existingLegacyIds = existingRecords
                     .filter { it.id.startsWith(LEGACY_PREFIX) }
@@ -118,17 +115,8 @@ class LegacyDocumentMigrationManager(
                     return@withContext 0
                 }
 
-                val expectedMigratedIds = buildSet {
-                    legacyData.financialAccounts.forEach { add("migrated:financial:${it.id}") }
-                    legacyData.aadharCards.forEach { add("migrated:aadhaar:${it.id}") }
-                    legacyData.panCards.forEach { add("migrated:pan:${it.id}") }
-                    legacyData.passports.forEach { add("migrated:passport:${it.id}") }
-                    legacyData.greenCards.forEach { add("migrated:greencard:${it.id}") }
-                    legacyData.identityDocuments.forEach { add("migrated:identity:${it.id}") }
-                    legacyData.insuranceCards.forEach { add("migrated:insurance:${it.id}") }
-                    legacyData.giftCards.forEach { add("migrated:giftcard:${it.id}") }
-                    legacyData.rewardCards.forEach { add("migrated:rewards:${it.id}") }
-                    legacyData.customCards.forEach { add("migrated:customcard:${it.id}") }
+                val expectedMigratedIds = legacyRows.mapTo(mutableSetOf()) { row ->
+                    row.kind.migratedId(row.legacyId)
                 }
                 val standaloneExisting = existingRecords
                     .filter { it.isStandaloneRecord() }
@@ -139,6 +127,11 @@ class LegacyDocumentMigrationManager(
                     fallbackTimestampMs = nowMs
                 )
                 val migratedRows = converted.filter { it.id in expectedMigratedIds }
+                // Never clear the legacy tables unless every source row produced a converted
+                // record; a mismatch means the id spec drifted and clearing would lose data.
+                check(migratedRows.size == legacyRowCount) {
+                    "Legacy migration converted ${migratedRows.size} of $legacyRowCount rows"
+                }
                 val existingById = standaloneExisting.associateBy { it.id }
                 val mirrorsById = existingRecords
                     .filter { it.id.startsWith(LEGACY_PREFIX) }
@@ -221,7 +214,8 @@ class LegacyDocumentMigrationManager(
  * Merges an existing `document_records` row into a fresh migration/import conversion without
  * clobbering record-owned metadata (profile, expiry overrides, schema snapshot, organization
  * fields, original creation timestamp, extra multipage images, or barcode metadata). Non-null
- * existing metadata wins; null existing metadata falls back to the migrated value.
+ * existing metadata wins; null existing metadata falls back to the migrated value. Extra image
+ * refs are unioned so a partial older mirror cannot drop migrated logo/page images.
  */
 internal fun mergePreservingMetadata(
     existing: DocumentRecord,
@@ -233,7 +227,9 @@ internal fun mergePreservingMetadata(
     schemaSnapshotJson = existing.schemaSnapshotJson ?: migrated.schemaSnapshotJson,
     folderName = existing.folderName ?: migrated.folderName,
     tagsJson = existing.tagsJson ?: migrated.tagsJson,
-    extraImageRefsJson = migrated.extraImageRefsJson ?: existing.extraImageRefsJson,
+    extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(
+        (existing.extraImageRefs() + migrated.extraImageRefs()).distinct()
+    ),
     barcodePayload = existing.barcodePayload ?: migrated.barcodePayload,
     barcodeFormat = existing.barcodeFormat ?: migrated.barcodeFormat,
     createdAt = existing.createdAt

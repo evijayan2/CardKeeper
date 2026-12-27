@@ -12,72 +12,15 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
+import com.impactflowlabs.cardkeeper.util.KardsJson
 import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BillingRepositoryTest {
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+    private val json = KardsJson
     private val cacheKey = ByteArray(32) { 3 }
     private var clock = 10_000L
-
-    private class FakeBillingGateway : BillingGateway {
-        override var onPurchasesUpdated: ((BillingGatewayResult<List<BillingPurchase>>) -> Unit)? = null
-        var productResult: BillingGatewayResult<BillingProduct> =
-            BillingGatewayResult.Success(BillingProduct(KARDS_PRO_SKU, "$4.99"))
-        var purchasesResult: BillingGatewayResult<List<BillingPurchase>> =
-            BillingGatewayResult.Success(emptyList())
-        var acknowledgeResult: BillingGatewayResult<Unit> = BillingGatewayResult.Success(Unit)
-        var launchResult: BillingGatewayResult<Unit> = BillingGatewayResult.Success(Unit)
-        val acknowledgedTokens = mutableListOf<String>()
-        var queryPurchasesCalls = 0
-        var launchCalls = 0
-        var launchGate: CompletableDeferred<Unit>? = null
-
-        override suspend fun queryProduct(sku: String): BillingGatewayResult<BillingProduct> =
-            productResult
-
-        override suspend fun queryPurchases(): BillingGatewayResult<List<BillingPurchase>> {
-            queryPurchasesCalls++
-            return purchasesResult
-        }
-
-        override suspend fun acknowledgePurchase(purchaseToken: String): BillingGatewayResult<Unit> {
-            acknowledgedTokens += purchaseToken
-            return acknowledgeResult
-        }
-
-        override suspend fun launchPurchase(
-            activity: Activity,
-            sku: String
-        ): BillingGatewayResult<Unit> {
-            launchCalls++
-            launchGate?.await()
-            return launchResult
-        }
-    }
-
-    private class FakeCacheStore(var blob: String? = null) : EntitlementCacheStore {
-        var writes = 0
-        var deletes = 0
-
-        override fun read(): String? = blob
-
-        override fun write(blob: String): Boolean {
-            this.blob = blob
-            writes++
-            return true
-        }
-
-        override fun delete() {
-            blob = null
-            deletes++
-        }
-    }
 
     private fun encryptedCache(cache: EntitlementCache, key: ByteArray = cacheKey): String =
         EntitlementCacheCodec.encode(cache, key, json)!!
@@ -461,6 +404,73 @@ class BillingRepositoryTest {
         clock += BillingRepository.RECONCILE_THROTTLE_MS + 1
         repo.reconcile()
         assertThat(gateway.queryPurchasesCalls).isEqualTo(2)
+    }
+
+    @Test
+    fun `failed silent reconcile is not throttled so an immediate retry succeeds`() = runTest {
+        val gateway = FakeBillingGateway().apply {
+            purchasesResult = BillingGatewayResult.Failure(BillingFailureReason.NETWORK_ERROR)
+        }
+        val repo = newRepository(gateway, FakeCacheStore())
+
+        repo.reconcile()
+        assertThat(gateway.queryPurchasesCalls).isEqualTo(1)
+        assertThat(repo.state.value.storeAvailable).isFalse()
+
+        gateway.purchasesResult = BillingGatewayResult.Success(emptyList())
+        repo.reconcile()
+
+        assertThat(gateway.queryPurchasesCalls).isEqualTo(2)
+        assertThat(repo.state.value.storeAvailable).isTrue()
+        assertThat(repo.state.value.canBuy).isTrue()
+
+        // A successful sync restores throttling for rapid follow-up resumes.
+        clock += 200L
+        repo.reconcile()
+        assertThat(gateway.queryPurchasesCalls).isEqualTo(2)
+    }
+
+    @Test
+    fun `empty or unrelated purchase updates do not report cancellation`() = runTest {
+        val gateway = FakeBillingGateway().apply {
+            purchasesResult = BillingGatewayResult.Failure(BillingFailureReason.STORE_UNAVAILABLE)
+        }
+        val repo = newRepository(gateway, FakeCacheStore())
+        repo.reconcile()
+        assertThat(repo.state.value.storeAvailable).isFalse()
+
+        gateway.onPurchasesUpdated?.invoke(BillingGatewayResult.Success(emptyList()))
+        advanceUntilIdle()
+
+        assertThat(repo.state.value.message).isNull()
+        assertThat(repo.state.value.isPro).isFalse()
+        assertThat(repo.state.value.storeAvailable).isTrue()
+
+        gateway.onPurchasesUpdated?.invoke(
+            BillingGatewayResult.Success(listOf(purchase(products = listOf("other_sku"))))
+        )
+        advanceUntilIdle()
+
+        assertThat(repo.state.value.message).isNull()
+        assertThat(repo.state.value.isPro).isFalse()
+    }
+
+    @Test
+    fun `store unavailable purchase update disables buy and reports the reason`() = runTest {
+        val gateway = FakeBillingGateway()
+        val repo = newRepository(gateway, FakeCacheStore())
+        repo.reconcile()
+        assertThat(repo.state.value.canBuy).isTrue()
+
+        gateway.onPurchasesUpdated?.invoke(
+            BillingGatewayResult.Failure(BillingFailureReason.STORE_UNAVAILABLE)
+        )
+        advanceUntilIdle()
+
+        assertThat(repo.state.value.storeAvailable).isFalse()
+        assertThat(repo.state.value.canBuy).isFalse()
+        assertThat(repo.state.value.message)
+            .isEqualTo("Google Play Store is unavailable on this device.")
     }
 
     @Test

@@ -204,17 +204,17 @@ fun SettingsScreen(
             SettingsSection(title = "Appearance") {
                 Text("Theme", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(8.dp))
-                ThemeOption(
+                SettingsRadioOption(
                     selected = themeMode == "SYSTEM",
                     onClick = { viewModel.selectTheme("SYSTEM") },
                     text = "System Default"
                 )
-                ThemeOption(
+                SettingsRadioOption(
                     selected = themeMode == "LIGHT",
                     onClick = { viewModel.selectTheme("LIGHT") },
                     text = "Light"
                 )
-                ThemeOption(
+                SettingsRadioOption(
                     selected = themeMode == "DARK",
                     onClick = { viewModel.selectTheme("DARK") },
                     text = "Dark"
@@ -225,27 +225,27 @@ fun SettingsScreen(
             SettingsSection(title = "Security & Auto-Lock") {
                 Text("Auto-Lock timeout", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(8.dp))
-                AutoLockOption(
+                SettingsRadioOption(
                     selected = autoLockTimeout == 0,
                     onClick = { viewModel.updateAutoLockTimeout(0) },
                     text = "Immediately (on background)"
                 )
-                AutoLockOption(
+                SettingsRadioOption(
                     selected = autoLockTimeout == 1,
                     onClick = { viewModel.updateAutoLockTimeout(1) },
                     text = "1 Minute"
                 )
-                AutoLockOption(
+                SettingsRadioOption(
                     selected = autoLockTimeout == 5,
                     onClick = { viewModel.updateAutoLockTimeout(5) },
                     text = "5 Minutes"
                 )
-                AutoLockOption(
+                SettingsRadioOption(
                     selected = autoLockTimeout == 15,
                     onClick = { viewModel.updateAutoLockTimeout(15) },
                     text = "15 Minutes"
                 )
-                AutoLockOption(
+                SettingsRadioOption(
                     selected = autoLockTimeout == -1,
                     onClick = { viewModel.updateAutoLockTimeout(-1) },
                     text = "Never"
@@ -274,17 +274,17 @@ fun SettingsScreen(
             SettingsSection(title = "General") {
                 Text("Date format", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(8.dp))
-                DateFormatOption(
+                SettingsRadioOption(
                     selected = dateFormat == "DEFAULT",
                     onClick = { viewModel.selectDateFormat("DEFAULT") },
                     text = "App Decides (Country Spec.)"
                 )
-                DateFormatOption(
+                SettingsRadioOption(
                     selected = dateFormat == "SYSTEM",
                     onClick = { viewModel.selectDateFormat("SYSTEM") },
                     text = "System Default"
                 )
-                DateFormatOption(
+                SettingsRadioOption(
                     selected = dateFormat == "CUSTOM",
                     onClick = { viewModel.selectDateFormat("CUSTOM") },
                     text = "Custom (DD/MM/YYYY)"
@@ -409,7 +409,7 @@ fun SettingsScreen(
                 ) {
                     Text("Version", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        text = appVersion.ifEmpty { "1.0.0" },
+                        text = formatAboutRowVersion(appVersion),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -441,7 +441,7 @@ fun AboutDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Kards: Secure Vault for your Cards and Documents.")
                 Text("Developed by Impact Flow Labs LLC.")
-                Text("Version: ${appVersion.ifEmpty { "1.0.0" }}")
+                Text(formatAboutDialogVersion(appVersion))
                 Text("All your data is encrypted with AES-256 GCM using your biometric-secured master key.")
                 onOpenCompanyWebsite?.let { openWebsite ->
                     TextButton(onClick = openWebsite) {
@@ -645,7 +645,7 @@ private fun KardsProSection(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text(if (proState.isBusy) "Please wait…" else "Unlock Pro")
+                Text(if (proState.isBusy) "Please wait…" else "Unlock Kards Pro")
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -674,37 +674,7 @@ private fun LegalRow(text: String, onClick: (() -> Unit)?) {
 }
 
 @Composable
-fun ThemeOption(selected: Boolean, onClick: () -> Unit, text: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(text = text, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-@Composable
-fun AutoLockOption(selected: Boolean, onClick: () -> Unit, text: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(text = text, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-@Composable
-fun DateFormatOption(selected: Boolean, onClick: () -> Unit, text: String) {
+private fun SettingsRadioOption(selected: Boolean, onClick: () -> Unit, text: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()

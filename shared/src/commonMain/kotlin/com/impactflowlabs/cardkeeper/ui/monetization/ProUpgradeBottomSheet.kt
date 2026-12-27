@@ -24,7 +24,7 @@ import com.impactflowlabs.cardkeeper.monetization.priceLine
 
 /**
  * Contextual Kards Pro paywall (KARDS-304). Shows the trigger-specific headline, the dynamic
- * Play price (or cached price), pending state and Restore Purchase. Auto-dismisses once Pro
+ * Play price (or cached price), pending state and Restore Purchases. Auto-dismisses once Pro
  * becomes active.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -108,7 +108,7 @@ fun ProUpgradeBottomSheet(
                 enabled = !proState.isBusy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Restore Purchase")
+                Text("Restore Purchases")
             }
             Text(
                 text = "Your vault stays encrypted and works offline. Pro only unlocks paid extras.",

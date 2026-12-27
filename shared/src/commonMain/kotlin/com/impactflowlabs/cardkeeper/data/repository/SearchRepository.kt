@@ -2,16 +2,15 @@ package com.impactflowlabs.cardkeeper.data.repository
 
 import com.impactflowlabs.cardkeeper.data.model.SearchResult
 import com.impactflowlabs.cardkeeper.data.model.isStandaloneRecord
+import com.impactflowlabs.cardkeeper.util.KardsJson
+import com.impactflowlabs.cardkeeper.util.formatDocumentTypeLabel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.json.Json
-
-private val searchMetadataJson = Json { ignoreUnknownKeys = true }
 
 private fun parseSearchTags(tagsJson: String?): List<String> {
     val raw = tagsJson?.takeIf { it.isNotBlank() } ?: return emptyList()
-    return runCatching { searchMetadataJson.decodeFromString<List<String>>(raw) }
+    return runCatching { KardsJson.decodeFromString<List<String>>(raw) }
         .getOrDefault(emptyList())
         .filter { it.isNotBlank() }
 }
@@ -55,11 +54,7 @@ class SearchRepository(
 
     private fun com.impactflowlabs.cardkeeper.data.model.DocumentRecord.toSearchResult(): SearchResult {
         val typeSlug = qualifiedTypeId.substringAfter(':')
-        val typeLabel = typeSlug
-            .split('_')
-            .filter { it.isNotBlank() }
-            .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
-            .ifBlank { "Document" }
+        val typeLabel = formatDocumentTypeLabel(qualifiedTypeId, fallback = "Document")
         val categoryLabel = category.replaceFirstChar { it.uppercase() }
         return SearchResult(
             id = id.hashCode(),

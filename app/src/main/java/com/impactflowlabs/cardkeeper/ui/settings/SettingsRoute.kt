@@ -2,7 +2,6 @@ package com.impactflowlabs.cardkeeper.ui.settings
 
 import android.Manifest
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -34,6 +33,7 @@ import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.ui.export.ExportRegionOption
 import com.impactflowlabs.cardkeeper.ui.viewmodel.AppViewModelProvider
 import com.impactflowlabs.cardkeeper.ui.viewmodel.SettingsViewModel
+import com.impactflowlabs.cardkeeper.util.findFragmentActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -217,8 +217,3 @@ private fun buildExportRegionOptions(
     return mergeExportRegionOptions(installed, counts)
 }
 
-private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
-    is FragmentActivity -> this
-    is ContextWrapper -> baseContext.findFragmentActivity()
-    else -> null
-}

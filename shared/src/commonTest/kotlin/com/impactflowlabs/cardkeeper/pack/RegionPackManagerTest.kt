@@ -5,6 +5,7 @@ import com.impactflowlabs.cardkeeper.monetization.EntitlementPolicy
 import com.impactflowlabs.cardkeeper.monetization.FeatureGate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -40,9 +41,9 @@ class RegionPackManagerTest {
         val purgedRecords = mutableListOf<String>()
         val canceledReminders = mutableListOf<String>()
         val resetHealth = mutableListOf<String>()
-        override fun purgeRecordsAndImages(packId: String) { purgedRecords.add(packId) }
-        override fun cancelExpiryReminders(packId: String) { canceledReminders.add(packId) }
-        override fun resetPackHealth(packId: String) { resetHealth.add(packId) }
+        override suspend fun purgeRecordsAndImages(packId: String) { purgedRecords.add(packId) }
+        override suspend fun cancelExpiryReminders(packId: String) { canceledReminders.add(packId) }
+        override suspend fun resetPackHealth(packId: String) { resetHealth.add(packId) }
     }
 
     private fun sampleRecord(id: String, packId: String, typeId: String) = DocumentRecord(
@@ -66,7 +67,7 @@ class RegionPackManagerTest {
     }
 
     @Test
-    fun `global pack cannot be disabled and empty pack disables immediately`() {
+    fun `global pack cannot be disabled and empty pack disables immediately`() = runTest {
         val prefs = FakePreferences(setOf("global", "in", "us"))
         val purger = FakePurger()
         val manager = RegionPackManager(prefs, purger) { emptyList() }
@@ -80,7 +81,7 @@ class RegionPackManagerTest {
     }
 
     @Test
-    fun `non-empty pack requires confirmation and respects backup and biometric guards`() {
+    fun `non-empty pack requires confirmation and respects backup and biometric guards`() = runTest {
         val prefs = FakePreferences(setOf("global", "in"))
         val purger = FakePurger()
         val indiaDocs = listOf(

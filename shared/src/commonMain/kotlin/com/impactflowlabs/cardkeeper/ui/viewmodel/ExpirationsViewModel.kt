@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.data.model.isStandaloneRecord
 import com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository
+import com.impactflowlabs.cardkeeper.util.formatDocumentTypeLabel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -72,11 +73,7 @@ internal fun buildDocumentExpiryItems(
                 daysRemaining <= 90 -> ExpiryStatus.EXPIRING_LATER
                 else -> null // Omit documents far in the future (>90 days)
             } ?: return@forEach
-            val typeLabel = record.qualifiedTypeId.substringAfter(':')
-                .split('_')
-                .filter { it.isNotBlank() }
-                .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
-                .ifBlank { "Document" }
+            val typeLabel = formatDocumentTypeLabel(record.qualifiedTypeId, fallback = "Document")
             items.add(
                 DocumentExpiryItem(
                     id = record.id.hashCode(),
