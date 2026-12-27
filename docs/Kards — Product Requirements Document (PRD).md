@@ -233,7 +233,7 @@ Mirrors **Travel Document Vault's** one-time-unlock approach to avoid subscripti
 | Additional / Downloadable Region Packs | — | Included | Included |
 | Community Template Registry Import | Browse/Preview only | One-Tap Import | Included |
 | Family Profiles *(Wave 3.1)* | — | Included | Included |
-| Encrypted Local Backup & Restore (.kards) | Single-region offboarding export (on pack disable/switch) | Full Multi-Region Selective Backup & Restore | Included |
+| Encrypted Local Backup & Restore (.kards) | Single-region offboarding export (on pack disable/switch); restore/import never gated | Full Multi-Region Selective `.kards` Export (restore/import never gated) | Included |
 | Cloud Sync to User's Own Drive (requires server) | — | — | Separate Paid Tier (TBD) |
 
 **Key Principles:**

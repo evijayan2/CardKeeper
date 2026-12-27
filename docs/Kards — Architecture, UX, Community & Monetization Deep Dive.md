@@ -109,7 +109,7 @@
 
 * **Option A Split:**  
   * **Free Forever:** All security/encryption/offline features, `global` \+ **1 active Region Pack**, **up to 10 cards total**, up to 3 custom templates, local expiry reminders, full-item password-protected PDF export, and single-region offboarding `.kards` export when disabling/switching a pack.  
-  * **One-Time Pro Unlock:** Unlimited cards, unlimited/multi-region packs, unlimited custom templates, Community Registry one-tap import, Family Profiles, selective PDF image/page export, and full multi-region selective `.kards` backup/restore (with encrypted offline Play Billing entitlement caching).  
+  * **One-Time Pro Unlock:** Unlimited cards, unlimited/multi-region packs, selective PDF image/page export, and full multi-region selective `.kards` export (restore/import is never gated; with encrypted offline Play Billing entitlement caching). `kards_pro_lifetime` also unlocks unlimited custom templates, Community Registry one-tap import, and Family Profiles once **Wave 3.1** ships.  
 * **Preview-Before-You-Pay:** Free users browse all Region Packs with field previews (Community Templates previews arrive with Wave 3.1); Pro gates activation and one-tap import.  
 * **Ranked Intent-Based Conversion Triggers (No Timed Pop-Ups):** Wave 3 live triggers: (1) 2nd concurrent Region Pack, (2) 11th saved card, (3) selective PDF image/page export, (4) multi-region selective `.kards` export. Wave 3.1 adds Family Profiles (ranked #2) and the 4th custom template / Community one-tap import (ranked #5).  
 * **v1.0.7 Grandfathering Rule (KARDS-304):** Existing users upgrading with \>10 saved cards retain full view, edit, export, and delete access; the 10-card Free cap gates only creating new cards while `totalCards >= 10`.  
