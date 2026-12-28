@@ -202,4 +202,38 @@ class DynamicDocumentFormTest {
         )
         assertThat(isValidScannedFieldValue(rewardsType, "barcode_value", "ANY-RAW-BARCODE-123")).isTrue()
     }
+
+    @Test
+    fun `normalizeScannedFieldValue accepts DL QR payloads with separators and 16-char format`() {
+        val packsDir = java.io.File("src/main/assets/packs")
+        val dlDef = com.impactflowlabs.cardkeeper.pack.RegionPackParser.parseDocumentType(
+            "in",
+            java.io.File(packsDir, "in/driving_license.json").readText(Charsets.UTF_8)
+        )
+        val dlType = ResolvedDocumentType(
+            packId = "in",
+            packVersion = "1.0.0",
+            qualifiedTypeId = "in:driving_license",
+            definition = dlDef,
+            effectiveCaptureModes = dlDef.captureModes,
+            effectiveSupportedScans = dlDef.supportedScans,
+            isDegraded = false,
+            countryCode = "IN"
+        )
+
+        assertThat(normalizeScannedFieldValue(dlType, "dl_number", "MH1220200012345"))
+            .isEqualTo("MH1220200012345")
+        assertThat(normalizeScannedFieldValue(dlType, "dl_number", "MH-12-2020-0012345"))
+            .isEqualTo("MH1220200012345")
+        assertThat(normalizeScannedFieldValue(dlType, "dl_number", "AP03N1997002433A"))
+            .isEqualTo("AP03N1997002433A")
+        assertThat(normalizeScannedFieldValue(dlType, "dl_number", "AP-03N-1997-002433A"))
+            .isEqualTo("AP03N1997002433A")
+        assertThat(normalizeScannedFieldValue(dlType, "dl_number", "mh1220200012345"))
+            .isEqualTo("MH1220200012345")
+        assertThat(normalizeScannedFieldValue(dlType, "dl_number", "DL NO: MH12 2020 0012345"))
+            .isEqualTo("MH1220200012345")
+        assertThat(normalizeScannedFieldValue(dlType, "dl_number", "not-a-licence"))
+            .isNull()
+    }
 }

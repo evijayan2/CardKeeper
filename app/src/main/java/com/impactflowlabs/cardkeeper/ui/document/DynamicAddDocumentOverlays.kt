@@ -49,7 +49,7 @@ internal fun DynamicScanFieldOverlay(
                                 snackbarHostState.showSnackbar("Scanned code rejected: invalid $label format.")
                             }
                         }
-                        docType != null && !isValidScannedFieldValue(docType, field.key, payload) -> {
+                        docType != null && normalizeScannedFieldValue(docType, field.key, payload) == null -> {
                             val label = field.localizedLabel(localeTag)
                             state.validationErrors = state.validationErrors + (
                                 field.key to "Scanned code does not match expected $label format"
@@ -59,7 +59,8 @@ internal fun DynamicScanFieldOverlay(
                             }
                         }
                         else -> {
-                            state.fieldValues = state.fieldValues + (field.key to payload)
+                            val value = docType?.let { normalizeScannedFieldValue(it, field.key, payload) } ?: payload
+                            state.fieldValues = state.fieldValues + (field.key to value)
                             state.validationErrors = state.validationErrors - field.key
                             state.barcodePayload = payload
                             state.barcodeFormat = format.toString()

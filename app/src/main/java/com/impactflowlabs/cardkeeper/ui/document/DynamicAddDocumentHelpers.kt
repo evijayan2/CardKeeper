@@ -13,6 +13,7 @@ import com.impactflowlabs.cardkeeper.monetization.SaveOutcome
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.pipeline.PipelineJsonParser
 import com.impactflowlabs.cardkeeper.pipeline.PipelineStep
+import com.impactflowlabs.cardkeeper.pipeline.RegexExtractor
 import com.impactflowlabs.cardkeeper.pipeline.ValidateEvaluator
 import com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScanMode
 import com.impactflowlabs.cardkeeper.ui.viewmodel.parseExpiryDate
@@ -163,15 +164,7 @@ internal fun isValidScannedFieldValue(
     fieldKey: String,
     value: String
 ): Boolean {
-    val rawExtractions = docType.definition.extractions ?: return true
-    val spec = runCatching {
-        val envelope = buildJsonObject {
-            put("schemaVersion", JsonPrimitive(docType.definition.extractionSchemaVersion))
-            put("extractions", rawExtractions)
-        }
-        PipelineJsonParser.parse(envelope.toString())
-    }.getOrNull() ?: return true
-
+    val spec = parseExtractionSpec(docType) ?: return true
     val regexValidators = spec.extractions[fieldKey]
         ?.steps
         ?.filterIsInstance<PipelineStep.Validate>()
@@ -180,6 +173,48 @@ internal fun isValidScannedFieldValue(
     if (regexValidators.isEmpty()) return true
     return regexValidators.all { step -> ValidateEvaluator.isValid(value, step) }
 }
+
+/**
+ * Normalizes a raw scanned barcode/QR payload for [fieldKey] with the field's declarative
+ * extraction pipeline: `regex` steps extract and strip the value from a longer payload, then
+ * every `validate` step must accept it. Falls back to the uppercased value for
+ * case-insensitive IDs. Returns the trimmed payload unchanged when the field has no
+ * extraction spec, or `null` when the payload does not match the declared format.
+ * Never logs raw scanned values.
+ */
+internal fun normalizeScannedFieldValue(
+    docType: ResolvedDocumentType,
+    fieldKey: String,
+    payload: String
+): String? {
+    val trimmed = payload.trim()
+    if (trimmed.isEmpty()) return null
+    val spec = parseExtractionSpec(docType) ?: return trimmed
+    val steps = spec.extractions[fieldKey]?.steps.orEmpty()
+    var candidate = trimmed
+    for (step in steps.filterIsInstance<PipelineStep.RegexMatch>()) {
+        val extracted = RegexExtractor.extractAll(candidate, step)
+        if (extracted.isNotEmpty()) candidate = extracted.first()
+    }
+    val validators = steps.filterIsInstance<PipelineStep.Validate>()
+    if (validators.isEmpty()) return candidate
+    val isValid = { value: String -> validators.all { step -> ValidateEvaluator.isValid(value, step) } }
+    if (isValid(candidate)) return candidate
+    val upper = candidate.uppercase()
+    if (upper != candidate && isValid(upper)) return upper
+    return null
+}
+
+private fun parseExtractionSpec(docType: ResolvedDocumentType) =
+    docType.definition.extractions?.let { rawExtractions ->
+        runCatching {
+            val envelope = buildJsonObject {
+                put("schemaVersion", JsonPrimitive(docType.definition.extractionSchemaVersion))
+                put("extractions", rawExtractions)
+            }
+            PipelineJsonParser.parse(envelope.toString())
+        }.getOrNull()
+    }
 
 /**
  * Picks the saved payment-card document type from the declarative `card_funding_type`
