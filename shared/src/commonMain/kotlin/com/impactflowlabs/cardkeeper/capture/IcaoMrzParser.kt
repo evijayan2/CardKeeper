@@ -71,12 +71,18 @@ data class ParsedTd1CardMrz(
             put("given_name", mrz.firstName)
             put("given_names", mrz.firstName)
         }
-        if (fullName.isNotBlank()) put("holder_name", fullName)
+        if (fullName.isNotBlank()) {
+            put("holder_name", fullName)
+            put("full_name", fullName)
+        }
         if (mrz.nationality.isNotBlank()) {
             put("nationality", mrz.nationality)
             put("country_of_birth", mrz.nationality)
         }
-        if (dobIso.isNotBlank()) put("dob", dobIso)
+        if (dobIso.isNotBlank()) {
+            put("dob", dobIso)
+            put("date_of_birth", dobIso)
+        }
         if (mrz.sex.isNotBlank()) put("sex", mrz.sex)
         if (expiryIso.isNotBlank()) {
             put("expiry_date", expiryIso)

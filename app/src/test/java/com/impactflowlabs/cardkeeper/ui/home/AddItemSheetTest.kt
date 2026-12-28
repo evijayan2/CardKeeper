@@ -3,10 +3,12 @@ package com.impactflowlabs.cardkeeper.ui.home
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Face
 import com.google.common.truth.Truth.assertThat
+import com.impactflowlabs.cardkeeper.ui.common.addSheetAutoSelectItem
 import com.impactflowlabs.cardkeeper.ui.common.addSheetGroups
 import com.impactflowlabs.cardkeeper.ui.common.addSheetPackChoices
 import com.impactflowlabs.cardkeeper.ui.common.countryFlagEmoji
 import com.impactflowlabs.cardkeeper.ui.common.defaultAddSheetPackId
+import com.impactflowlabs.cardkeeper.ui.common.filterAddSheetGroups
 import org.junit.jupiter.api.Test
 
 class AddItemSheetTest {
@@ -150,6 +152,55 @@ class AddItemSheetTest {
                 "us:ssn",
                 "custom:card"
             ).inOrder()
+    }
+
+    @Test
+    fun `filterAddSheetGroups matches labels, type ids, and group titles`() {
+        val groups = addSheetGroups(
+            packDocumentTypes = listOf(
+                resolvedType("global", "credit_card", "finance", "Credit Card"),
+                resolvedType("global", "passport", "travel", "Passport"),
+                resolvedType("us", "ssn", "identity", "Social Security Number"),
+                resolvedType("us", "global_entry", "travel", "Global Entry")
+            )
+        )
+
+        assertThat(filterAddSheetGroups(groups, "  ")).isEqualTo(groups)
+
+        val byType = filterAddSheetGroups(groups, "ssn")
+        assertThat(byType.flatMap { it.items }.map { it.qualifiedTypeId })
+            .containsExactly("us:ssn")
+
+        val byLabel = filterAddSheetGroups(groups, "pass")
+        assertThat(byLabel.flatMap { it.items }.map { it.qualifiedTypeId })
+            .containsExactly("global:passport")
+
+        val byGroup = filterAddSheetGroups(groups, "travel")
+        assertThat(byGroup.single().title).isEqualTo("Travel")
+        assertThat(byGroup.flatMap { it.items }.map { it.qualifiedTypeId })
+            .containsExactly("global:passport", "us:global_entry").inOrder()
+
+        assertThat(filterAddSheetGroups(groups, "zzz")).isEmpty()
+    }
+
+    @Test
+    fun `addSheetAutoSelectItem returns only a unique match for a non-blank query`() {
+        val groups = addSheetGroups(
+            packDocumentTypes = listOf(
+                resolvedType("global", "credit_card", "finance", "Credit Card"),
+                resolvedType("global", "passport", "travel", "Passport"),
+                resolvedType("us", "global_entry", "travel", "Global Entry")
+            )
+        )
+
+        assertThat(addSheetAutoSelectItem(groups, "")).isNull()
+        assertThat(addSheetAutoSelectItem(groups, "passport")?.qualifiedTypeId)
+            .isEqualTo("global:passport")
+        assertThat(addSheetAutoSelectItem(groups, "credit")?.qualifiedTypeId)
+            .isEqualTo("global:credit_card")
+        // Matches several items: do not auto-select.
+        assertThat(addSheetAutoSelectItem(groups, "card")).isNull()
+        assertThat(addSheetAutoSelectItem(groups, "zzz")).isNull()
     }
 
     @Test

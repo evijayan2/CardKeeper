@@ -59,6 +59,7 @@ class DynamicDocumentWiringTest {
         override suspend fun canAddCard(): Boolean = canAdd
         override fun canEnableRegionPack(currentEnabledPackIds: Set<String>, packId: String): Boolean =
             EntitlementPolicy.canEnableRegionPack(false, currentEnabledPackIds, packId)
+
         override fun canUseSelectivePdfExport(): Boolean = false
         override fun canExportRegions(selectedPackIds: Set<String>): Boolean = selectedPackIds.size <= 1
         override fun canCreateCustomTemplate(currentTemplateCount: Int): Boolean = currentTemplateCount < 3
@@ -400,6 +401,7 @@ class DynamicDocumentWiringTest {
                 countryCode = "XX"
             )
         }
+
         val credit = resolved("credit_card")
         val debit = resolved("debit_card")
         val types = mapOf(credit.qualifiedTypeId to credit, debit.qualifiedTypeId to debit)
@@ -482,8 +484,10 @@ class DynamicDocumentWiringTest {
 
     @Test
     fun `discardUnpersistedSessionImage deletes only unsaved replacement images inside card_images`() {
-        val tempDir = File(System.getProperty("java.io.tmpdir"), "session-image-cleanup-${System.nanoTime()}").apply { mkdirs() }
-        val outsideDir = File(System.getProperty("java.io.tmpdir"), "outside-image-cleanup-${System.nanoTime()}").apply { mkdirs() }
+        val tempDir =
+            File(System.getProperty("java.io.tmpdir"), "session-image-cleanup-${System.nanoTime()}").apply { mkdirs() }
+        val outsideDir =
+            File(System.getProperty("java.io.tmpdir"), "outside-image-cleanup-${System.nanoTime()}").apply { mkdirs() }
         try {
             val persistedFile = File(tempDir, "persisted.enc").apply { writeBytes(byteArrayOf(1)) }
             val replacementFile = File(tempDir, "replacement.enc").apply { writeBytes(byteArrayOf(2)) }
@@ -527,8 +531,10 @@ class DynamicDocumentWiringTest {
 
     @Test
     fun `purgeRecordImages deletes owned images but keeps shared, nested, and outside files`() {
-        val tempDir = File(System.getProperty("java.io.tmpdir"), "purge-image-cleanup-${System.nanoTime()}").apply { mkdirs() }
-        val outsideDir = File(System.getProperty("java.io.tmpdir"), "purge-outside-${System.nanoTime()}").apply { mkdirs() }
+        val tempDir =
+            File(System.getProperty("java.io.tmpdir"), "purge-image-cleanup-${System.nanoTime()}").apply { mkdirs() }
+        val outsideDir =
+            File(System.getProperty("java.io.tmpdir"), "purge-outside-${System.nanoTime()}").apply { mkdirs() }
         try {
             val front = File(tempDir, "front.enc").apply { writeBytes(byteArrayOf(1)) }
             val back = File(tempDir, "back.enc").apply { writeBytes(byteArrayOf(2)) }
@@ -599,8 +605,12 @@ class DynamicDocumentWiringTest {
 
     @Test
     fun `deleteUnreferencedImages deletes only owned unreferenced files and counts them`() {
-        val tempDir = File(System.getProperty("java.io.tmpdir"), "delete-unreferenced-${System.nanoTime()}").apply { mkdirs() }
-        val outsideDir = File(System.getProperty("java.io.tmpdir"), "delete-unreferenced-outside-${System.nanoTime()}").apply { mkdirs() }
+        val tempDir =
+            File(System.getProperty("java.io.tmpdir"), "delete-unreferenced-${System.nanoTime()}").apply { mkdirs() }
+        val outsideDir = File(
+            System.getProperty("java.io.tmpdir"),
+            "delete-unreferenced-outside-${System.nanoTime()}"
+        ).apply { mkdirs() }
         try {
             val orphan = File(tempDir, "orphan.enc").apply { writeBytes(byteArrayOf(1)) }
             val shared = File(tempDir, "shared.enc").apply { writeBytes(byteArrayOf(2)) }
@@ -642,54 +652,62 @@ class DynamicDocumentWiringTest {
     }
 
     @Test
-    fun `cleanupUnpersistedSessionImages removes orphaned session captures and respects VaultWriteLock`() = runBlocking {
-        val tempDir = File(System.getProperty("java.io.tmpdir"), "session-dispose-cleanup-${System.nanoTime()}").apply { mkdirs() }
-        val outsideDir = File(System.getProperty("java.io.tmpdir"), "session-dispose-outside-${System.nanoTime()}").apply { mkdirs() }
-        try {
-            val unsaved = File(tempDir, "unsaved.enc").apply { writeBytes(byteArrayOf(1)) }
-            val persisted = File(tempDir, "persisted.enc").apply { writeBytes(byteArrayOf(2)) }
-            val outside = File(outsideDir, "outside.enc").apply { writeBytes(byteArrayOf(3)) }
-            val lock = VaultWriteLock()
-            val lockHeld = CompletableDeferred<Unit>()
-            val releaseLock = CompletableDeferred<Unit>()
-            val cleanupStarted = CompletableDeferred<Unit>()
+    fun `cleanupUnpersistedSessionImages removes orphaned session captures and respects VaultWriteLock`() =
+        runBlocking {
+            val tempDir = File(
+                System.getProperty("java.io.tmpdir"),
+                "session-dispose-cleanup-${System.nanoTime()}"
+            ).apply { mkdirs() }
+            val outsideDir = File(
+                System.getProperty("java.io.tmpdir"),
+                "session-dispose-outside-${System.nanoTime()}"
+            ).apply { mkdirs() }
+            try {
+                val unsaved = File(tempDir, "unsaved.enc").apply { writeBytes(byteArrayOf(1)) }
+                val persisted = File(tempDir, "persisted.enc").apply { writeBytes(byteArrayOf(2)) }
+                val outside = File(outsideDir, "outside.enc").apply { writeBytes(byteArrayOf(3)) }
+                val lock = VaultWriteLock()
+                val lockHeld = CompletableDeferred<Unit>()
+                val releaseLock = CompletableDeferred<Unit>()
+                val cleanupStarted = CompletableDeferred<Unit>()
 
-            val holder = launch(Dispatchers.Default) {
-                lock.runExclusively {
-                    lockHeld.complete(Unit)
-                    releaseLock.await()
-                }
-            }
-            withTimeoutOrNull(2_000) { lockHeld.await() } ?: error("Holder never acquired lock")
-
-            val cleanupJob = launch(Dispatchers.Default) {
-                cleanupUnpersistedSessionImages(
-                    sessionPaths = setOf(unsaved.absolutePath, persisted.absolutePath, outside.absolutePath),
-                    imageDirectory = tempDir,
-                    vaultWriteLock = lock,
-                    loadReferencedPaths = {
-                        cleanupStarted.complete(Unit)
-                        setOf(persisted.absolutePath)
+                val holder = launch(Dispatchers.Default) {
+                    lock.runExclusively {
+                        lockHeld.complete(Unit)
+                        releaseLock.await()
                     }
-                )
-            }
-            assertThat(withTimeoutOrNull(200) { cleanupStarted.await() }).isNull()
-            releaseLock.complete(Unit)
-            holder.join()
-            cleanupJob.join()
+                }
+                withTimeoutOrNull(2_000) { lockHeld.await() } ?: error("Holder never acquired lock")
 
-            assertThat(unsaved.exists()).isFalse()
-            assertThat(persisted.exists()).isTrue()
-            assertThat(outside.exists()).isTrue()
-        } finally {
-            tempDir.deleteRecursively()
-            outsideDir.deleteRecursively()
+                val cleanupJob = launch(Dispatchers.Default) {
+                    cleanupUnpersistedSessionImages(
+                        sessionPaths = setOf(unsaved.absolutePath, persisted.absolutePath, outside.absolutePath),
+                        imageDirectory = tempDir,
+                        vaultWriteLock = lock,
+                        loadReferencedPaths = {
+                            cleanupStarted.complete(Unit)
+                            setOf(persisted.absolutePath)
+                        }
+                    )
+                }
+                assertThat(withTimeoutOrNull(200) { cleanupStarted.await() }).isNull()
+                releaseLock.complete(Unit)
+                holder.join()
+                cleanupJob.join()
+
+                assertThat(unsaved.exists()).isFalse()
+                assertThat(persisted.exists()).isTrue()
+                assertThat(outside.exists()).isTrue()
+            } finally {
+                tempDir.deleteRecursively()
+                outsideDir.deleteRecursively()
+            }
         }
-    }
 
     @Test
     fun `cleanupUnpersistedSessionImages fails closed when reference loading throws`() = runBlocking {
-        val tempDir = File(System.getProperty("java.io.tmpdir"), "session-fail-closed-${System.nanoTime()}").apply { mkdirs() }
+        val tempDir =
+            File(System.getProperty("java.io.tmpdir"), "session-fail-closed-${System.nanoTime()}").apply { mkdirs() }
         try {
             val maybePersisted = File(tempDir, "maybe_persisted.enc").apply { writeBytes(byteArrayOf(7)) }
 
@@ -709,7 +727,8 @@ class DynamicDocumentWiringTest {
 
     @Test
     fun `cleanupUnpersistedSessionImages rethrows CancellationException`() = runBlocking {
-        val tempDir = File(System.getProperty("java.io.tmpdir"), "session-cancel-${System.nanoTime()}").apply { mkdirs() }
+        val tempDir =
+            File(System.getProperty("java.io.tmpdir"), "session-cancel-${System.nanoTime()}").apply { mkdirs() }
         try {
             val sessionFile = File(tempDir, "session.enc").apply { writeBytes(byteArrayOf(9)) }
             var cancelled = false
@@ -786,7 +805,7 @@ class DynamicDocumentWiringTest {
         assertThat(supportsMrzCapture(nonMrzType)).isFalse()
 
         val syntheticMrz = "P<UTODOE<<JANE<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<\n" +
-            "P1234567<0UTO9001150F3501140<<<<<<<<<<<<<<00"
+                "P1234567<0UTO9001150F3501140<<<<<<<<<<<<<<00"
         assertThat(resolveMrzScanFields(nonMrzType, syntheticMrz, router)).isEmpty()
 
         val mrzType = ResolvedDocumentType(
@@ -800,5 +819,97 @@ class DynamicDocumentWiringTest {
         )
         assertThat(resolveMrzScanFields(mrzType, "PLAIN TEXT WITHOUT MRZ", router)).isEmpty()
         assertThat(resolveMrzScanFields(mrzType, "   ", router)).isEmpty()
+    }
+
+    @Test
+    fun `aadhaar pack declares qr scanAction and AadhaarSecureQrCaptureEngine maps to declared keys`() {
+        val manifestFile = File("src/main/assets/packs/in.pack.json")
+        val aadhaarFile = File("src/main/assets/packs/in/aadhaar.json")
+        val manifest = RegionPackParser.parseManifest(manifestFile.readText())
+        val definition = RegionPackParser.parseDocumentType("in", aadhaarFile.readText())
+        val uidField = definition.fields.first { it.key == "uid" }
+        assertThat(uidField.scanAction).isEqualTo("qr")
+        assertThat(resolveBarcodeScanMode(uidField.scanAction)).isEqualTo(com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScanMode.QR_CODE)
+
+        val scanner = io.mockk.mockk<com.impactflowlabs.cardkeeper.scanning.AadharQrScanner>()
+        io.mockk.every { scanner.parse("SYNTHETIC_QR") } returns com.impactflowlabs.cardkeeper.scanning.AadharQrScanner.AadharQrResult(
+            referenceId = "123420240101000000",
+            name = "Asha Tester",
+            dob = "01-01-1990",
+            gender = "F",
+            pincode = "560001",
+            maskedAadhaar = "XXXXXXXX1234",
+            fullAddress = "123 Test Rd, Bengaluru, 560001",
+            signatureValid = true,
+            signatureVerificationAttempted = true
+        )
+        io.mockk.every { scanner.isCertificateAvailable() } returns true
+
+        val resolved = ResolvedDocumentType(
+            packId = "in",
+            packVersion = manifest.version,
+            qualifiedTypeId = "in:aadhaar",
+            definition = definition,
+            effectiveCaptureModes = definition.captureModes,
+            effectiveSupportedScans = definition.supportedScans,
+            isDegraded = false
+        )
+        val router = DocumentCaptureRouter(
+            engines = listOf(com.impactflowlabs.cardkeeper.scanning.router.AadhaarSecureQrCaptureEngine(scanner))
+        )
+        val outcome = resolveStructuredScanFields(
+            docType = resolved,
+            scanAction = uidField.scanAction,
+            payload = "SYNTHETIC_QR",
+            barcodeFormat = "QR_CODE",
+            router = router
+        )
+
+        assertThat(outcome.rejected).isFalse()
+        assertThat(outcome.appliedFields).containsEntry("holder_name", "Asha Tester")
+        assertThat(outcome.appliedFields).containsEntry("dob", "01-01-1990")
+        assertThat(outcome.appliedFields).containsEntry("sex", "F")
+        assertThat(outcome.appliedFields).containsEntry("address", "123 Test Rd, Bengaluru, 560001")
+        assertThat(outcome.appliedFields).containsEntry("pincode", "560001")
+    }
+
+    @Test
+    fun `resolveMrzScanFields rejects MRZ values that fail field regex validators on EAD cards`() {
+        val manifestFile = File("src/main/assets/packs/us.pack.json")
+        val eadFile = File("src/main/assets/packs/us/ead_card.json")
+        val manifest = RegionPackParser.parseManifest(manifestFile.readText())
+        val definition = RegionPackParser.parseDocumentType("us", eadFile.readText())
+        val resolved = ResolvedDocumentType(
+            packId = "us",
+            packVersion = manifest.version,
+            qualifiedTypeId = "us:ead_card",
+            definition = definition,
+            effectiveCaptureModes = definition.captureModes,
+            effectiveSupportedScans = definition.supportedScans,
+            isDegraded = false
+        )
+
+        val docRaw = "123456789"
+        val dobRaw = "900515"
+        val expRaw = "300515"
+        val mrz = buildString {
+            appendLine("C1USA${docRaw}${IcaoMrzParser.computeCheckDigit(docRaw)}000000000000000")
+            appendLine(
+                "${dobRaw}${IcaoMrzParser.computeCheckDigit(dobRaw)}F${expRaw}${
+                    IcaoMrzParser.computeCheckDigit(
+                        expRaw
+                    )
+                }IND<<<<<<<<<<<0"
+            )
+            append("DOE<<JANE<MARIE<<<<<<<<<<<<<<<")
+        }
+
+        val router = DocumentCaptureRouter(engines = listOf(IcaoMrzCaptureEngine()))
+        val fields = resolveMrzScanFields(resolved, mrz, router)
+
+        assertThat(fields["uscis_number"]).isEqualTo("123456789")
+        assertThat(fields).doesNotContainKey("card_number")
+        assertThat(fields["full_name"]).isEqualTo("JANE MARIE DOE")
+        assertThat(fields["date_of_birth"]).isEqualTo("1990-05-15")
     }
 }

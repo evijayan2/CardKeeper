@@ -34,6 +34,7 @@
       "displayOrder": 1,
       "cardFaceSlot": "primary",
       "inputType": "masked_id",
+      "scanAction": "qr",
       "quickCopy": true
     },
     {
@@ -125,16 +126,6 @@
         "hi": "नामांकन संख्या"
       },
       "displayOrder": 10,
-      "cardFaceSlot": "secondary",
-      "inputType": "text"
-    },
-    {
-      "key": "reference_id",
-      "label": "Reference ID",
-      "labels": {
-        "hi": "संदर्भ आईडी"
-      },
-      "displayOrder": 11,
       "cardFaceSlot": "secondary",
       "inputType": "text"
     }

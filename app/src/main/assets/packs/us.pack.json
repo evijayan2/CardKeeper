@@ -20,7 +20,7 @@
     },
     {
       "file": "us/health_insurance.json",
-      "sha256": "sha256-9d26ba6a1cf43ce58456570a769bdc836eaadc0c62ffd3f9c9d02a29406fe523"
+      "sha256": "sha256-e974ce369aa86d0aeda0880fc98ddd395c9302e61a327a059b49df2eb6db948e"
     },
     {
       "file": "us/wholesale_club.json",
@@ -41,10 +41,6 @@
     {
       "file": "us/student_id.json",
       "sha256": "sha256-fd757641f42bfcd37a8d48874aef5bfacca695c6ac2a064403a5eb396144d3b0"
-    },
-    {
-      "file": "us/dental_vision_insurance.json",
-      "sha256": "sha256-4b03f61608f5c03084f7282cc32e513878dd971d8b3004908cc9666eec60a246"
     },
     {
       "file": "us/medicare_card.json",

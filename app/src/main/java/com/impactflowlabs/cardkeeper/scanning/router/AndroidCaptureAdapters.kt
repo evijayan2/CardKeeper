@@ -38,10 +38,18 @@ class AadhaarSecureQrCaptureEngine(
 
         val fields = buildMap {
             if (uidLast4.isNotBlank()) put("uid_last4", uidLast4)
-            if (parsed.name.isNotBlank()) put("name", parsed.name)
+            if (parsed.name.isNotBlank()) {
+                put("holder_name", parsed.name)
+                put("name", parsed.name)
+            }
             if (parsed.dob.isNotBlank()) put("dob", parsed.dob)
-            if (parsed.gender.isNotBlank()) put("gender", parsed.gender)
+            if (parsed.gender.isNotBlank()) {
+                put("sex", parsed.gender)
+                put("gender", parsed.gender)
+            }
             if (parsed.fullAddress.isNotBlank()) put("address", parsed.fullAddress)
+            if (parsed.pincode.isNotBlank()) put("pincode", parsed.pincode)
+            if (parsed.referenceId.isNotBlank()) put("reference_id", parsed.referenceId)
             put("signature_verified", parsed.signatureValid.toString())
         }
 

@@ -19,7 +19,7 @@
   "documentTypeFiles": [
     {
       "file": "in/aadhaar.json",
-      "sha256": "sha256-c6838adac1e695e6e0c8de82823785b45f036326d41c8fc2fe14a98db3bd79a3"
+      "sha256": "sha256-d4fcf589e58ddf55dd3135af038f9e54d4a5bdbfaee7c3f85463aedc335df14e"
     },
     {
       "file": "in/pan.json",

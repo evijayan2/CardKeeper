@@ -130,7 +130,9 @@ internal fun resolveMrzScanFields(
     val declaredKeys = docType.definition.fields.mapTo(mutableSetOf()) { it.key }
     return result.fields
         .filterKeys { it in declaredKeys }
-        .filterValues { it.isNotBlank() }
+        .filter { (key, value) ->
+            value.isNotBlank() && isValidScannedFieldValue(docType, key, value)
+        }
 }
 
 /**

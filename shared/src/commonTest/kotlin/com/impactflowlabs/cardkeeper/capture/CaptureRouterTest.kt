@@ -233,4 +233,15 @@ class CaptureRouterTest {
         assertEquals("global:passport", smart.first.qualifiedTypeId)
         assertEquals(true, smart.second.checkDigitsValid)
     }
+
+    @Test
+    fun `ParsedTd1CardMrz emits full_name and date_of_birth for EAD cards`() {
+        val parsed = IcaoMrzParser.parseTd1Card(buildSyntheticGreenCardMrz())
+        assertNotNull(parsed)
+        val fields = parsed.toFieldMap()
+        assertEquals("JANE MARIE DOE", fields["full_name"])
+        assertEquals("JANE MARIE DOE", fields["holder_name"])
+        assertEquals("1990-05-15", fields["date_of_birth"])
+        assertEquals("1990-05-15", fields["dob"])
+    }
 }
