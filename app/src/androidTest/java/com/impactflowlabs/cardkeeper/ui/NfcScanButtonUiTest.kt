@@ -23,7 +23,7 @@ class NfcScanButtonUiTest {
     private fun sampleType(supportedScans: List<String>) = ResolvedDocumentType(
         packId = "global",
         packVersion = "1.0.0",
-        countryCode = "XX",
+        qualifiedTypeId = "global:credit_card",
         definition = DocumentTypeDefinition(
             typeId = "credit_card",
             category = "finance",
@@ -37,7 +37,11 @@ class NfcScanButtonUiTest {
                     required = true
                 )
             )
-        )
+        ),
+        effectiveCaptureModes = listOf("nfc_emv", "mlkit_text", "photo", "manual"),
+        effectiveSupportedScans = supportedScans,
+        isDegraded = false,
+        countryCode = "XX"
     )
 
     @Test
