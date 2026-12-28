@@ -151,6 +151,18 @@ class DynamicDocumentFormTest {
     }
 
     @Test
+    fun `US driver license declares a PDF417 scan action on license number`() {
+        val packsDir = java.io.File("src/main/assets/packs")
+        val usDl = com.impactflowlabs.cardkeeper.pack.RegionPackParser.parseDocumentType(
+            "us",
+            java.io.File(packsDir, "us/drivers_license.json").readText(Charsets.UTF_8)
+        )
+        val docNumber = usDl.fields.first { it.key == "doc_number" }
+        assertThat(docNumber.scanAction).isEqualTo("pdf417")
+        assertThat(usDl.supportedScans).contains("pdf417")
+    }
+
+    @Test
     fun `isValidScannedFieldValue rejects base64 payloads for regex-validated fields and allows passthrough`() {
         val packsDir = java.io.File("src/main/assets/packs")
         val voterDef = com.impactflowlabs.cardkeeper.pack.RegionPackParser.parseDocumentType(

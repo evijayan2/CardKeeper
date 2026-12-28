@@ -26,6 +26,7 @@
       "displayOrder": 1,
       "cardFaceSlot": "primary",
       "inputType": "masked_id",
+      "scanAction": "pdf417",
       "quickCopy": true
     },
     {

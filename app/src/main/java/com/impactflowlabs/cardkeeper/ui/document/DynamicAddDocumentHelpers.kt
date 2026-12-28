@@ -1,5 +1,10 @@
 package com.impactflowlabs.cardkeeper.ui.document
 
+import com.impactflowlabs.cardkeeper.capture.CAPTURE_ENGINE_AADHAAR_SECURE_QR
+import com.impactflowlabs.cardkeeper.capture.CAPTURE_ENGINE_AAMVA_PDF417
+import com.impactflowlabs.cardkeeper.capture.CAPTURE_ENGINE_ICAO_MRZ
+import com.impactflowlabs.cardkeeper.capture.CaptureRequest
+import com.impactflowlabs.cardkeeper.capture.DocumentCaptureRouter
 import com.impactflowlabs.cardkeeper.data.entity.CustomCardCategories
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository
@@ -48,6 +53,86 @@ internal fun resolveBarcodeScanMode(scanAction: String?): BarcodeScanMode = when
     else -> BarcodeScanMode.ALL_FORMATS
 }
 
+/** Result of routing a scanned payload through a declarative structured capture engine. */
+internal data class StructuredScanOutcome(
+    val appliedFields: Map<String, String> = emptyMap(),
+    val rejected: Boolean = false
+)
+
+private fun structuredEngineForScanAction(scanAction: String?): String? = when (scanAction) {
+    "pdf417" -> CAPTURE_ENGINE_AAMVA_PDF417
+    "qr" -> CAPTURE_ENGINE_AADHAAR_SECURE_QR
+    else -> null
+}
+
+/**
+ * Routes a scanned barcode payload through a structured engine permitted by [docType]
+ * (for example AAMVA PDF417 for driver licenses) and returns only values for declared
+ * fields. Returns a rejected outcome when the structured engine yields no usable fields.
+ * Returns an empty, non-rejected outcome for passthrough scan actions so the caller keeps
+ * the single-field behavior. Never logs raw payloads or field values.
+ */
+internal fun resolveStructuredScanFields(
+    docType: ResolvedDocumentType,
+    scanAction: String?,
+    payload: String,
+    barcodeFormat: String?,
+    router: DocumentCaptureRouter
+): StructuredScanOutcome {
+    val engineId = structuredEngineForScanAction(scanAction) ?: return StructuredScanOutcome()
+    if (engineId !in docType.effectiveCaptureModes) return StructuredScanOutcome()
+    val result = router.route(
+        docType = docType,
+        request = CaptureRequest(
+            preferredEngine = engineId,
+            rawPayload = payload,
+            barcodeFormat = barcodeFormat
+        )
+    )
+    if (result.engine != engineId) return StructuredScanOutcome()
+    val declaredKeys = docType.definition.fields.mapTo(mutableSetOf()) { it.key }
+    val usable = result.fields
+        .filterKeys { it in declaredKeys }
+        .filter { (key, value) ->
+            value.isNotBlank() && isValidScannedFieldValue(docType, key, value)
+        }
+    return if (usable.isEmpty()) {
+        StructuredScanOutcome(rejected = true)
+    } else {
+        StructuredScanOutcome(appliedFields = usable)
+    }
+}
+
+/**
+ * Returns `true` when [docType] declares the declarative ICAO MRZ capture engine.
+ */
+internal fun supportsMrzCapture(docType: ResolvedDocumentType): Boolean =
+    CAPTURE_ENGINE_ICAO_MRZ in docType.effectiveCaptureModes
+
+/**
+ * Routes OCR text through the `icao_mrz` capture engine when permitted by [docType] and
+ * returns only non-blank values for declared fields. Never logs raw OCR text or field values.
+ */
+internal fun resolveMrzScanFields(
+    docType: ResolvedDocumentType,
+    ocrText: String,
+    router: DocumentCaptureRouter
+): Map<String, String> {
+    if (!supportsMrzCapture(docType) || ocrText.isBlank()) return emptyMap()
+    val result = router.route(
+        docType = docType,
+        request = CaptureRequest(
+            preferredEngine = CAPTURE_ENGINE_ICAO_MRZ,
+            ocrText = ocrText
+        )
+    )
+    if (result.engine != CAPTURE_ENGINE_ICAO_MRZ) return emptyMap()
+    val declaredKeys = docType.definition.fields.mapTo(mutableSetOf()) { it.key }
+    return result.fields
+        .filterKeys { it in declaredKeys }
+        .filterValues { it.isNotBlank() }
+}
+
 /**
  * Formats a zero-PII snackbar summary after merging NFC-read fields into form state.
  * Never includes actual field values.
@@ -92,6 +177,32 @@ internal fun isValidScannedFieldValue(
         .orEmpty()
     if (regexValidators.isEmpty()) return true
     return regexValidators.all { step -> ValidateEvaluator.isValid(value, step) }
+}
+
+/**
+ * Picks the saved payment-card document type from the declarative `card_funding_type`
+ * extraction: `Debit` saves as Debit Card and `Credit` saves as Credit Card. Applies in both
+ * directions so the scanned card decides the type, not the Add Item tile. Falls back to
+ * [docType] when the funding type is unknown or the target type is unavailable.
+ */
+internal fun resolveFundingDocumentType(
+    docType: ResolvedDocumentType,
+    fieldValues: Map<String, String>,
+    availableTypes: Map<String, ResolvedDocumentType>
+): ResolvedDocumentType {
+    if (docType.qualifiedTypeId != "global:credit_card" &&
+        docType.qualifiedTypeId != "global:debit_card"
+    ) {
+        return docType
+    }
+    val targetSlug = when (fieldValues["card_funding_type"].orEmpty().trim().lowercase()) {
+        "debit" -> "debit_card"
+        "credit" -> "credit_card"
+        else -> return docType
+    }
+    val targetId = "${docType.packId}:$targetSlug"
+    if (targetId == docType.qualifiedTypeId) return docType
+    return availableTypes[targetId] ?: docType
 }
 
 internal fun buildDisplayTitle(

@@ -1,0 +1,179 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "dental_vision_insurance",
+  "category": "finance",
+  "displayName": "Dental / Vision Insurance",
+  "cardColorToken": "teal",
+  "captureModes": [
+    "mlkit_text",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo"
+  ],
+  "hasBackSide": true,
+  "supportsExtraPages": false,
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
+  "fields": [
+    {
+      "key": "member_id",
+      "label": "Member ID",
+      "sensitive": true,
+      "maskPattern": "****####",
+      "required": true,
+      "displayOrder": 0,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "provider_name",
+      "label": "Insurance Provider",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "plan_type",
+      "label": "Plan Type",
+      "displayOrder": 2,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "group_number",
+      "label": "Group Number",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "text",
+      "quickCopy": true
+    },
+    {
+      "key": "subscriber_name",
+      "label": "Subscriber Name",
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "support_phone",
+      "label": "Member Services Phone",
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "phone"
+    }
+  ],
+  "extractions": {
+    "provider_name": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "position_filter",
+          "region": "upper_portion"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b(Delta Dental|VSP|EyeMed|MetLife|Cigna|Aetna|Guardian|Humana|Davis Vision|UnitedHealthcare)\\b",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        }
+      ]
+    },
+    "member_id": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b([A-Z0-9-]{6,16})\\b",
+          "caseInsensitive": true,
+          "minDigits": 4,
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "MEMBER ID",
+            "SUBSCRIBER ID",
+            "ENROLLEE ID",
+            "ID#"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        }
+      ]
+    },
+    "group_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b([A-Z0-9-]{4,14})\\b",
+          "caseInsensitive": true,
+          "minDigits": 3,
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "GROUP",
+            "GRP",
+            "GROUP NO",
+            "GROUP #"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_field",
+          "refField": "member_id"
+        }
+      ]
+    },
+    "support_phone": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b((?:1[-.\\s]?)?\\(?[2-9]\\d{2}\\)?[-.\\s]?[2-9]\\d{2}[-.\\s]?\\d{4})\\b",
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "MEMBER SERVICES",
+            "CUSTOMER SERVICE",
+            "CALL"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        }
+      ]
+    }
+  }
+}

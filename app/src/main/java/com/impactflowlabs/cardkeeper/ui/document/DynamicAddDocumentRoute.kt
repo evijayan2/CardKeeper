@@ -203,30 +203,37 @@ fun DynamicAddDocumentRoute(
     }
 
     val onSave: () -> Unit = save@{
-        val targetType = docType ?: return@save
+        val baseType = docType ?: return@save
         val repo = repository ?: return@save
-        val errors = validateDynamicDocumentFields(targetType, state.fieldValues, localeTag)
+        val errors = validateDynamicDocumentFields(baseType, state.fieldValues, localeTag)
         if (errors.isNotEmpty()) {
             state.validationErrors = errors
             return@save
         }
-        val record = buildDynamicRecordForSave(
-            targetType = targetType,
-            existingRecord = existingRecord,
-            fieldValues = state.fieldValues,
-            localeTag = localeTag,
-            organizationFolder = organizationFolder,
-            organizationTagsText = organizationTagsText,
-            frontImagePath = state.frontImagePath,
-            backImagePath = state.backImagePath,
-            extraImagePaths = state.extraImagePaths,
-            barcodePayload = state.barcodePayload,
-            barcodeFormat = state.barcodeFormat
-        )
         val isNewRecord = existingRecord == null
-        val savedCategory = record.category
-        val safeTypeLabel = targetType.localizedDisplayName(localeTag)
+        val fieldValuesSnapshot = state.fieldValues
         scope.launch {
+            val targetType = withContext(Dispatchers.IO) {
+                val packTypes = loadBundledPackRegistry(context.applicationContext, setOf(baseType.packId))
+                    ?.documentTypes
+                    .orEmpty()
+                resolveFundingDocumentType(baseType, fieldValuesSnapshot, packTypes)
+            }
+            val record = buildDynamicRecordForSave(
+                targetType = targetType,
+                existingRecord = existingRecord,
+                fieldValues = fieldValuesSnapshot,
+                localeTag = localeTag,
+                organizationFolder = organizationFolder,
+                organizationTagsText = organizationTagsText,
+                frontImagePath = state.frontImagePath,
+                backImagePath = state.backImagePath,
+                extraImagePaths = state.extraImagePaths,
+                barcodePayload = state.barcodePayload,
+                barcodeFormat = state.barcodeFormat
+            )
+            val savedCategory = record.category
+            val safeTypeLabel = targetType.localizedDisplayName(localeTag)
             val outcome = saveDynamicRecord(
                 record = record,
                 isNewRecord = isNewRecord,
@@ -337,6 +344,7 @@ fun DynamicAddDocumentRoute(
                     organizationTags = organizationTagsText,
                     onOrganizationTagsChange = { organizationTagsText = it },
                     onScanField = { field -> state.activeScanField = field },
+                    onScanMrz = { capture.launchScan(DynamicCaptureTarget.FRONT) },
                     onScanNfc = {
                         if (!hasNfcPermission(context)) {
                             try {

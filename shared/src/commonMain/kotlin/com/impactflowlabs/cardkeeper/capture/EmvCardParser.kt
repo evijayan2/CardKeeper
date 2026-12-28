@@ -19,6 +19,7 @@ data class EmvCardData(
         expiryDate?.takeIf { it.isNotBlank() }?.let { put("expiry_date", it) }
         cardholderName?.takeIf { it.isNotBlank() }?.let { put("cardholder_name", it) }
         cardScheme?.takeIf { it.isNotBlank() }?.let { put("card_scheme", it) }
+        EmvCardParser.resolveFundingType(applicationLabel)?.let { put("card_funding_type", it) }
     }
 }
 
@@ -146,6 +147,20 @@ object EmvCardParser {
             replacedCount = replacedCount,
             addedCount = addedCount
         )
+    }
+
+    /**
+     * Reads the printed card type (Debit or Credit) from the EMV application label
+     * (Tag 50), for example `VISA DEBIT` or `VISA CREDIT`. Returns `null` when the label
+     * does not name a funding type.
+     */
+    internal fun resolveFundingType(applicationLabel: String?): String? {
+        val label = applicationLabel?.uppercase() ?: return null
+        return when {
+            Regex("\\bDEBIT\\b").containsMatchIn(label) -> "Debit"
+            Regex("\\bCREDIT\\b").containsMatchIn(label) -> "Credit"
+            else -> null
+        }
     }
 
     /** Resolves payment network display name from an EMV AID hex prefix, or `null` if unknown. */

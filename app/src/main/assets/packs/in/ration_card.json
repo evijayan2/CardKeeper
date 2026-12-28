@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "ration_card",
+  "category": "identity",
+  "displayName": "Ration Card",
+  "labels": {
+    "hi": "राशन कार्ड"
+  },
+  "cardColorToken": "amber",
+  "captureModes": ["mlkit_text", "photo", "manual"],
+  "supportedScans": ["photo"],
+  "hasBackSide": true,
+  "supportsExtraPages": true,
+  "extraPagesLabel": "Family Member Pages",
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
+  "fields": [
+    {
+      "key": "ration_card_number",
+      "label": "Ration Card Number",
+      "labels": { "hi": "राशन कार्ड संख्या" },
+      "sensitive": true,
+      "maskPattern": "******####",
+      "required": true,
+      "displayOrder": 0,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "head_of_family",
+      "label": "Head of Family",
+      "labels": { "hi": "परिवार के मुखिया का नाम" },
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "card_type",
+      "label": "Card Type",
+      "labels": { "hi": "कार्ड प्रकार" },
+      "displayOrder": 2,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "state",
+      "label": "State",
+      "labels": { "hi": "राज्य" },
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "district",
+      "label": "District",
+      "labels": { "hi": "जिला" },
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "address",
+      "label": "Address",
+      "labels": { "hi": "पता" },
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "multiline"
+    }
+  ],
+  "extractions": {
+    "ration_card_number": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b([A-Z0-9]{10,16})\\b", "caseInsensitive": true, "minDigits": 8, "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["RATION CARD NO", "CARD NO", "RC NO"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    },
+    "card_type": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b(PHH|AAY|BPL|APL|NPHH|PRIORITY|ANTYODAYA)\\b", "caseInsensitive": true, "captureGroup": 1 }
+      ]
+    }
+  }
+}

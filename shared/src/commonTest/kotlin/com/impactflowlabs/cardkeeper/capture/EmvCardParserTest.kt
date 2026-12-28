@@ -178,6 +178,19 @@ class EmvCardParserTest {
     }
 
     @Test
+    fun applicationLabelDetectsDebitAndCreditFundingType() {
+        val label = "VISA DEBIT".encodeToByteArray()
+        val labelTlv = byteArrayOf(0x50, label.size.toByte()) + label
+        val parsed = EmvCardParser.parseResponses(listOf(labelTlv))
+        assertEquals("Debit", parsed.toFieldMap()["card_funding_type"])
+
+        assertEquals("Credit", EmvCardData(applicationLabel = "VISA CREDIT").toFieldMap()["card_funding_type"])
+        assertEquals("Debit", EmvCardParser.resolveFundingType("DEBIT MASTERCARD"))
+        assertNull(EmvCardParser.resolveFundingType("VISA"))
+        assertNull(EmvCardParser.resolveFundingType(null))
+    }
+
+    @Test
     fun captureEngineExtractsNormalizedFields() {
         val engine = NfcEmvCaptureEngine()
         val payloadHex = "5A084242424242424242,5F2403281231"

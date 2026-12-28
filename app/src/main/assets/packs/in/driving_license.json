@@ -4,154 +4,151 @@
   "category": "identity",
   "displayName": "Driving Licence",
   "labels": {
-    "en": "Driving Licence",
     "hi": "ड्राइविंग लाइसेंस"
   },
-  "cardColorToken": "teal",
-  "captureModes": [
-    "mlkit_text",
-    "photo",
-    "manual"
-  ],
-  "supportedScans": [
-    "photo"
-  ],
+  "cardColorToken": "saffron_white",
+  "captureModes": ["mlkit_text", "barcode_passthrough", "photo", "manual"],
+  "supportedScans": ["photo", "qr"],
+  "hasBackSide": true,
+  "supportsExtraPages": false,
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
   "fields": [
     {
       "key": "dl_number",
-      "label": "Licence Number",
-      "labels": {
-        "hi": "लाइसेंस संख्या"
-      },
+      "label": "Driving Licence Number",
+      "labels": { "hi": "लाइसेंस नंबर" },
       "sensitive": true,
-      "maskPattern": "•••• ••••••####",
+      "maskPattern": "****-*******####",
       "required": true,
-      "displayOrder": 1,
+      "displayOrder": 0,
       "cardFaceSlot": "primary",
       "inputType": "masked_id",
+      "scanAction": "qr",
       "quickCopy": true
     },
     {
-      "key": "holder_name",
-      "label": "Holder Name",
-      "labels": {
-        "hi": "धारक का नाम"
-      },
-      "displayOrder": 2,
+      "key": "full_name",
+      "label": "Full Name",
+      "labels": { "hi": "पूरा नाम" },
+      "required": true,
+      "displayOrder": 1,
       "cardFaceSlot": "primary",
       "inputType": "text"
     },
     {
-      "key": "expiry_date",
-      "label": "Valid Till",
-      "labels": {
-        "hi": "वैधता तिथि"
-      },
+      "key": "father_or_husband_name",
+      "label": "S/D/W of",
+      "labels": { "hi": "पिता / पति का नाम" },
+      "displayOrder": 2,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "date_of_birth",
+      "label": "Date of Birth",
+      "labels": { "hi": "जन्म तिथि" },
       "displayOrder": 3,
       "cardFaceSlot": "secondary",
       "inputType": "date"
     },
     {
-      "key": "dob",
-      "label": "Date of Birth",
-      "labels": {
-        "hi": "जन्म तिथि"
-      },
+      "key": "blood_group",
+      "label": "Blood Group",
+      "labels": { "hi": "रक्त समूह" },
       "displayOrder": 4,
       "cardFaceSlot": "secondary",
-      "inputType": "date"
+      "inputType": "text"
+    },
+    {
+      "key": "vehicle_classes",
+      "label": "Class of Vehicle (COV)",
+      "labels": { "hi": "वाहन श्रेणी" },
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
     },
     {
       "key": "issue_date",
-      "label": "Issue Date",
-      "labels": {
-        "hi": "जारी करने की तिथि"
-      },
-      "displayOrder": 5,
+      "label": "Date of Issue",
+      "labels": { "hi": "जारी करने की तिथि" },
+      "displayOrder": 6,
       "cardFaceSlot": "secondary",
       "inputType": "date"
     },
     {
-      "key": "issuing_authority",
-      "label": "Issuing Authority",
-      "labels": {
-        "hi": "जारीकर्ता प्राधिकरण"
-      },
-      "displayOrder": 6,
-      "cardFaceSlot": "secondary",
-      "inputType": "text"
-    },
-    {
-      "key": "sex",
-      "label": "Gender",
-      "labels": {
-        "hi": "लिंग"
-      },
+      "key": "expiry_date",
+      "label": "Valid Till",
+      "labels": { "hi": "वैधता तिथि" },
       "displayOrder": 7,
       "cardFaceSlot": "secondary",
-      "inputType": "text"
-    },
-    {
-      "key": "state",
-      "label": "State",
-      "labels": {
-        "hi": "राज्य"
-      },
-      "displayOrder": 8,
-      "cardFaceSlot": "secondary",
-      "inputType": "text"
+      "inputType": "date"
     },
     {
       "key": "address",
       "label": "Address",
-      "labels": {
-        "hi": "पता"
-      },
-      "displayOrder": 9,
+      "labels": { "hi": "पता" },
+      "displayOrder": 8,
       "cardFaceSlot": "secondary",
       "inputType": "multiline"
-    },
-    {
-      "key": "license_class",
-      "label": "Licence Class",
-      "labels": {
-        "hi": "लाइसेंस श्रेणी"
-      },
-      "displayOrder": 10,
-      "cardFaceSlot": "secondary",
-      "inputType": "text"
-    },
-    {
-      "key": "restrictions",
-      "label": "Restrictions",
-      "displayOrder": 11,
-      "cardFaceSlot": "secondary",
-      "inputType": "text"
-    },
-    {
-      "key": "endorsements",
-      "label": "Endorsements",
-      "displayOrder": 12,
-      "cardFaceSlot": "secondary",
-      "inputType": "text"
     }
   ],
   "extractions": {
     "dl_number": {
       "steps": [
-        {
-          "op": "ocr",
-          "engine": "mlkit_text",
-          "scope": "full"
-        },
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
         {
           "op": "regex",
-          "patterns": [
-            "\\b([A-Z]{2}[0-9]{2}[\\s-]?[0-9]{11})\\b"
-          ],
+          "pattern": "\\b([A-Z]{2}[0-9]{2}[\\s-]?(?:19|20)\\d{2}\\d{7})\\b",
           "strip": "[\\s-]",
+          "caseInsensitive": true,
           "captureGroup": 1
-        }
+        },
+        { "op": "anchor_score", "keywords": ["DL NO", "DLN", "LICENCE NO", "LICENSE NO"], "preferredDirections": ["LEFT", "ABOVE"] },
+        { "op": "validate", "rule": "regex", "pattern": "^[A-Z]{2}\\d{2}(?:19|20)\\d{2}\\d{7}$" }
+      ]
+    },
+    "date_of_birth": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b((?:0[1-9]|[12]\\d|3[01])[/-](?:0[1-9]|1[0-2])[/-]\\d{4})\\b", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["DOB", "DATE OF BIRTH"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    },
+    "issue_date": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b((?:0[1-9]|[12]\\d|3[01])[/-](?:0[1-9]|1[0-2])[/-]\\d{4})\\b", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["DOI", "DATE OF ISSUE", "ISSUE DATE"], "preferredDirections": ["LEFT", "ABOVE"] },
+        { "op": "reject_if", "rule": "equals_field", "refField": "date_of_birth" }
+      ]
+    },
+    "expiry_date": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b((?:0[1-9]|[12]\\d|3[01])[/-](?:0[1-9]|1[0-2])[/-]\\d{4})\\b", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["VALID TILL", "VALID UPTO", "NT", "EXPIRY", "DOE"], "preferredDirections": ["LEFT", "ABOVE"] },
+        { "op": "reject_if", "rule": "equals_field", "refField": "date_of_birth" },
+        { "op": "reject_if", "rule": "equals_field", "refField": "issue_date" }
+      ]
+    },
+    "blood_group": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b((?:AB|A|B|O)[+-])(?![A-Za-z0-9_])", "caseInsensitive": true, "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["BG", "BLOOD GROUP", "BLOOD"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    },
+    "vehicle_classes": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        {
+          "op": "regex",
+          "pattern": "\\b((?:MCWG|MCWOG|LMV-NT|LMV|HMV|HPMV|TRANS)(?:[,/\\s]+(?:MCWG|MCWOG|LMV-NT|LMV|HMV|HPMV|TRANS))*)\\b",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        },
+        { "op": "anchor_score", "keywords": ["COV", "CLASS OF VEHICLE", "VEHICLE CLASS"], "preferredDirections": ["LEFT", "ABOVE"] }
       ]
     }
   }

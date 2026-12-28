@@ -1,0 +1,146 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "vehicle_rc",
+  "category": "identity",
+  "displayName": "Vehicle RC",
+  "labels": {
+    "hi": "आरसी बुक (वाहन पंजीकरण)"
+  },
+  "cardColorToken": "slate",
+  "captureModes": ["mlkit_text", "photo", "manual"],
+  "supportedScans": ["photo"],
+  "hasBackSide": true,
+  "supportsExtraPages": false,
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
+  "fields": [
+    {
+      "key": "registration_number",
+      "label": "Registration Number",
+      "labels": { "hi": "पंजीकरण संख्या" },
+      "sensitive": false,
+      "required": true,
+      "displayOrder": 0,
+      "cardFaceSlot": "primary",
+      "inputType": "text",
+      "quickCopy": true
+    },
+    {
+      "key": "owner_name",
+      "label": "Owner Name",
+      "labels": { "hi": "मालिक का नाम" },
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "chassis_number",
+      "label": "Chassis Number",
+      "labels": { "hi": "चेसिस नंबर" },
+      "sensitive": true,
+      "maskPattern": "*************####",
+      "displayOrder": 2,
+      "cardFaceSlot": "secondary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "engine_number",
+      "label": "Engine Number",
+      "labels": { "hi": "इंजन नंबर" },
+      "sensitive": true,
+      "maskPattern": "********####",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "vehicle_model",
+      "label": "Maker / Model",
+      "labels": { "hi": "वाहन मॉडल" },
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "fuel_type",
+      "label": "Fuel Type",
+      "labels": { "hi": "ईंधन प्रकार" },
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "registration_date",
+      "label": "Registration Date",
+      "labels": { "hi": "पंजीकरण तिथि" },
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "valid_upto",
+      "label": "Valid Upto",
+      "labels": { "hi": "वैधता तिथि" },
+      "displayOrder": 7,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    }
+  ],
+  "extractions": {
+    "registration_number": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        {
+          "op": "regex",
+          "pattern": "\\b([A-Z]{2}[\\s-]?\\d{1,2}[\\s-]?[A-Z]{1,3}[\\s-]?\\d{4}|\\d{2}[\\s-]?BH[\\s-]?\\d{4}[\\s-]?[A-Z]{1,2})\\b",
+          "strip": "[\\s-]",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        },
+        { "op": "anchor_score", "keywords": ["REGN NO", "REG NO", "REGISTRATION NO"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    },
+    "chassis_number": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b([A-HJ-NPR-Z0-9]{17})\\b", "caseInsensitive": true, "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["CHASSIS NO", "CH. NO", "CHASSIS"], "preferredDirections": ["LEFT", "ABOVE"] },
+        { "op": "validate", "rule": "regex", "pattern": "^[A-HJ-NPR-Z0-9]{17}$" }
+      ]
+    },
+    "engine_number": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b([A-Z0-9]{8,17})\\b", "caseInsensitive": true, "minDigits": 4, "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["ENGINE NO", "ENG NO", "ENGINE"], "preferredDirections": ["LEFT", "ABOVE"] },
+        { "op": "reject_if", "rule": "equals_field", "refField": "chassis_number" },
+        { "op": "reject_if", "rule": "equals_field", "refField": "registration_number" }
+      ]
+    },
+    "fuel_type": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b(PETROL|DIESEL|CNG|ELECTRIC|HYBRID|LPG)\\b", "caseInsensitive": true, "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["FUEL", "FUEL USED"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    },
+    "registration_date": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b((?:0[1-9]|[12]\\d|3[01])[/-](?:0[1-9]|1[0-2])[/-]\\d{4})\\b", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["REGN DATE", "REG DATE", "DATE OF REGN"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    },
+    "valid_upto": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b((?:0[1-9]|[12]\\d|3[01])[/-](?:0[1-9]|1[0-2])[/-]\\d{4})\\b", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["VALID UPTO", "REGN VALIDITY", "FITNESS UPTO"], "preferredDirections": ["LEFT", "ABOVE"] },
+        { "op": "reject_if", "rule": "equals_field", "refField": "registration_date" }
+      ]
+    }
+  }
+}

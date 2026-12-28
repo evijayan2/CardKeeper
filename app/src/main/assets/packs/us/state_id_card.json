@@ -1,0 +1,204 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "state_id",
+  "category": "identity",
+  "displayName": "State ID Card",
+  "cardColorToken": "midnight_blue",
+  "captureModes": [
+    "aamva_pdf417",
+    "mlkit_text",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo",
+    "pdf417"
+  ],
+  "hasBackSide": true,
+  "supportsExtraPages": false,
+  "requiredCapabilities": [
+    "aamva_pdf417"
+  ],
+  "extractionSchemaVersion": 2,
+  "fields": [
+    {
+      "key": "id_number",
+      "label": "ID Number",
+      "sensitive": true,
+      "maskPattern": "****####",
+      "required": true,
+      "displayOrder": 0,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "scanAction": "pdf417",
+      "quickCopy": true
+    },
+    {
+      "key": "full_name",
+      "label": "Full Name",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "state",
+      "label": "State",
+      "displayOrder": 2,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "date_of_birth",
+      "label": "Date of Birth",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "issue_date",
+      "label": "Issue Date",
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "expiry_date",
+      "label": "Expiration Date",
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "address",
+      "label": "Address",
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "multiline"
+    }
+  ],
+  "extractions": {
+    "id_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b([A-Z0-9-]{6,16})\\b",
+          "caseInsensitive": true,
+          "minDigits": 4,
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "ID",
+            "ID NO",
+            "ID#",
+            "DLN",
+            "LIC"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        }
+      ]
+    },
+    "date_of_birth": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12]\\d|3[01])[/-]\\d{4})\\b",
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "DOB",
+            "DATE OF BIRTH"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        }
+      ]
+    },
+    "issue_date": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12]\\d|3[01])[/-]\\d{4})\\b",
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "ISS",
+            "ISSUED",
+            "ISSUE DATE"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_field",
+          "refField": "date_of_birth"
+        }
+      ]
+    },
+    "expiry_date": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12]\\d|3[01])[/-]\\d{4})\\b",
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "EXP",
+            "EXPIRES",
+            "EXPIRATION"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_field",
+          "refField": "date_of_birth"
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_field",
+          "refField": "issue_date"
+        }
+      ]
+    }
+  }
+}

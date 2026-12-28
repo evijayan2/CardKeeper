@@ -1,0 +1,65 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "epfo_uan_card",
+  "category": "finance",
+  "displayName": "EPFO UAN Card",
+  "labels": {
+    "hi": "ईपीएफओ यूएएन कार्ड"
+  },
+  "cardColorToken": "navy_gold",
+  "captureModes": ["mlkit_text", "photo", "manual"],
+  "supportedScans": ["photo"],
+  "hasBackSide": true,
+  "supportsExtraPages": false,
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
+  "fields": [
+    {
+      "key": "uan_number",
+      "label": "UAN Number",
+      "labels": { "hi": "यूएएन संख्या" },
+      "sensitive": true,
+      "maskPattern": "********####",
+      "required": true,
+      "displayOrder": 0,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "member_name",
+      "label": "Member Name",
+      "labels": { "hi": "सदस्य का नाम" },
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "father_or_husband_name",
+      "label": "Father's / Husband's Name",
+      "labels": { "hi": "पिता / पति का नाम" },
+      "displayOrder": 2,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "kyc_status",
+      "label": "KYC Status",
+      "labels": { "hi": "केवाईसी स्थिति" },
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    }
+  ],
+  "extractions": {
+    "uan_number": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b(\\d{12})\\b", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["UAN", "UNIVERSAL ACCOUNT NUMBER"], "preferredDirections": ["LEFT", "ABOVE"] },
+        { "op": "validate", "rule": "regex", "pattern": "^\\d{12}$" }
+      ]
+    }
+  }
+}

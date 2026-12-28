@@ -1,0 +1,100 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "ayushman_card",
+  "category": "identity",
+  "displayName": "Ayushman Bharat (PM-JAY)",
+  "labels": {
+    "hi": "आयुष्मान भारत कार्ड"
+  },
+  "cardColorToken": "saffron_white",
+  "captureModes": ["mlkit_text", "barcode_passthrough", "photo", "manual"],
+  "supportedScans": ["photo", "qr"],
+  "hasBackSide": true,
+  "supportsExtraPages": false,
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
+  "fields": [
+    {
+      "key": "pmjay_id",
+      "label": "PM-JAY ID",
+      "labels": { "hi": "पीएम-जेएवाई आईडी" },
+      "sensitive": true,
+      "maskPattern": "*****####",
+      "required": true,
+      "displayOrder": 0,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "scanAction": "qr",
+      "quickCopy": true
+    },
+    {
+      "key": "beneficiary_name",
+      "label": "Beneficiary Name",
+      "labels": { "hi": "लाभार्थी का नाम" },
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "abha_number",
+      "label": "ABHA Number",
+      "labels": { "hi": "आभा संख्या" },
+      "sensitive": true,
+      "maskPattern": "**-****-****-####",
+      "displayOrder": 2,
+      "cardFaceSlot": "secondary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "year_of_birth",
+      "label": "Year of Birth",
+      "labels": { "hi": "जन्म वर्ष" },
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "gender",
+      "label": "Gender",
+      "labels": { "hi": "लिंग" },
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "state",
+      "label": "State",
+      "labels": { "hi": "राज्य" },
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    }
+  ],
+  "extractions": {
+    "pmjay_id": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b([A-Z0-9]{9})\\b", "caseInsensitive": true, "minDigits": 4, "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["PM-JAY ID", "PMJAY ID", "AYUSHMAN ID"], "preferredDirections": ["LEFT", "ABOVE"] },
+        { "op": "validate", "rule": "regex", "pattern": "^[A-Z0-9]{9}$" }
+      ]
+    },
+    "abha_number": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b(\\d{2}[-\\s]?\\d{4}[-\\s]?\\d{4}[-\\s]?\\d{4})\\b", "strip": "[\\s-]", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["ABHA", "ABHA NUMBER"], "preferredDirections": ["LEFT", "ABOVE"] },
+        { "op": "validate", "rule": "regex", "pattern": "^\\d{14}$" }
+      ]
+    },
+    "year_of_birth": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b((?:19|20)\\d{2})\\b", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["YOB", "YEAR OF BIRTH", "DOB"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    }
+  }
+}

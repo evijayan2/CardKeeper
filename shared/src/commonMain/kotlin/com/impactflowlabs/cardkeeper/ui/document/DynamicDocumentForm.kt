@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Visibility
@@ -52,6 +53,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.impactflowlabs.cardkeeper.capture.CAPTURE_ENGINE_ICAO_MRZ
 import com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.ui.common.CardImagePair
@@ -92,11 +94,15 @@ fun DynamicDocumentForm(
     organizationTags: String = "",
     onOrganizationTagsChange: (String) -> Unit = {},
     onScanField: ((DocumentFieldDefinition) -> Unit)? = null,
+    onScanMrz: (() -> Unit)? = null,
     onScanNfc: (() -> Unit)? = null,
     nfcSupported: Boolean = true
 ) {
     val platformContext = LocalPlatformContext.current
     val orderedFields = remember(docType) { docType.orderedFields() }
+    val supportsMrz = remember(docType) {
+        CAPTURE_ENGINE_ICAO_MRZ in docType.effectiveCaptureModes
+    }
     val supportsNfc = remember(docType) {
         docType.definition.supportedScans.any { it.equals("nfc", ignoreCase = true) }
     }
@@ -149,6 +155,25 @@ fun DynamicDocumentForm(
                     onScanBack = { if (!isScanning) onScanBack() },
                     showBack = docType.definition.hasBackSide
                 )
+
+                if (supportsMrz && onScanMrz != null) {
+                    OutlinedButton(
+                        onClick = { if (!isScanning) onScanMrz() },
+                        enabled = !isScanning,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .sizeIn(minHeight = 48.dp)
+                            .testTag("mrz_scan_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.DocumentScanner,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Scan MRZ")
+                    }
+                }
 
                 if (supportsNfc && onScanNfc != null) {
                     Column(

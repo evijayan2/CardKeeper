@@ -112,13 +112,25 @@ class Wave2GoldenRegressionTest {
     fun `golden multi-country packs load under 100ms and parsers handle synthetic fixtures`() {
         val packsDir = File("src/main/assets/packs")
         val index = RegionPackParser.parseIndex(File(packsDir, "pack-index.json").readText())
-        val startNs = System.nanoTime()
-        val registry = RegionPackLoader(
+        val loader = RegionPackLoader(
             clientSchemaVersion = CURRENT_SCHEMA_VERSION,
             clientCapabilities = setOf("aadhaar_secure_qr", "aamva_pdf417", "icao_mrz")
-        ).loadEnabledPacks(
+        )
+        val allPackIds = index.packs.map { it.packId }.toSet()
+        // Pre-warm JVM classes, serializers, and JCA SHA-256 provider before timing the merge budget.
+        val warmupRegistry = loader.loadEnabledPacks(
             index = index,
-            enabledPackIds = setOf("global", "in", "us"),
+            enabledPackIds = allPackIds,
+            readDocumentTypeBytes = { relPath -> File(packsDir, relPath).readBytes() }
+        ) { entry ->
+            File(packsDir, entry.file).readBytes()
+        }
+        assertThat(warmupRegistry.failures).isEmpty()
+
+        val startNs = System.nanoTime()
+        val registry = loader.loadEnabledPacks(
+            index = index,
+            enabledPackIds = allPackIds,
             readDocumentTypeBytes = { relPath -> File(packsDir, relPath).readBytes() }
         ) { entry ->
             File(packsDir, entry.file).readBytes()

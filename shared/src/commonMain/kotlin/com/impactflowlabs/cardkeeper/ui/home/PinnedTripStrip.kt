@@ -139,9 +139,10 @@ private fun PinnedDocumentCard(
     val icon = remember(document.category, document.qualifiedTypeId, document.fieldsJson) {
         categoryIcon(document)
     }
-    val typeLabel = remember(document.displayTitle, document.qualifiedTypeId) {
-        document.displayTitle.substringBefore('(').trim()
-            .takeIf { it.isNotBlank() }
+    val typeLabel = remember(document.displayTitle, document.qualifiedTypeId, packDocumentTypesById) {
+        packDocumentTypesById[document.qualifiedTypeId]?.localizedDisplayName("en")
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
             ?: formatDocumentTypeLabel(document.qualifiedTypeId, fallback = "Document")
     }
     val platformContext = LocalPlatformContext.current
@@ -149,7 +150,7 @@ private fun PinnedDocumentCard(
 
     Card(
         onClick = onClick,
-        modifier = Modifier.width(264.dp),
+        modifier = Modifier.width(300.dp),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -227,7 +228,7 @@ private fun PinnedDocumentCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 88.dp)
+                                modifier = Modifier.widthIn(max = 100.dp)
                             )
                         }
                     }

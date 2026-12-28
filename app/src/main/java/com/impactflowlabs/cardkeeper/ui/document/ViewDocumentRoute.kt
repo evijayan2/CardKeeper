@@ -169,6 +169,13 @@ fun ViewDocumentRoute(
             }
     }
     val barcodePayload = record?.barcodePayload?.trim()?.takeIf { it.isNotEmpty() }
+    // Structured barcodes (AAMVA PDF417, Aadhaar QR) carry many encoded fields; never show
+    // their raw payload text to the user.
+    val isStructuredBarcode = remember(resolvedType) {
+        resolvedType?.effectiveSupportedScans.orEmpty().any {
+            it.equals("qr", ignoreCase = true) || it.equals("pdf417", ignoreCase = true)
+        }
+    }
     val barcodeFormat = record?.barcodeFormat
     val inlineBarcodeBitmap by produceState<Bitmap?>(
         initialValue = null,
@@ -521,6 +528,13 @@ fun ViewDocumentRoute(
                                 Spacer(modifier = Modifier.height(24.dp))
                                 Text(
                                     text = "Scan this QR for verification",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White
+                                )
+                            } else if (isStructuredBarcode) {
+                                Spacer(modifier = Modifier.height(24.dp))
+                                Text(
+                                    text = "Scan this barcode",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Color.White
                                 )

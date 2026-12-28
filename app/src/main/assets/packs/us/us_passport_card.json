@@ -1,0 +1,191 @@
+{
+    "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+    "typeId": "us_passport_card",
+    "category": "travel",
+    "displayName": "US Passport Card",
+    "cardColorToken": "navy_gold",
+    "captureModes": [
+        "icao_mrz",
+        "mlkit_text",
+        "photo",
+        "manual"
+    ],
+    "supportedScans": [
+        "photo"
+    ],
+    "hasBackSide": true,
+    "supportsExtraPages": false,
+    "requiredCapabilities": [
+        "icao_mrz"
+    ],
+    "extractionSchemaVersion": 2,
+    "fields": [
+        {
+            "key": "card_number",
+            "label": "Passport Card Number",
+            "sensitive": true,
+            "maskPattern": "C****####",
+            "required": true,
+            "displayOrder": 0,
+            "cardFaceSlot": "primary",
+            "inputType": "masked_id",
+            "quickCopy": true
+        },
+        {
+            "key": "full_name",
+            "label": "Full Name",
+            "required": true,
+            "displayOrder": 1,
+            "cardFaceSlot": "primary",
+            "inputType": "text"
+        },
+        {
+            "key": "date_of_birth",
+            "label": "Date of Birth",
+            "displayOrder": 2,
+            "cardFaceSlot": "secondary",
+            "inputType": "date"
+        },
+        {
+            "key": "sex",
+            "label": "Sex",
+            "displayOrder": 3,
+            "cardFaceSlot": "secondary",
+            "inputType": "text"
+        },
+        {
+            "key": "issue_date",
+            "label": "Date of Issue",
+            "displayOrder": 4,
+            "cardFaceSlot": "secondary",
+            "inputType": "date"
+        },
+        {
+            "key": "expiry_date",
+            "label": "Date of Expiration",
+            "displayOrder": 5,
+            "cardFaceSlot": "secondary",
+            "inputType": "date"
+        }
+    ],
+    "extractions": {
+        "card_number": {
+            "steps": [
+                {
+                    "op": "ocr",
+                    "engine": "mlkit_text",
+                    "scope": "full"
+                },
+                {
+                    "op": "regex",
+                    "pattern": "\\b(C\\d{8})\\b",
+                    "caseInsensitive": true,
+                    "captureGroup": 1
+                },
+                {
+                    "op": "anchor_score",
+                    "keywords": [
+                        "PASSPORT CARD NO",
+                        "CARD NO"
+                    ],
+                    "preferredDirections": [
+                        "ABOVE",
+                        "LEFT"
+                    ]
+                },
+                { "op": "validate", "rule": "regex", "pattern": "^C\\d{8}$" }
+            ]
+        },
+        "date_of_birth": {
+            "steps": [
+                {
+                    "op": "ocr",
+                    "engine": "mlkit_text",
+                    "scope": "full"
+                },
+                {
+                    "op": "regex",
+                    "pattern": "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12]\\d|3[01])[/-]\\d{4})\\b",
+                    "captureGroup": 1
+                },
+                {
+                    "op": "anchor_score",
+                    "keywords": [
+                        "DATE OF BIRTH",
+                        "DOB"
+                    ],
+                    "preferredDirections": [
+                        "ABOVE",
+                        "LEFT"
+                    ]
+                }
+            ]
+        },
+        "issue_date": {
+            "steps": [
+                {
+                    "op": "ocr",
+                    "engine": "mlkit_text",
+                    "scope": "full"
+                },
+                {
+                    "op": "regex",
+                    "pattern": "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12]\\d|3[01])[/-]\\d{4})\\b",
+                    "captureGroup": 1
+                },
+                {
+                    "op": "anchor_score",
+                    "keywords": [
+                        "DATE OF ISSUE",
+                        "ISSUED"
+                    ],
+                    "preferredDirections": [
+                        "ABOVE",
+                        "LEFT"
+                    ]
+                },
+                {
+                    "op": "reject_if",
+                    "rule": "equals_field",
+                    "refField": "date_of_birth"
+                }
+            ]
+        },
+        "expiry_date": {
+            "steps": [
+                {
+                    "op": "ocr",
+                    "engine": "mlkit_text",
+                    "scope": "full"
+                },
+                {
+                    "op": "regex",
+                    "pattern": "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12]\\d|3[01])[/-]\\d{4})\\b",
+                    "captureGroup": 1
+                },
+                {
+                    "op": "anchor_score",
+                    "keywords": [
+                        "DATE OF EXPIRATION",
+                        "EXPIRES",
+                        "EXP"
+                    ],
+                    "preferredDirections": [
+                        "ABOVE",
+                        "LEFT"
+                    ]
+                },
+                {
+                    "op": "reject_if",
+                    "rule": "equals_field",
+                    "refField": "date_of_birth"
+                },
+                {
+                    "op": "reject_if",
+                    "rule": "equals_field",
+                    "refField": "issue_date"
+                }
+            ]
+        }
+    }
+}

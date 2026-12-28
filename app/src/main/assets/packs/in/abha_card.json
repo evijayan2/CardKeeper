@@ -1,0 +1,104 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "abha_card",
+  "category": "identity",
+  "displayName": "ABHA Health ID",
+  "labels": {
+    "hi": "आभा हेल्थ आईडी"
+  },
+  "cardColorToken": "teal",
+  "captureModes": ["mlkit_text", "barcode_passthrough", "photo", "manual"],
+  "supportedScans": ["photo", "qr"],
+  "hasBackSide": true,
+  "supportsExtraPages": false,
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
+  "fields": [
+    {
+      "key": "abha_number",
+      "label": "ABHA Number",
+      "labels": { "hi": "आभा संख्या" },
+      "sensitive": true,
+      "maskPattern": "**-****-****-####",
+      "required": true,
+      "displayOrder": 0,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "scanAction": "qr",
+      "quickCopy": true
+    },
+    {
+      "key": "full_name",
+      "label": "Full Name",
+      "labels": { "hi": "पूरा नाम" },
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "abha_address",
+      "label": "ABHA Address",
+      "labels": { "hi": "आभा पता" },
+      "displayOrder": 2,
+      "cardFaceSlot": "secondary",
+      "inputType": "text",
+      "quickCopy": true
+    },
+    {
+      "key": "date_of_birth",
+      "label": "Date of Birth",
+      "labels": { "hi": "जन्म तिथि" },
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "gender",
+      "label": "Gender",
+      "labels": { "hi": "लिंग" },
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "mobile_number",
+      "label": "Mobile Number",
+      "labels": { "hi": "मोबाइल नंबर" },
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "phone"
+    }
+  ],
+  "extractions": {
+    "abha_number": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b(\\d{2}[-\\s]?\\d{4}[-\\s]?\\d{4}[-\\s]?\\d{4})\\b", "strip": "[\\s-]", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["ABHA NUMBER", "HEALTH ID NUMBER", "ABHA NO"], "preferredDirections": ["ABOVE", "LEFT"] },
+        { "op": "validate", "rule": "regex", "pattern": "^\\d{14}$" }
+      ]
+    },
+    "abha_address": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b([A-Za-z0-9._-]{3,32}@(?:abdm|sbx))\\b", "caseInsensitive": true, "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["ABHA ADDRESS", "PHR ADDRESS"], "preferredDirections": ["ABOVE", "LEFT"] }
+      ]
+    },
+    "date_of_birth": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b((?:0[1-9]|[12]\\d|3[01])[/-](?:0[1-9]|1[0-2])[/-]\\d{4})\\b", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["DOB", "DATE OF BIRTH"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    },
+    "gender": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b(MALE|FEMALE|OTHER)\\b", "caseInsensitive": true, "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["GENDER", "SEX"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    }
+  }
+}

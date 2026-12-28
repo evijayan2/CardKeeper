@@ -1,6 +1,12 @@
 package com.impactflowlabs.cardkeeper.ui.document
 
 import com.google.common.truth.Truth.assertThat
+import com.impactflowlabs.cardkeeper.capture.AamvaPdf417CaptureEngine
+import com.impactflowlabs.cardkeeper.capture.BarcodePassthroughEngine
+import com.impactflowlabs.cardkeeper.capture.CAPTURE_ENGINE_ICAO_MRZ
+import com.impactflowlabs.cardkeeper.capture.DocumentCaptureRouter
+import com.impactflowlabs.cardkeeper.capture.IcaoMrzCaptureEngine
+import com.impactflowlabs.cardkeeper.capture.IcaoMrzParser
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.monetization.EntitlementPolicy
 import com.impactflowlabs.cardkeeper.monetization.FeatureGate
@@ -331,6 +337,119 @@ class DynamicDocumentWiringTest {
     }
 
     @Test
+    fun `resolveStructuredScanFields maps AAMVA PDF417 payload onto driver license fields`() {
+        val packsDir = File("src/main/assets/packs")
+        val definition = RegionPackParser.parseDocumentType(
+            "us",
+            File(packsDir, "us/drivers_license.json").readText(Charsets.UTF_8)
+        )
+        val docType = ResolvedDocumentType(
+            packId = "us",
+            packVersion = "1.0.0",
+            qualifiedTypeId = "us:drivers_license",
+            definition = definition,
+            effectiveCaptureModes = definition.captureModes,
+            effectiveSupportedScans = definition.supportedScans,
+            isDegraded = false,
+            countryCode = "US"
+        )
+        val router = DocumentCaptureRouter(
+            listOf(AamvaPdf417CaptureEngine(), BarcodePassthroughEngine())
+        )
+        val payload = """
+            ANSI 636014080002DL00410288ZC03290015DLDAQD12345678
+            DCSDOE
+            DACJANE
+            DBB05151990
+            DBA05152030
+            DAG123 MAIN ST
+            DAIANYTOWN
+            DAJCA
+            DCA C
+        """.trimIndent()
+
+        val outcome = resolveStructuredScanFields(docType, "pdf417", payload, "PDF417", router)
+
+        assertThat(outcome.rejected).isFalse()
+        assertThat(outcome.appliedFields["doc_number"]).isEqualTo("D12345678")
+        assertThat(outcome.appliedFields["holder_name"]).isEqualTo("JANE DOE")
+        assertThat(outcome.appliedFields["state"]).isEqualTo("CA")
+        assertThat(outcome.appliedFields).doesNotContainKey("first_name")
+
+        val invalid = resolveStructuredScanFields(docType, "pdf417", "not-a-license", "PDF417", router)
+        assertThat(invalid.rejected).isTrue()
+        assertThat(invalid.appliedFields).isEmpty()
+    }
+
+    @Test
+    fun `resolveFundingDocumentType picks Credit or Debit Card type from scanned funding type`() {
+        val packsDir = File("src/main/assets/packs")
+        fun resolved(typeId: String): ResolvedDocumentType {
+            val definition = RegionPackParser.parseDocumentType(
+                "global",
+                File(packsDir, "global/$typeId.json").readText(Charsets.UTF_8)
+            )
+            return ResolvedDocumentType(
+                packId = "global",
+                packVersion = "1.0.0",
+                qualifiedTypeId = "global:$typeId",
+                definition = definition,
+                effectiveCaptureModes = definition.captureModes,
+                effectiveSupportedScans = definition.supportedScans,
+                isDegraded = false,
+                countryCode = "XX"
+            )
+        }
+        val credit = resolved("credit_card")
+        val debit = resolved("debit_card")
+        val types = mapOf(credit.qualifiedTypeId to credit, debit.qualifiedTypeId to debit)
+
+        assertThat(
+            resolveFundingDocumentType(credit, mapOf("card_funding_type" to "Debit"), types).qualifiedTypeId
+        ).isEqualTo("global:debit_card")
+        assertThat(
+            resolveFundingDocumentType(credit, mapOf("card_funding_type" to "Credit"), types).qualifiedTypeId
+        ).isEqualTo("global:credit_card")
+        assertThat(resolveFundingDocumentType(credit, emptyMap(), types).qualifiedTypeId)
+            .isEqualTo("global:credit_card")
+        assertThat(
+            resolveFundingDocumentType(debit, mapOf("card_funding_type" to "Debit"), types).qualifiedTypeId
+        ).isEqualTo("global:debit_card")
+        assertThat(
+            resolveFundingDocumentType(debit, mapOf("card_funding_type" to "Credit"), types).qualifiedTypeId
+        ).isEqualTo("global:credit_card")
+        assertThat(resolveFundingDocumentType(debit, emptyMap(), types).qualifiedTypeId)
+            .isEqualTo("global:debit_card")
+    }
+
+    @Test
+    fun `resolveStructuredScanFields leaves passthrough barcode actions to single-field handling`() {
+        val packsDir = File("src/main/assets/packs")
+        val definition = RegionPackParser.parseDocumentType(
+            "in",
+            File(packsDir, "in/voter_id.json").readText(Charsets.UTF_8)
+        )
+        val docType = ResolvedDocumentType(
+            packId = "in",
+            packVersion = "1.0.0",
+            qualifiedTypeId = "in:voter_id",
+            definition = definition,
+            effectiveCaptureModes = definition.captureModes,
+            effectiveSupportedScans = definition.supportedScans,
+            isDegraded = false,
+            countryCode = "IN"
+        )
+        val router = DocumentCaptureRouter(
+            listOf(AamvaPdf417CaptureEngine(), BarcodePassthroughEngine())
+        )
+
+        val outcome = resolveStructuredScanFields(docType, "barcode", "ABC1234567", "CODE_128", router)
+
+        assertThat(outcome.rejected).isFalse()
+        assertThat(outcome.appliedFields).isEmpty()
+    }
+
+    @Test
     fun `obsoleteDocumentImagePaths reports only image refs removed by an edit`() {
         val existing = DocumentRecord(
             id = "doc:1",
@@ -609,5 +728,77 @@ class DynamicDocumentWiringTest {
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `resolveMrzScanFields extracts declared TD3 passport fields when icao_mrz is enabled`() {
+        val passportType = RegionPackParser.parseDocumentType(
+            "global",
+            File("src/main/assets/packs/global/passport.json").readText()
+        ).let { def ->
+            ResolvedDocumentType(
+                packId = "global",
+                packVersion = "1.0.0",
+                qualifiedTypeId = "global:passport",
+                definition = def,
+                effectiveCaptureModes = def.captureModes,
+                effectiveSupportedScans = def.supportedScans,
+                isDegraded = false
+            )
+        }
+        assertThat(supportsMrzCapture(passportType)).isTrue()
+
+        val docRaw = "P1234567<"
+        val dobRaw = "900115"
+        val expRaw = "350114"
+        val syntheticMrz = buildString {
+            appendLine("P<UTODOE<<JANE<MARIE<<<<<<<<<<<<<<<<<<<<<<<<")
+            append(docRaw)
+            append(IcaoMrzParser.computeCheckDigit(docRaw))
+            append("UTO")
+            append(dobRaw)
+            append(IcaoMrzParser.computeCheckDigit(dobRaw))
+            append("F")
+            append(expRaw)
+            append(IcaoMrzParser.computeCheckDigit(expRaw))
+            append("<<<<<<<<<<<<<<00")
+        }
+
+        val router = DocumentCaptureRouter(engines = listOf(IcaoMrzCaptureEngine()))
+        val fields = resolveMrzScanFields(passportType, syntheticMrz, router)
+
+        assertThat(fields["passport_number"]).isEqualTo("P1234567")
+        assertThat(fields["country_code"]).isEqualTo("UTO")
+        assertThat(fields["surname"]).isEqualTo("DOE")
+        assertThat(fields["given_names"]).isEqualTo("JANE MARIE")
+        assertThat(fields["nationality"]).isEqualTo("UTO")
+        assertThat(fields["dob"]).isEqualTo("1990-01-15")
+        assertThat(fields["sex"]).isEqualTo("F")
+        assertThat(fields["date_of_expiry"]).isEqualTo("2035-01-14")
+    }
+
+    @Test
+    fun `resolveMrzScanFields returns empty when icao_mrz is not declared or no MRZ text exists`() {
+        val router = DocumentCaptureRouter(engines = listOf(IcaoMrzCaptureEngine()))
+        val nonMrzType = sampleDocType(
+            listOf(DocumentFieldDefinition(key = "passport_number", label = "Passport Number"))
+        )
+        assertThat(supportsMrzCapture(nonMrzType)).isFalse()
+
+        val syntheticMrz = "P<UTODOE<<JANE<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<\n" +
+            "P1234567<0UTO9001150F3501140<<<<<<<<<<<<<<00"
+        assertThat(resolveMrzScanFields(nonMrzType, syntheticMrz, router)).isEmpty()
+
+        val mrzType = ResolvedDocumentType(
+            packId = "global",
+            packVersion = "1.0.0",
+            qualifiedTypeId = "global:passport",
+            definition = nonMrzType.definition.copy(captureModes = listOf(CAPTURE_ENGINE_ICAO_MRZ)),
+            effectiveCaptureModes = listOf(CAPTURE_ENGINE_ICAO_MRZ),
+            effectiveSupportedScans = listOf("photo"),
+            isDegraded = false
+        )
+        assertThat(resolveMrzScanFields(mrzType, "PLAIN TEXT WITHOUT MRZ", router)).isEmpty()
+        assertThat(resolveMrzScanFields(mrzType, "   ", router)).isEmpty()
     }
 }

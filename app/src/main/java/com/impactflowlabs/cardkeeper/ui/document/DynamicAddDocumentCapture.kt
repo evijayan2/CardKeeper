@@ -23,14 +23,19 @@ import com.google.android.gms.common.GoogleApiAvailability
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.scanning.DynamicDocumentScanner
+import com.impactflowlabs.cardkeeper.scanning.createInputImage
+import com.impactflowlabs.cardkeeper.scanning.router.createDefaultDocumentCaptureRouter
 import com.impactflowlabs.cardkeeper.util.saveImageToInternalStorage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
@@ -59,8 +64,13 @@ internal fun rememberDynamicDocumentCapture(
     state: DynamicAddCaptureState
 ): DynamicCaptureController {
     val dynamicScanner = remember(context) { DynamicDocumentScanner(context.applicationContext) }
-    DisposableEffect(dynamicScanner) {
-        onDispose { dynamicScanner.close() }
+    val mrzTextRecognizer = remember { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+    val captureRouter = remember(context) { createDefaultDocumentCaptureRouter(context.applicationContext) }
+    DisposableEffect(dynamicScanner, mrzTextRecognizer) {
+        onDispose {
+            dynamicScanner.close()
+            runCatching { mrzTextRecognizer.close() }
+        }
     }
 
     val scannerOptions = remember {
@@ -105,23 +115,46 @@ internal fun rememberDynamicDocumentCapture(
                     }
                 }
 
+                var totalFilled = 0
+                val extractedKeys = mutableSetOf<String>()
+                if (targetType != null && supportsMrzCapture(targetType)) {
+                    val visionText = mrzTextRecognizer.process(createInputImage(bitmap, 0)).await()
+                    val mrzFields = resolveMrzScanFields(targetType, visionText.text, captureRouter)
+                    if (mrzFields.isNotEmpty()) {
+                        val merged = state.fieldValues.toMutableMap()
+                        for ((key, value) in mrzFields) {
+                            if (value.isNotBlank() && merged[key].isNullOrBlank()) {
+                                merged[key] = value
+                                totalFilled += 1
+                            }
+                        }
+                        state.fieldValues = merged
+                        extractedKeys += mrzFields.keys
+                    }
+                }
                 if (targetType != null && targetType.definition.extractions != null) {
                     val extracted = dynamicScanner.scan(targetType.qualifiedTypeId, bitmap)
                     if (extracted.isNotEmpty()) {
                         val merged = state.fieldValues.toMutableMap()
-                        var filledCount = 0
                         for ((key, value) in extracted) {
                             if (value.isNotBlank() && merged[key].isNullOrBlank()) {
                                 merged[key] = value
-                                filledCount += 1
+                                totalFilled += 1
                             }
                         }
                         state.fieldValues = merged
-                        state.validationErrors = state.validationErrors - extracted.keys
-                        if (filledCount > 0) {
-                            snackbarHostState.showSnackbar("Extracted $filledCount field(s)")
-                        }
+                        extractedKeys += extracted.keys
                     }
+                }
+                if (extractedKeys.isNotEmpty()) {
+                    state.validationErrors = state.validationErrors - extractedKeys
+                }
+                if (totalFilled > 0) {
+                    snackbarHostState.showSnackbar("Extracted $totalFilled field(s)")
+                } else if (targetType != null && supportsMrzCapture(targetType) && target == DynamicCaptureTarget.FRONT && targetType.definition.extractions == null) {
+                    snackbarHostState.showSnackbar("No MRZ detected. Capture the full MRZ lines clearly.")
+                } else if (targetType != null && (targetType.definition.extractions != null || supportsMrzCapture(targetType))) {
+                    snackbarHostState.showSnackbar("No new fields detected from this image.")
                 }
             } catch (e: Exception) {
                 Log.w(DYNAMIC_ADD_TAG, "Capture failed for $qualifiedTypeId: ${e.javaClass.simpleName}")

@@ -55,6 +55,19 @@ class CaptureRouterTest {
         return "$line1\n$line2\n$line3"
     }
 
+    private fun buildSyntheticGlobalEntryMrz(): String {
+        val docRaw = "123456789"
+        val docCheck = IcaoMrzParser.computeCheckDigit(docRaw)
+        val dobRaw = "850614"
+        val dobCheck = IcaoMrzParser.computeCheckDigit(dobRaw)
+        val expRaw = "300515"
+        val expCheck = IcaoMrzParser.computeCheckDigit(expRaw)
+        val line1 = "IGUSA${docRaw}${docCheck}".padEnd(30, '<')
+        val line2 = "${dobRaw}${dobCheck}M${expRaw}${expCheck}USA<<<<<<<<<<<0"
+        val line3 = "THOMAS<<GRANT".padEnd(30, '<')
+        return "$line1\n$line2\n$line3"
+    }
+
     @Test
     fun `AamvaPdf417Parser extracts standard tags cleanly`() {
         val parsed = AamvaPdf417Parser.parse(syntheticAamva)
@@ -90,6 +103,27 @@ class CaptureRouterTest {
     }
 
     @Test
+    fun `IcaoMrzParser reads OCI booklet MRV-A MRZ starting with V`() {
+        val docRaw = "A1234567<".take(9)
+        val docCheck = IcaoMrzParser.computeCheckDigit(docRaw.padEnd(9, '<'))
+        val dobRaw = "900515"
+        val dobCheck = IcaoMrzParser.computeCheckDigit(dobRaw)
+        val line1 = "V<INDSHARMA<<ASHA".padEnd(44, '<')
+        val line2 = "${docRaw.padEnd(9, '<')}${docCheck}USA${dobRaw}${dobCheck}F<<<<<<".padEnd(44, '<')
+
+        val parsed = IcaoMrzParser.parseTd3Passport("$line1\n$line2")
+        assertNotNull(parsed)
+        assertEquals("IND", parsed.countryCode)
+        assertEquals("SHARMA", parsed.surname)
+        assertEquals("ASHA", parsed.givenNames)
+        assertEquals("A1234567", parsed.passportNumber)
+        assertEquals("USA", parsed.nationality)
+        assertEquals("1990-05-15", parsed.dobIso)
+        assertEquals("F", parsed.sex)
+        assertEquals("", parsed.expiryIso)
+    }
+
+    @Test
     fun `IcaoMrzParser validates Green Card TD1 MRZ check digits`() {
         val parsed = IcaoMrzParser.parseGreenCardTd1(buildSyntheticGreenCardMrz())
         assertNotNull(parsed)
@@ -98,6 +132,23 @@ class CaptureRouterTest {
         assertEquals("DOE", parsed.mrz.lastName)
         assertEquals("JANE MARIE", parsed.mrz.firstName)
         assertTrue(parsed.allChecksValid)
+    }
+
+    @Test
+    fun `IcaoMrzParser reads Global Entry TD1 MRZ and maps shared fields`() {
+        val parsed = IcaoMrzParser.parseTd1Card(buildSyntheticGlobalEntryMrz())
+        assertNotNull(parsed)
+        assertEquals("IG", parsed.mrz.documentCode)
+        assertEquals("123456789", parsed.mrz.documentNumber)
+        assertEquals("THOMAS", parsed.mrz.lastName)
+        assertEquals("GRANT", parsed.mrz.firstName)
+        assertTrue(parsed.allChecksValid)
+        val fields = parsed.toFieldMap()
+        assertEquals("123456789", fields["card_number"])
+        assertEquals("GRANT THOMAS", fields["holder_name"])
+        assertEquals("1985-06-14", fields["dob"])
+        assertEquals("2030-05-15", fields["expiry_date"])
+        assertNull(IcaoMrzParser.parseGreenCardTd1(buildSyntheticGlobalEntryMrz()))
     }
 
     @Test
@@ -124,6 +175,11 @@ class CaptureRouterTest {
         assertEquals(
             SmartScanMatch("us:green_card", CAPTURE_ENGINE_ICAO_MRZ),
             SmartScanClassifier.classify(ocrText = buildSyntheticGreenCardMrz(), activePackIds = setOf("us"))
+        )
+
+        assertEquals(
+            SmartScanMatch("us:global_entry", CAPTURE_ENGINE_ICAO_MRZ),
+            SmartScanClassifier.classify(ocrText = buildSyntheticGlobalEntryMrz(), activePackIds = setOf("us"))
         )
 
         assertEquals(

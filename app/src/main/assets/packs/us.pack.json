@@ -12,7 +12,7 @@
   "documentTypeFiles": [
     {
       "file": "us/drivers_license.json",
-      "sha256": "sha256-79f3b270d55e55946fa1e5d265b890f9d53d6dbcf21024acd7254b47d58a607e"
+      "sha256": "sha256-c592522dadd9e113904c1ec8ea7bb98e97eb1aff79ff814bd631d6eb15ff14d2"
     },
     {
       "file": "us/green_card.json",
@@ -28,11 +28,39 @@
     },
     {
       "file": "us/global_entry.json",
-      "sha256": "sha256-7de5fdabefd66e98babc871bdf4602160b1a58897c8dec1d49e8acc92aa07b21"
+      "sha256": "sha256-e6ff29840e08f02711fc2493fe4345ec184f41e6e4f2f8f21cc61deacacf6bbe"
     },
     {
       "file": "us/ssn.json",
       "sha256": "sha256-4e2b04f7e61489ad3b28073719e81892b930fe0ccdc7915f619d9a0c8f9ed360"
+    },
+    {
+      "file": "us/ead_card.json",
+      "sha256": "sha256-ec31f2a36b3d51a6427e2a88cb5627e3928f7da5e7eea8043058fa5864ffeb33"
+    },
+    {
+      "file": "us/student_id.json",
+      "sha256": "sha256-fd757641f42bfcd37a8d48874aef5bfacca695c6ac2a064403a5eb396144d3b0"
+    },
+    {
+      "file": "us/dental_vision_insurance.json",
+      "sha256": "sha256-4b03f61608f5c03084f7282cc32e513878dd971d8b3004908cc9666eec60a246"
+    },
+    {
+      "file": "us/medicare_card.json",
+      "sha256": "sha256-27c3f9bb3140e7b3f7c6b56704eabd0cec700793edd69721313ae2a9741481d9"
+    },
+    {
+      "file": "us/state_id_card.json",
+      "sha256": "sha256-e70157474378200fb5fab4cd13dcd7d6b55a97a0698f2805a94c3c8c41536dee"
+    },
+    {
+      "file": "us/us_passport_card.json",
+      "sha256": "sha256-287d156527c67d8a3d31a31202ecdfccbaa77b78f3b68dc0749508bdbdac2563"
+    },
+    {
+      "file": "us/veteran_id.json",
+      "sha256": "sha256-3df861dbf391d28893c0b81e31f4cdd7aa57ce88dab39c02f82f2cabe9f90afd"
     }
   ]
 }

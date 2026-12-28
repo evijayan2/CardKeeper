@@ -40,8 +40,16 @@ object SmartScanClassifier {
 
         // 2. Structured MRZ blocks from OCR text
         if (text.isNotEmpty()) {
-            if ("us" in activePackIds && IcaoMrzParser.parseGreenCardTd1(text) != null) {
-                return SmartScanMatch("us:green_card", CAPTURE_ENGINE_ICAO_MRZ)
+            if ("us" in activePackIds) {
+                val td1 = IcaoMrzParser.parseTd1Card(text)
+                if (td1 != null) {
+                    if (td1.mrz.documentCode == "C1" || td1.mrz.documentCode == "C2") {
+                        return SmartScanMatch("us:green_card", CAPTURE_ENGINE_ICAO_MRZ)
+                    }
+                    if (td1.mrz.issuingCountry == "USA") {
+                        return SmartScanMatch("us:global_entry", CAPTURE_ENGINE_ICAO_MRZ)
+                    }
+                }
             }
             if ("global" in activePackIds && IcaoMrzParser.parseTd3Passport(text) != null) {
                 return SmartScanMatch("global:passport", CAPTURE_ENGINE_ICAO_MRZ)

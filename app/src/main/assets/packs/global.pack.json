@@ -15,8 +15,12 @@
       "sha256": "sha256-167b00f38933dd3e921e226506cf22db2cb6ce825e4ea4ceb5e9410c6ded0e36"
     },
     {
+      "file": "global/debit_card.json",
+      "sha256": "sha256-617d0013422ec52fd9f16f0b4f0a8fe48997b858d17c691fe73118c417df960e"
+    },
+    {
       "file": "global/passport.json",
-      "sha256": "sha256-a71fe1b78ea4f97994a31077a0d8d5f42f21996cdabd337c97cf733925c76895"
+      "sha256": "sha256-c1c4798449d24a7b386770698309d9ec23053ca468d42c18281e294e7ec201e0"
     },
     {
       "file": "global/rewards_card.json",
