@@ -8,12 +8,13 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUNNER_COMPONENT="com.impactflowlabs.cardkeeper.test/androidx.test.runner.AndroidJUnitRunner"
-DEFAULT_CLASSES="com.impactflowlabs.cardkeeper.ui.DynamicCardFlowsUiTest,com.impactflowlabs.cardkeeper.ui.StartupRetryUiTest,com.impactflowlabs.cardkeeper.ui.AppNavigationTest,com.impactflowlabs.cardkeeper.ui.ExportOptionsDialogTest,com.impactflowlabs.cardkeeper.ui.PinnedQuickActionsUiTest,com.impactflowlabs.cardkeeper.ui.monetization.ProUpgradeBottomSheetTest"
+DEFAULT_CLASSES="com.impactflowlabs.cardkeeper.ui.DynamicCardFlowsUiTest,com.impactflowlabs.cardkeeper.ui.StartupRetryUiTest,com.impactflowlabs.cardkeeper.ui.AppNavigationTest,com.impactflowlabs.cardkeeper.ui.ExportOptionsDialogTest,com.impactflowlabs.cardkeeper.ui.PinnedQuickActionsUiTest,com.impactflowlabs.cardkeeper.ui.monetization.ProUpgradeBottomSheetTest,com.impactflowlabs.cardkeeper.ui.SearchUiTest"
 
 SERIAL="${ANDROID_SERIAL:-}"
 AVD="${CARDKEEPER_AVD:-${ANDROID_AVD:-}}"
 CLASSES="${UI_TEST_CLASSES:-$DEFAULT_CLASSES}"
 BOOT_TIMEOUT="${UI_TEST_BOOT_TIMEOUT:-300}"
+LOGCAT_PATTERN="${UI_TEST_LOGCAT_PATTERN:-}"
 
 ADB=""
 EMULATOR_BIN=""
@@ -44,6 +45,8 @@ Environment:
   UI_TEST_SKIP_BUILD=1      Reuse already built debug and test APKs.
   UI_TEST_BOOT_TIMEOUT=N    Boot wait in seconds (default: 300).
   UI_TEST_EXPECTED_COUNT=N  Fail unless N tests pass.
+  UI_TEST_LOGCAT_PATTERN=R  Clear logcat before tests and print matching lines
+                            afterwards (before stopping a started emulator).
 EOF
 }
 
@@ -263,12 +266,20 @@ run_tests() {
     local raw="$TMP_DIR/instrumentation.raw" out="$TMP_DIR/instrumentation.txt"
     local status actual
     log "Running UI tests on $SERIAL (tests reset vault state)..."
+    if [ -n "$LOGCAT_PATTERN" ]; then
+        "$ADB" -s "$SERIAL" logcat -c >/dev/null 2>&1 || true
+    fi
     set +e
     "$ADB" -s "$SERIAL" shell am instrument -w -r -e class "$CLASSES" "$RUNNER_COMPONENT" >"$raw" 2>&1
     status=$?
     set -e
     tr -d '\r' <"$raw" >"$out"
     cat "$out"
+
+    if [ -n "$LOGCAT_PATTERN" ]; then
+        log "Logcat lines matching '$LOGCAT_PATTERN':"
+        "$ADB" -s "$SERIAL" logcat -d | tr -d '\r' | grep -E "$LOGCAT_PATTERN" || true
+    fi
 
     [ "$status" -eq 0 ] || die "Instrumentation command failed with exit code $status."
     if grep -Eq '^(FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED)' "$out" ||

@@ -107,14 +107,29 @@ CI=true ./gradlew :app:lintDebug
 Run the instrumented UI tests on an emulator only. The script builds the APKs, boots an AVD when no emulator is running, selects only an emulator serial, and stops an emulator that it started. It never targets a physical device. The tests reset Kards vault state on that emulator before they run, so you do not need to wipe app data first. This erases any Kards vault data on the test emulator. On a physical device the tests fail before they reset anything. The script dismisses a default swipe keyguard, but it cannot unlock an AVD with a secure PIN or pattern.
 
 ```bash
-# Boot AVD "myEmu" when no emulator is running (or use the only running emulator)
+# macOS / Linux / Git Bash: boot AVD "myEmu" when no emulator is running
 ./scripts/run-emulator-ui-tests.sh -a myEmu
 
 # Or target a running emulator
 ./scripts/run-emulator-ui-tests.sh -s emulator-5558
+
+# Run only SearchUiTest + SQLCipher FTS5 benchmark and print benchmark timing before teardown
+UI_TEST_HEADLESS=1 UI_TEST_EXPECTED_COUNT=4 UI_TEST_LOGCAT_PATTERN="KARDS-308 SQLCipher" \
+  ./scripts/run-emulator-ui-tests.sh -a kards_bench_test \
+  -c com.impactflowlabs.cardkeeper.data.repository.DocumentSearchFtsInstrumentedTest,com.impactflowlabs.cardkeeper.ui.SearchUiTest
 ```
 
-Options: `-a NAME` (or `CARDKEEPER_AVD`), `-s SERIAL` (or `ANDROID_SERIAL`), and `-c CLASSES` (or `UI_TEST_CLASSES`). If several AVDs exist and no emulator is running, pass `-a NAME`. Set `UI_TEST_HEADLESS=1` to hide the emulator window, and `UI_TEST_SKIP_BUILD=1` to reuse built APKs. The default suite runs all emulator UI test classes: normal and custom card add, export region counts, pin/unpin and the Active Trip limit, the startup retry screen, tab navigation and empty states, export options, and Pro upgrade messages. Expect `OK (17 tests)`.
+```powershell
+# Windows PowerShell (runs via Git Bash)
+$env:UI_TEST_HEADLESS = '1'
+$env:UI_TEST_EXPECTED_COUNT = '4'
+$env:UI_TEST_LOGCAT_PATTERN = 'KARDS-308 SQLCipher'
+& "C:\Program Files\Git\bin\bash.exe" ./scripts/run-emulator-ui-tests.sh `
+  -a kards_bench_test `
+  -c com.impactflowlabs.cardkeeper.data.repository.DocumentSearchFtsInstrumentedTest,com.impactflowlabs.cardkeeper.ui.SearchUiTest
+```
+
+Options: `-a NAME` (or `CARDKEEPER_AVD`), `-s SERIAL` (or `ANDROID_SERIAL`), and `-c CLASSES` (or `UI_TEST_CLASSES`). If several AVDs exist and no emulator is running, pass `-a NAME`. Set `UI_TEST_HEADLESS=1` to hide the emulator window, `UI_TEST_SKIP_BUILD=1` to reuse built APKs, and `UI_TEST_LOGCAT_PATTERN=REGEX` to clear logcat before running tests and print matching lines before the script stops any emulator it started. The default suite runs all emulator UI test classes: normal and custom card add, export region counts, pin/unpin and the Active Trip limit, the startup retry screen, tab navigation and empty states, export options, Pro upgrade messages, and FTS5 search results (`SearchUiTest`). Expect `OK (18 tests)`.
 
 The `.github/workflows/emulator-ui-tests.yml` workflow runs the same script on an Ubuntu emulator for pull requests and pushes to `main` and `wave-3`.
 
