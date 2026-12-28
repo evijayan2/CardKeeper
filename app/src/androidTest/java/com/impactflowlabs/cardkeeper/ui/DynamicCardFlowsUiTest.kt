@@ -2,6 +2,7 @@ package com.impactflowlabs.cardkeeper.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -114,6 +115,7 @@ class DynamicCardFlowsUiTest {
     }
 
     private fun addNormalCard() {
+        composeTestRule.waitForNode(hasContentDescription("Add Item"))
         composeTestRule.onNodeWithContentDescription("Add Item").performClick()
         composeTestRule.waitForNode(hasText("Credit Card") and hasClickAction())
         composeTestRule.onNode(hasText("Credit Card") and hasClickAction()).performClick()
@@ -128,10 +130,12 @@ class DynamicCardFlowsUiTest {
         composeTestRule.onNodeWithText("Network *").performScrollTo()
             .performTextInput(NORMAL_CARD_NETWORK)
         composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForNode(hasContentDescription("Add Item"))
         composeTestRule.waitForText(NORMAL_CARD_ISSUER)
     }
 
     private fun addCustomCard() {
+        composeTestRule.waitForNode(hasContentDescription("Add Item"))
         composeTestRule.onNodeWithContentDescription("Add Item").performClick()
         val customHeaderTag = "add_sheet_group_header_Custom Card"
         composeTestRule.waitForNode(hasTestTag(customHeaderTag))
@@ -147,6 +151,7 @@ class DynamicCardFlowsUiTest {
         composeTestRule.onNodeWithText("Category").performScrollTo()
             .performTextInput(CUSTOM_CARD_CATEGORY)
         composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForNode(hasContentDescription("Add Item"))
         composeTestRule.waitForText(CUSTOM_CARD_TITLE)
     }
 

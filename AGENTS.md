@@ -153,9 +153,9 @@ For OCR / pipeline changes (`Wave 1+`), additionally verify:
 - Release-minified APK passes CameraX scan smoke tests on an emulator.
 
 ### 6.3 Emulator UI Testing
+- **Always use `scripts/run-emulator-ui-tests.ps1` on Windows** for automated UI testing (use `scripts/run-emulator-ui-tests.sh` only on non-Windows shells/CI). Do not invoke raw `adb install` / `am instrument` commands directly unless debugging the script itself.
 - **Use an Android emulator (AVD) for UI testing.** Do not use a physical device for automated UI checks unless the user explicitly asks for it.
-- Pick an AVD from `emulator -list-avds`, install the debug APK on it, and target that emulator with `adb -s <emulator-serial> ...` (for example `emulator-5554`). Leave any connected physical device untouched.
-- Stop the emulator when UI testing is complete.
+- The script picks a running emulator (or boots an AVD via `-Avd NAME`), enforces emulator-only execution, builds and installs the debug/test APKs, runs the suite, and stops any emulator it started.
 
 ---
 
