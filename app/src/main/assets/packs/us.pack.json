@@ -12,15 +12,15 @@
   "documentTypeFiles": [
     {
       "file": "us/drivers_license.json",
-      "sha256": "sha256-4711dc7675aa5905e4beb9ef8683474bfff6edd9eff7edc6b43ea9e406868b09"
+      "sha256": "sha256-bff32b87604b14101f2f09d352bf4e82c9e9eed134026229a286b92b95f6377c"
     },
     {
       "file": "us/green_card.json",
-      "sha256": "sha256-939a65b475bdcb5613e8ec2438ecf3a30e5d4e68032791ac9bf864f4bd31b22c"
+      "sha256": "sha256-c920942e8f8eb1bb834cb77dfde252c10cfafab027e8a21191d4a287a8be90ae"
     },
     {
       "file": "us/health_insurance.json",
-      "sha256": "sha256-03a34ebd2d23a97132e28e36e5ddd8a015e83a66dd79e6a2bdd214a1ee021879"
+      "sha256": "sha256-9d26ba6a1cf43ce58456570a769bdc836eaadc0c62ffd3f9c9d02a29406fe523"
     },
     {
       "file": "us/wholesale_club.json",

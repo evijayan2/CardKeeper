@@ -75,6 +75,80 @@
       "displayOrder": 5,
       "cardFaceSlot": "secondary",
       "inputType": "text"
+    },
+    {
+      "key": "uid",
+      "label": "Aadhaar Number",
+      "labels": {
+        "hi": "आधार संख्या"
+      },
+      "sensitive": true,
+      "maskPattern": "XXXX-XXXX-####",
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "masked_id"
+    },
+    {
+      "key": "vid",
+      "label": "Virtual ID (VID)",
+      "labels": {
+        "hi": "वर्चुअल आईडी (VID)"
+      },
+      "sensitive": true,
+      "maskPattern": "XXXX-XXXX-XXXX-####",
+      "displayOrder": 7,
+      "cardFaceSlot": "secondary",
+      "inputType": "masked_id"
+    },
+    {
+      "key": "pincode",
+      "label": "PIN Code",
+      "labels": {
+        "hi": "पिन कोड"
+      },
+      "displayOrder": 8,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "mobile",
+      "label": "Mobile Number",
+      "labels": {
+        "hi": "मोबाइल नंबर"
+      },
+      "displayOrder": 9,
+      "cardFaceSlot": "secondary",
+      "inputType": "phone"
+    },
+    {
+      "key": "email",
+      "label": "Email",
+      "labels": {
+        "hi": "ईमेल"
+      },
+      "displayOrder": 10,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "enrollment_number",
+      "label": "Enrollment Number",
+      "labels": {
+        "hi": "नामांकन संख्या"
+      },
+      "displayOrder": 11,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "reference_id",
+      "label": "Reference ID",
+      "labels": {
+        "hi": "संदर्भ आईडी"
+      },
+      "displayOrder": 12,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
     }
   ],
   "extractions": {

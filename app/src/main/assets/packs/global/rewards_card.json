@@ -37,6 +37,13 @@
       "displayOrder": 3,
       "cardFaceSlot": "secondary",
       "inputType": "phone"
+    },
+    {
+      "key": "notes",
+      "label": "Notes",
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "multiline"
     }
   ]
 }

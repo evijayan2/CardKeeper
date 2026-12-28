@@ -69,6 +69,55 @@
       "displayOrder": 7,
       "cardFaceSlot": "secondary",
       "inputType": "text"
+    },
+    {
+      "key": "issue_date",
+      "label": "Issue Date",
+      "displayOrder": 8,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "issuing_authority",
+      "label": "Issuing Authority",
+      "displayOrder": 9,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "sex",
+      "label": "Sex",
+      "displayOrder": 10,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "eye_color",
+      "label": "Eye Color",
+      "displayOrder": 11,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "height",
+      "label": "Height",
+      "displayOrder": 12,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "restrictions",
+      "label": "Restrictions",
+      "displayOrder": 13,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "endorsements",
+      "label": "Endorsements",
+      "displayOrder": 14,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
     }
   ]
 }

@@ -127,4 +127,71 @@ class BundledRegionPacksTest {
         assertThat(registry.failures.first().packId).isEqualTo("global")
         assertThat(registry.documentTypes).isEmpty()
     }
+
+    @Test
+    fun `global passport declares all passport fields and enables quickCopy only on passport number`() {
+        val passportFile = File(packsDir, "global/passport.json")
+        val passport = RegionPackParser.parseDocumentType("global", passportFile.readText(Charsets.UTF_8))
+
+        assertThat(passport.fields.map { it.key }).containsExactly(
+            "passport_number",
+            "surname",
+            "given_names",
+            "nationality",
+            "dob",
+            "date_of_expiry",
+            "country_code",
+            "sex",
+            "place_of_birth",
+            "date_of_issue",
+            "place_of_issue",
+            "authority",
+            "endorsements",
+            "file_number",
+            "father_name",
+            "mother_name",
+            "spouse_name",
+            "address"
+        )
+        assertThat(passport.fields.filter { it.quickCopy }.map { it.key })
+            .containsExactly("passport_number")
+        assertThat(passport.fields.first { it.key == "address" }.inputType).isEqualTo("multiline")
+        assertThat(passport.fields.first { it.key == "date_of_issue" }.inputType).isEqualTo("date")
+    }
+
+    @Test
+    fun `legacy document fields are declared in bundled packs with sensitive vid and health insurance expiry`() {
+        val aadhaar = RegionPackParser.parseDocumentType("in", File(packsDir, "in/aadhaar.json").readText(Charsets.UTF_8))
+        val vid = aadhaar.fields.first { it.key == "vid" }
+        assertThat(vid.sensitive).isTrue()
+        assertThat(vid.quickCopy).isFalse()
+        assertThat(aadhaar.fields.first { it.key == "uid" }.sensitive).isTrue()
+        assertThat(
+            com.impactflowlabs.cardkeeper.ui.document.isSensitiveExtraFieldKey("vid")
+        ).isTrue()
+
+        val insurance = RegionPackParser.parseDocumentType("us", File(packsDir, "us/health_insurance.json").readText(Charsets.UTF_8))
+        assertThat(insurance.fields.map { it.key }).containsAtLeast(
+            "policy_holder_name",
+            "expiry_date",
+            "customer_service_number",
+            "website",
+            "insurance_type",
+            "notes"
+        )
+        assertThat(insurance.fields.first { it.key == "expiry_date" }.inputType).isEqualTo("date")
+
+        val custom = com.impactflowlabs.cardkeeper.ui.document.customCardDocumentType("finance").definition
+        assertThat(custom.fields.map { it.key }).containsAtLeast("barcode_value", "qr_code")
+
+        val greenCard = RegionPackParser.parseDocumentType("us", File(packsDir, "us/green_card.json").readText(Charsets.UTF_8))
+        assertThat(greenCard.fields.map { it.key }).containsAtLeast(
+            "country_of_birth",
+            "dob",
+            "sex",
+            "resident_since"
+        )
+        val pan = RegionPackParser.parseDocumentType("in", File(packsDir, "in/pan.json").readText(Charsets.UTF_8))
+        assertThat(pan.fields.map { it.key }).containsAtLeast("issue_date", "acknowledgement_number")
+    }
 }

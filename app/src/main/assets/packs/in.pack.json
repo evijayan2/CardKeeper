@@ -19,11 +19,11 @@
   "documentTypeFiles": [
     {
       "file": "in/aadhaar.json",
-      "sha256": "sha256-d241557d3c4e86e2efc0dadd6d61edec20c2d68b0b416d23ea6574009bde54ff"
+      "sha256": "sha256-7dfeaa8828b8eb3c2bf8d80d16e665407e43cb3d489f30b164ab6bc2e96db0f8"
     },
     {
       "file": "in/pan.json",
-      "sha256": "sha256-2eacbeb02384e36669422e56415449f0c03ade937bd23b0e065a163f729f1f4d"
+      "sha256": "sha256-3aacf8d1fe7d14800ab7b49089d0e15f80df7776530aeb9a94b8570117c28ef9"
     },
     {
       "file": "in/voter_id.json",
@@ -31,7 +31,7 @@
     },
     {
       "file": "in/driving_license.json",
-      "sha256": "sha256-fb72d7acbba6ff0075d40d1dfebf8b4d170f3f0ee4711d5901a46222da033f76"
+      "sha256": "sha256-1e27bcbc1788bbe83e60dd0fcbab5dd803ef2a1db047c5c3703455c9e2a1410b"
     }
   ]
 }

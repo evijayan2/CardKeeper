@@ -53,6 +53,48 @@
       "displayOrder": 5,
       "cardFaceSlot": "secondary",
       "inputType": "text"
+    },
+    {
+      "key": "policy_holder_name",
+      "label": "Policy Holder",
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "expiry_date",
+      "label": "Expiry Date",
+      "displayOrder": 7,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "customer_service_number",
+      "label": "Support Number",
+      "displayOrder": 8,
+      "cardFaceSlot": "secondary",
+      "inputType": "phone"
+    },
+    {
+      "key": "website",
+      "label": "Website",
+      "displayOrder": 9,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "insurance_type",
+      "label": "Insurance Type",
+      "displayOrder": 10,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "notes",
+      "label": "Notes",
+      "displayOrder": 11,
+      "cardFaceSlot": "secondary",
+      "inputType": "multiline"
     }
   ],
   "extractions": {

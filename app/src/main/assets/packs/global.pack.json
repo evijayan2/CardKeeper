@@ -12,23 +12,23 @@
   "documentTypeFiles": [
     {
       "file": "global/credit_card.json",
-      "sha256": "sha256-f5ec2750d319d5c1265e133ccf8e3710744bffe3fb1bd7c644b4a1fbf8b4b803"
+      "sha256": "sha256-fd3c531c1ca1ec843bb17baf6c9e35ddbbdda94477ce4043ec89419cc5615f98"
     },
     {
       "file": "global/passport.json",
-      "sha256": "sha256-9249d219bb327fd4d64efd2f774f24db0014da4b666dcb619b3b1cbad7ca8f57"
+      "sha256": "sha256-a71fe1b78ea4f97994a31077a0d8d5f42f21996cdabd337c97cf733925c76895"
     },
     {
       "file": "global/rewards_card.json",
-      "sha256": "sha256-2df762780da2d257284645519b52c3575fb16956d3cffe91f2254a4f4ed1d436"
+      "sha256": "sha256-c60857740ab9309c569e2fd733e57dde464105153310412ed551ba0354b29559"
     },
     {
       "file": "global/gift_card.json",
-      "sha256": "sha256-e545eef1ddfa3e983c23d5218253e9cf62592cce3f7d10bb0a0b01aea4f56592"
+      "sha256": "sha256-65f2039b9b8522ca175fa2c8268e81f1d114f1410555bede8cf54cd89b45fbe7"
     },
     {
       "file": "global/cheque.json",
-      "sha256": "sha256-3fb8f6d9285b3e3c4034f2ae78bca2943eb58974dc91b41c5337026d8cc5df47"
+      "sha256": "sha256-7009e69e9a0d6f28174a7d73d7cda4c2de5fc4664dd598f17e0629dad60006cb"
     }
   ]
 }

@@ -177,6 +177,7 @@ private val SENSITIVE_EXTRA_KEYS = setOf(
     "swift_code",
     "ssn",
     "uid",
+    "vid",
     "pan_number",
     "passcode",
     "secret"
@@ -250,6 +251,20 @@ fun customCardDocumentType(category: String): ResolvedDocumentType {
                 key = "notes",
                 label = "Notes",
                 displayOrder = 7,
+                cardFaceSlot = "secondary",
+                inputType = "text"
+            ),
+            DocumentFieldDefinition(
+                key = "barcode_value",
+                label = "Barcode",
+                displayOrder = 8,
+                cardFaceSlot = "secondary",
+                inputType = "text"
+            ),
+            DocumentFieldDefinition(
+                key = "qr_code",
+                label = "QR Code",
+                displayOrder = 9,
                 cardFaceSlot = "secondary",
                 inputType = "text"
             )

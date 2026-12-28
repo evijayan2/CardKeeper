@@ -50,6 +50,90 @@
       "displayOrder": 3,
       "cardFaceSlot": "secondary",
       "inputType": "date"
+    },
+    {
+      "key": "dob",
+      "label": "Date of Birth",
+      "labels": {
+        "hi": "जन्म तिथि"
+      },
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "issue_date",
+      "label": "Issue Date",
+      "labels": {
+        "hi": "जारी करने की तिथि"
+      },
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "issuing_authority",
+      "label": "Issuing Authority",
+      "labels": {
+        "hi": "जारीकर्ता प्राधिकरण"
+      },
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "sex",
+      "label": "Gender",
+      "labels": {
+        "hi": "लिंग"
+      },
+      "displayOrder": 7,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "state",
+      "label": "State",
+      "labels": {
+        "hi": "राज्य"
+      },
+      "displayOrder": 8,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "address",
+      "label": "Address",
+      "labels": {
+        "hi": "पता"
+      },
+      "displayOrder": 9,
+      "cardFaceSlot": "secondary",
+      "inputType": "multiline"
+    },
+    {
+      "key": "license_class",
+      "label": "Licence Class",
+      "labels": {
+        "hi": "लाइसेंस श्रेणी"
+      },
+      "displayOrder": 10,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "restrictions",
+      "label": "Restrictions",
+      "displayOrder": 11,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "endorsements",
+      "label": "Endorsements",
+      "displayOrder": 12,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
     }
   ],
   "extractions": {

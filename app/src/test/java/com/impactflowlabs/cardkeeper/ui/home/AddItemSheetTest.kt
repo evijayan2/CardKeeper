@@ -4,6 +4,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Face
 import com.google.common.truth.Truth.assertThat
 import com.impactflowlabs.cardkeeper.ui.common.addSheetGroups
+import com.impactflowlabs.cardkeeper.ui.common.addSheetPackChoices
+import com.impactflowlabs.cardkeeper.ui.common.countryFlagEmoji
+import com.impactflowlabs.cardkeeper.ui.common.defaultAddSheetPackId
 import org.junit.jupiter.api.Test
 
 class AddItemSheetTest {
@@ -81,6 +84,80 @@ class AddItemSheetTest {
 
         assertThat(groups.flatMap { it.items }.map { it.qualifiedTypeId })
             .containsExactly("global:credit_card", "custom:card").inOrder()
+    }
+
+    @Test
+    fun `addSheetPackChoices lists enabled country packs sorted and skips global`() {
+        val packTypes = listOf(
+            resolvedType("global", "credit_card", "finance", "Credit Card"),
+            resolvedType("us", "ssn", "identity", "Social Security Number"),
+            resolvedType("in", "aadhaar", "identity", "Aadhaar Card"),
+            resolvedType("de", "personalausweis", "identity", "Personalausweis")
+        )
+
+        val enabled = addSheetPackChoices(setOf("global", "in", "us"), packTypes)
+        assertThat(enabled.map { it.packId }).containsExactly("in", "us").inOrder()
+        assertThat(enabled.map { it.code }).containsExactly("IN", "US").inOrder()
+
+        assertThat(addSheetPackChoices(setOf("global"), packTypes)).isEmpty()
+        assertThat(addSheetPackChoices(null, packTypes).map { it.packId })
+            .containsExactly("de", "in", "us").inOrder()
+    }
+
+    @Test
+    fun `defaultAddSheetPackId picks the device country pack or falls back to global`() {
+        val choices = addSheetPackChoices(
+            setOf("global", "in", "us"),
+            listOf(
+                resolvedType("in", "aadhaar", "identity", "Aadhaar Card"),
+                resolvedType("us", "ssn", "identity", "Social Security Number")
+            )
+        )
+
+        assertThat(defaultAddSheetPackId(choices, "en-IN")).isEqualTo("in")
+        assertThat(defaultAddSheetPackId(choices, "en-US")).isEqualTo("us")
+        assertThat(defaultAddSheetPackId(choices, "de-DE")).isEqualTo("global")
+        assertThat(defaultAddSheetPackId(emptyList(), "en-IN")).isNull()
+    }
+
+    @Test
+    fun `addSheetGroups filters to the selected country pack and always keeps global`() {
+        val packTypes = listOf(
+            resolvedType("global", "credit_card", "finance", "Credit Card"),
+            resolvedType("global", "passport", "identity", "Passport"),
+            resolvedType("in", "aadhaar", "identity", "Aadhaar Card"),
+            resolvedType("us", "ssn", "identity", "Social Security Number")
+        )
+        val enabled = setOf("global", "in", "us")
+
+        val india = addSheetGroups(enabled, packTypes, selectedPackId = "in")
+        assertThat(india.flatMap { it.items }.map { it.qualifiedTypeId })
+            .containsExactly("global:credit_card", "global:passport", "in:aadhaar", "custom:card")
+            .inOrder()
+        assertThat(india.flatMap { it.items }.first { it.type == "in:aadhaar" }.countryCode)
+            .isEqualTo("IN")
+
+        val globalOnly = addSheetGroups(enabled, packTypes, selectedPackId = "global")
+        assertThat(globalOnly.flatMap { it.items }.map { it.qualifiedTypeId })
+            .containsExactly("global:credit_card", "global:passport", "custom:card").inOrder()
+
+        val all = addSheetGroups(enabled, packTypes, selectedPackId = null)
+        assertThat(all.flatMap { it.items }.map { it.qualifiedTypeId })
+            .containsExactly(
+                "global:credit_card",
+                "global:passport",
+                "in:aadhaar",
+                "us:ssn",
+                "custom:card"
+            ).inOrder()
+    }
+
+    @Test
+    fun `countryFlagEmoji maps alpha-2 codes and rejects bad input`() {
+        assertThat(countryFlagEmoji("IN")).isEqualTo("\uD83C\uDDEE\uD83C\uDDF3")
+        assertThat(countryFlagEmoji("us")).isEqualTo("\uD83C\uDDFA\uD83C\uDDF8")
+        assertThat(countryFlagEmoji("")).isEmpty()
+        assertThat(countryFlagEmoji("XX1")).isEmpty()
     }
 
     private fun resolvedType(

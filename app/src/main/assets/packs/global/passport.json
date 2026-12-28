@@ -63,6 +63,90 @@
       "displayOrder": 6,
       "cardFaceSlot": "primary",
       "inputType": "date"
+    },
+    {
+      "key": "country_code",
+      "label": "Country Code",
+      "displayOrder": 7,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "sex",
+      "label": "Sex",
+      "displayOrder": 8,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "place_of_birth",
+      "label": "Place of Birth",
+      "displayOrder": 9,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "date_of_issue",
+      "label": "Date of Issue",
+      "displayOrder": 10,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "place_of_issue",
+      "label": "Place of Issue",
+      "displayOrder": 11,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "authority",
+      "label": "Authority",
+      "displayOrder": 12,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "endorsements",
+      "label": "Endorsements",
+      "displayOrder": 13,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "file_number",
+      "label": "File Number",
+      "displayOrder": 14,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "father_name",
+      "label": "Father's Name",
+      "displayOrder": 15,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "mother_name",
+      "label": "Mother's Name",
+      "displayOrder": 16,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "spouse_name",
+      "label": "Spouse's Name",
+      "displayOrder": 17,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "address",
+      "label": "Address",
+      "displayOrder": 18,
+      "cardFaceSlot": "secondary",
+      "inputType": "multiline"
     }
   ]
 }

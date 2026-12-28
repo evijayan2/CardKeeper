@@ -71,6 +71,64 @@
       "cardFaceSlot": "secondary",
       "inputType": "phone",
       "quickCopy": true
+    },
+    {
+      "key": "account_name",
+      "label": "Account Name",
+      "displayOrder": 8,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "pin",
+      "label": "PIN",
+      "sensitive": true,
+      "maskPattern": "••••",
+      "displayOrder": 9,
+      "cardFaceSlot": "secondary",
+      "inputType": "masked_id"
+    },
+    {
+      "key": "pin_hint",
+      "label": "PIN Hint",
+      "displayOrder": 10,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "linked_phone_number",
+      "label": "Linked Phone",
+      "displayOrder": 11,
+      "cardFaceSlot": "secondary",
+      "inputType": "phone"
+    },
+    {
+      "key": "holder_address",
+      "label": "Billing Address",
+      "displayOrder": 12,
+      "cardFaceSlot": "secondary",
+      "inputType": "multiline"
+    },
+    {
+      "key": "bank_web_url",
+      "label": "Bank Website",
+      "displayOrder": 13,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "statement_date",
+      "label": "Statement Day",
+      "displayOrder": 14,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "notes",
+      "label": "Notes",
+      "displayOrder": 15,
+      "cardFaceSlot": "secondary",
+      "inputType": "multiline"
     }
   ],
   "extractions": {

@@ -32,6 +32,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -48,7 +53,8 @@ data class AddSheetItem(
     val type: String,
     val icon: ImageVector,
     val requiredPacks: Set<String> = setOf("global"),
-    val qualifiedTypeId: String
+    val qualifiedTypeId: String,
+    val countryCode: String = ""
 )
 
 /**
@@ -71,17 +77,26 @@ private val addSheetGroupOrder = listOf(
 /**
  * Returns grouped schema-driven add tiles for [enabledPackIds] (with `"global"` always active).
  * Pass `null` to include every pack in [packDocumentTypes] regardless of enabled packs.
+ * [selectedPackId] narrows the result to one country pack (Global items always stay).
+ * Pass `null` for All, or `"global"` for Global items only.
  * A Custom Card tile is always available and saves as a new-format `custom:card` record.
  */
 fun addSheetGroups(
     enabledPackIds: Set<String>? = null,
     packDocumentTypes: List<ResolvedDocumentType> = emptyList(),
-    localeTag: String = "en"
+    localeTag: String = "en",
+    selectedPackId: String? = null
 ): List<AddSheetGroup> {
     val activePacks = enabledPackIds?.plus("global")
+    val visiblePacks = when (selectedPackId) {
+        null -> activePacks
+        "global" -> setOf("global")
+        else -> setOf("global", selectedPackId)
+    }
     val grouped = linkedMapOf<String, MutableList<AddSheetItem>>()
     packDocumentTypes
         .asSequence()
+        .filter { resolved -> visiblePacks == null || resolved.packId in visiblePacks }
         .filter { resolved -> activePacks == null || resolved.packId in activePacks }
         .distinctBy { it.qualifiedTypeId }
         .forEach { resolved ->
@@ -121,14 +136,14 @@ private fun ResolvedDocumentType.toDynamicAddSheetItem(
         type = qualifiedTypeId,
         icon = icon,
         requiredPacks = setOf(packId),
-        qualifiedTypeId = qualifiedTypeId
+        qualifiedTypeId = qualifiedTypeId,
+        countryCode = countryCode
     )
     return groupTitle to item
 }
 
 /**
- * 2-step ModalBottomSheet opened from the Home `+` FAB and empty-state CTAs.
- * Surfaces a primary "Scan Document" CTA and grouped 2-column category sections.
+ * ModalBottomSheet opened from the Home `+` FAB: Scan Document CTA, region picker, grouped tiles.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -149,6 +164,13 @@ fun AddItemSheet(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
+        val packChoices = remember(enabledPackIds, packDocumentTypes) {
+            addSheetPackChoices(enabledPackIds, packDocumentTypes)
+        }
+        val initialPackId = remember(packChoices, localeTag) {
+            defaultAddSheetPackId(packChoices, localeTag)
+        }
+        var selectedPackId by rememberSaveable(initialPackId) { mutableStateOf(initialPackId) }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -179,7 +201,22 @@ fun AddItemSheet(
                 )
             }
 
-            addSheetGroups(enabledPackIds, packDocumentTypes, localeTag).forEach { group ->
+            if (packChoices.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                AddSheetRegionChips(
+                    choices = packChoices,
+                    selectedPackId = selectedPackId,
+                    onSelect = { selectedPackId = it }
+                )
+            }
+            val groups = addSheetGroups(enabledPackIds, packDocumentTypes, localeTag, selectedPackId)
+            val showRegionTags = remember(groups) {
+                groups.flatMap { it.items }
+                    .map { it.requiredPacks.firstOrNull() ?: "global" }
+                    .distinct()
+                    .size > 1
+            }
+            groups.forEach { group ->
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = group.title,
@@ -197,7 +234,8 @@ fun AddItemSheet(
                                 AddSheetTile(
                                     item = item,
                                     onClick = { onSelectItem(item) },
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f),
+                                    regionTag = if (showRegionTags) item.regionTag() else null
                                 )
                             }
                             if (rowItems.size == 1) {
@@ -215,7 +253,8 @@ fun AddItemSheet(
 private fun AddSheetTile(
     item: AddSheetItem,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    regionTag: String? = null
 ) {
     Surface(
         onClick = onClick,
@@ -239,8 +278,23 @@ private fun AddSheetTile(
                 text = item.label,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2
+                maxLines = 2,
+                modifier = Modifier.weight(1f)
             )
+            if (regionTag != null) {
+                Surface(
+                    shape = RoundedCornerShape(9999.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Text(
+                        text = regionTag,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
         }
     }
 }

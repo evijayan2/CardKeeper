@@ -77,7 +77,13 @@ private fun formatExtraFieldLabel(key: String): String =
         .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
 
 /** Migrated payloads kept for lossless storage but not shown as a field in the detail view. */
-private val HIDDEN_PRESERVED_EXTRA_KEYS = setOf("photo_base64", "legacy_account_type")
+private val HIDDEN_PRESERVED_EXTRA_KEYS = setOf(
+    "photo_base64",
+    "legacy_account_type",
+    "legacy_document_type",
+    "bank_brand_color",
+    "color_theme"
+)
 
 /**
  * Schema-driven Compose detail renderer honoring `displayOrder`, `cardFaceSlot`,
@@ -122,7 +128,7 @@ fun DynamicDocumentDetailView(
                         key.contains("url") || key.contains("website") -> "url"
                         else -> "text"
                     },
-                    quickCopy = true
+                    quickCopy = false
                 ) to value
             }
     }

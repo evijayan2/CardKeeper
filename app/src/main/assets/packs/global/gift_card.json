@@ -42,6 +42,27 @@
       "cardFaceSlot": "secondary",
       "inputType": "masked_id",
       "quickCopy": true
+    },
+    {
+      "key": "barcode_value",
+      "label": "Barcode",
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "qr_code",
+      "label": "QR Code",
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "notes",
+      "label": "Notes",
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "multiline"
     }
   ]
 }

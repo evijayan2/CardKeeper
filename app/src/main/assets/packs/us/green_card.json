@@ -54,6 +54,34 @@
       "displayOrder": 5,
       "cardFaceSlot": "primary",
       "inputType": "date"
+    },
+    {
+      "key": "country_of_birth",
+      "label": "Country of Birth",
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "dob",
+      "label": "Date of Birth",
+      "displayOrder": 7,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "sex",
+      "label": "Sex",
+      "displayOrder": 8,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "resident_since",
+      "label": "Resident Since",
+      "displayOrder": 9,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
     }
   ]
 }

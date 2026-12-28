@@ -54,6 +54,99 @@
       "displayOrder": 5,
       "cardFaceSlot": "secondary",
       "inputType": "text"
+    },
+    {
+      "key": "account_name",
+      "label": "Account Name",
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "account_sub_type",
+      "label": "Account Type",
+      "displayOrder": 7,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "holder_name",
+      "label": "Account Holder",
+      "displayOrder": 8,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "holder_address",
+      "label": "Holder Address",
+      "displayOrder": 9,
+      "cardFaceSlot": "secondary",
+      "inputType": "multiline"
+    },
+    {
+      "key": "swift_code",
+      "label": "SWIFT Code",
+      "sensitive": true,
+      "displayOrder": 10,
+      "cardFaceSlot": "secondary",
+      "inputType": "masked_id"
+    },
+    {
+      "key": "wire_number",
+      "label": "Wire Number",
+      "sensitive": true,
+      "displayOrder": 11,
+      "cardFaceSlot": "secondary",
+      "inputType": "masked_id"
+    },
+    {
+      "key": "branch_code",
+      "label": "Branch Code",
+      "displayOrder": 12,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "branch_address",
+      "label": "Branch Address",
+      "displayOrder": 13,
+      "cardFaceSlot": "secondary",
+      "inputType": "multiline"
+    },
+    {
+      "key": "branch_contact_number",
+      "label": "Branch Phone",
+      "displayOrder": 14,
+      "cardFaceSlot": "secondary",
+      "inputType": "phone"
+    },
+    {
+      "key": "linked_phone_number",
+      "label": "Linked Phone",
+      "displayOrder": 15,
+      "cardFaceSlot": "secondary",
+      "inputType": "phone"
+    },
+    {
+      "key": "customer_service_number",
+      "label": "Support Number",
+      "displayOrder": 16,
+      "cardFaceSlot": "secondary",
+      "inputType": "phone"
+    },
+    {
+      "key": "bank_web_url",
+      "label": "Bank Website",
+      "displayOrder": 17,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "notes",
+      "label": "Notes",
+      "displayOrder": 18,
+      "cardFaceSlot": "secondary",
+      "inputType": "multiline"
     }
   ],
   "extractions": {

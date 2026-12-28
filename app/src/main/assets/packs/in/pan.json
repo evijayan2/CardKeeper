@@ -60,6 +60,26 @@
       "displayOrder": 4,
       "cardFaceSlot": "secondary",
       "inputType": "date"
+    },
+    {
+      "key": "issue_date",
+      "label": "Issue Date",
+      "labels": {
+        "hi": "जारी करने की तिथि"
+      },
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "acknowledgement_number",
+      "label": "Acknowledgement Number",
+      "labels": {
+        "hi": "पावती संख्या"
+      },
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
     }
   ],
   "extractions": {
