@@ -127,5 +127,5 @@ CI=true ./gradlew :app:testDebugUnitTest --tests "com.impactflowlabs.cardkeeper.
 
 These additions cover contributor authoring inside this repo without pulling in later-wave scope:
 
-- **Wave 3 (`#41`, `#42`)**: In-app Custom Card Template Builder UI, `.kards-template.json` import/export, 3-tier trust badges, and KMP static ReDoS linter + 150ms runtime timeout.
+- **Wave 3.1 (`#41`, `#42`)**: In-app Custom Card Template Builder UI, `.kards-template.json` import/export, 3-tier trust badges, and KMP static ReDoS linter + 150ms runtime timeout.
 - **Wave 4 (`#52`, `#54`)**: Public `kards-community-registry` repo CI (schema + ReDoS + synthetic fixtures + PII scan) and Web Template Studio.

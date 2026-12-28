@@ -188,6 +188,9 @@ dependencies {
 
     // PDF AES-256 Encryption (in-memory)
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+
+    // Play Billing (KARDS-303)
+    implementation("com.android.billingclient:billing-ktx:9.2.1")
 }
 
 // Task to download UIDAI certificates for Aadhaar QR signature verification.

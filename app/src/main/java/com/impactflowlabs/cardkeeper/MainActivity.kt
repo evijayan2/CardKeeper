@@ -54,6 +54,9 @@ class MainActivity : FragmentActivity() {
         setContent {
             CardKeeperApp()
         }
+
+        // KARDS-303: silently reconcile Pro entitlement after unlock.
+        reconcileBilling(app)
     }
 
     override fun onStop() {
@@ -67,9 +70,27 @@ class MainActivity : FragmentActivity() {
         if (app.isExternalActionActive) {
             app.isExternalActionActive = false
             lastBackgroundTime = 0L
+            reconcileBilling(app)
             return
         }
         checkAutoLock()
+        reconcileBilling(app)
+    }
+
+    private fun reconcileBilling(app: CardKeeperApplication) {
+        if (!com.impactflowlabs.cardkeeper.util.KeyManager.isUnlocked()) return
+        lifecycleScope.launch {
+            try {
+                app.container.billingRepository.reconcile()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e(
+                    "MainActivity",
+                    "Billing reconcile failed: ${e.javaClass.simpleName}"
+                )
+            }
+        }
     }
 
     private fun checkAutoLock() {

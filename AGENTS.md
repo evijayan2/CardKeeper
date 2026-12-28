@@ -19,7 +19,7 @@
   - **Storage & Security:** SQLDelight `2.0.2`, SQLCipher `4.12.0`, Bouncy Castle `1.70`, AndroidX Biometric `1.1.0`, DataStore Preferences `1.1.7`, WorkManager `2.10.0` (pulls in `androidx.room:room-runtime:2.6.1` transitively for its internal `WorkDatabase`).
   - **Scanning & OCR:** CameraX `1.5.2`, ML Kit Text Recognition `19.0.1`, ML Kit Document Scanner `16.0.0`, ML Kit Barcode Scanning `18.3.1`, Play Services Code Scanner `16.1.0`, ZXing Core `3.5.4`.
   - **Testing:** **JUnit 5** (`junit-jupiter:5.10.0` via `useJUnitPlatform()`), **MockK** `1.14.7`, **Google Truth** `1.4.5`, `kotlinx-coroutines-test:1.10.2`, **Turbine** `1.2.1`.
-  - **Play Billing:** Not yet added; introduce only in **Wave 3** with `com.android.billingclient:billing-ktx:9.2.1` (or `8.3.0`; 7.x is no longer accepted by Google Play for updates).
+  - **Play Billing:** `com.android.billingclient:billing-ktx:9.2.1` (added in Wave 3 / `KARDS-303`; 7.x is no longer accepted by Google Play for updates).
 
 ---
 
@@ -48,7 +48,7 @@ Violating any rule below is a blocking PR defect:
 
 5. **Trust-First Freemium Boundary**
    - **Never** paywall security, biometric lock, SQLCipher encryption, offline local storage, or built-in region packs.
-   - Pro (one-time unlock via Google Play Billing in Wave 3) gates only: unlimited custom card types (Free tier cap = 3), downloadable region packs beyond built-ins, community template registry imports, family profiles, and encrypted local backup export.
+   - Pro (one-time unlock via Google Play Billing, introduced in Wave 3 / `KARDS-303`) gates only the Option A limits: unlimited saved cards (Free = up to 10 total), multi-region packs (Free = `global` + 1 active pack), selective PDF image/page export, and multi-region selective `.kards` export. Restore/import is never gated. Custom card templates (Free cap = 3), community registry imports and Family Profiles are outside the Wave 3 release; templates and Family Profiles are deferred to Wave 3.1.
    - Verified Play Billing entitlements must be cached encrypted locally (e.g., DataStore/encrypted prefs) so Pro users never lose access offline.
 
 ---
@@ -120,7 +120,8 @@ Agents must check which wave an issue belongs to and avoid pulling future-wave s
 
 - **Wave 1 (Active — `KARDS-101` to `KARDS-108`):** Generic extraction pipeline interpreter (`crop`, `threshold`, `ocr`, `regex`, `validate`, `reject_if`, `fallback`), topological dependency sorter, migrate Credit Card & CVV to JSON, delete legacy OCR branches, golden-image regression suite (≥95% accuracy, 0 last-4-as-CVV false positives), R8/ProGuard verification.
 - **Wave 2:** Region Pack manifest loader + SHA-256 verification, Settings pack checkboxes, India & US built-in packs (3–5 doc types each), first-launch SIM/locale smart suggestion, Pack Health indicator.
-- **Wave 3:** Custom Template Engine (dynamic form renderer, JSON import/export), 3-custom-card Free cap vs. uncapped Pro, Google Play Billing (`billing-ktx:9.2.1` or `8.3.0`) entitlement manager with encrypted offline caching, Family Profiles, and zero-PII FTS5 search. New tables and columns (custom templates if stored in SQLDelight, `VaultProfile.sq`, `isPinned`, `document_search_fts`) add the next free `.sqm` in merge order; `34.sqm` is already used by Wave 2's `extraImageRefsJson`, so do not reserve fixed migration numbers in tickets.
+- **Wave 3 (current — `KARDS-303`, `304`, `306`, `307`, `308`, `309`):** Google Play Billing (`billing-ktx:9.2.1` or `8.3.0`) with encrypted offline entitlement cache and India UPI `PENDING` handling (`KARDS-303`), `EntitlementManager` + contextual Pro paywall enforcing Option A with v1.0.7 grandfathering (`KARDS-304`), Preview-Before-You-Pay region catalog and PPP/Founding Supporter pricing setup (`KARDS-306`), Card-Face Quick Actions and Pinned "Active Trip" deck (`KARDS-307`), zero-PII FTS5 search (`KARDS-308`), and sandbox QA, R8/DEX audit and staged rollout (`KARDS-309`). New tables and columns (`isPinned` on `document_records`; `document_search_fts`) add the next free `.sqm` in merge order; `34.sqm` is already used by Wave 2's `extraImageRefsJson`, so do not reserve fixed migration numbers in tickets.
+- **Wave 3.1 (deferred — `KARDS-301`, `KARDS-302`, `KARDS-305`):** Custom Template Engine (3-step builder, `.kards-template.json` import/export with 3-tier trust badges and ReDoS guard, 3-template Free cap) and Family Profiles (`VaultProfile.sq`, Home filter chips, profile-aware expiry reminders). `KARDS-305b` also moves Home to render from `document_records` (Option C) and populates the `profileName` FTS column added empty by `KARDS-308`. New tables (`custom_templates` if stored in SQLDelight, `VaultProfile.sq`) add the next free `.sqm` at merge time.
 - **Wave 4:** Static GitHub/site Community Template Registry browser + 3rd built-in Region Pack (e.g., Germany).
 
 ---

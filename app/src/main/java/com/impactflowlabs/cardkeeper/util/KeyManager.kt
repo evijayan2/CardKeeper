@@ -51,6 +51,20 @@ object KeyManager {
         }
     }
 
+    /**
+     * Derives a domain-separated 256-bit key from the unlocked VMK using
+     * HMAC-SHA256 (see [com.impactflowlabs.cardkeeper.billing.EntitlementCrypto]).
+     * Returns `null` when the vault is locked. Callers must zero the returned array.
+     */
+    fun deriveKey(domain: String): ByteArray? = synchronized(this) {
+        val vmk = cachedPassphrase?.copyOf() ?: return null
+        try {
+            com.impactflowlabs.cardkeeper.billing.EntitlementCrypto.deriveKey(vmk, domain)
+        } finally {
+            vmk.fill(0)
+        }
+    }
+
     fun isKeyCreated(context: Context): Boolean {
         val prefs = context.getSharedPreferences("app_meta", Context.MODE_PRIVATE)
         return prefs.getBoolean("security_setup_complete", false)
