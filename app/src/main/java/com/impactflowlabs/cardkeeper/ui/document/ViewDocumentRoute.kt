@@ -50,7 +50,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -68,6 +73,7 @@ import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.pack.loadBundledPackRegistry
 import com.impactflowlabs.cardkeeper.pipeline.CURRENT_SCHEMA_VERSION
 import com.impactflowlabs.cardkeeper.ui.export.ExportOptionsDialog
+import com.impactflowlabs.cardkeeper.ui.home.buildDocumentDetailTitle
 import com.impactflowlabs.cardkeeper.ui.export.ExportableImage
 import com.impactflowlabs.cardkeeper.ui.item.generateBarcodeBitmap
 import com.impactflowlabs.cardkeeper.ui.item.resolveBarcodeFormat
@@ -288,7 +294,51 @@ fun ViewDocumentRoute(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(record?.displayTitle ?: "Document Details") },
+                title = {
+                    // Nicer than the persisted "Credit Card (John Doe)" string: the
+                    // identity the user picked in the list is the heading (with the
+                    // account name trailing in smaller type), and the document type
+                    // becomes a quiet subtitle underneath.
+                    val detailTitle = remember(record, resolvedType, localeTag) {
+                        record?.let { buildDocumentDetailTitle(it, resolvedType, localeTag) }
+                    }
+                    Column {
+                        Text(
+                            text = buildAnnotatedString {
+                                withStyle(
+                                    SpanStyle(fontWeight = FontWeight.SemiBold)
+                                ) {
+                                    append(detailTitle?.title ?: "Document Details")
+                                }
+                                detailTitle?.titleAccessory?.let { accessory ->
+                                    append("  ")
+                                    withStyle(
+                                        SpanStyle(
+                                            fontSize = MaterialTheme.typography.bodySmall.fontSize,
+                                            fontWeight = FontWeight.Normal,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    ) {
+                                        append(accessory)
+                                    }
+                                }
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        detailTitle?.subtitle?.let { subtitle ->
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = navigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")

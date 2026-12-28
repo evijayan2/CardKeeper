@@ -218,6 +218,68 @@ class DynamicDocumentListItemTest {
     }
 
     @Test
+    fun detailTitleLeadsWithIssuerAndDemotesDocumentTypeToSubtitle() {
+        val title = buildDocumentDetailTitle(
+            record(
+                qualifiedTypeId = "global:credit_card",
+                displayTitle = "Credit Card (John Doe)",
+                fieldsJson = """{"card_number":"4111111111111111","cardholder_name":"John Doe","issuer":"Chase","account_name":"Sapphire Reserve","expiry_date":"08/29"}"""
+            ),
+            creditCardType
+        )
+
+        assertEquals("Chase", title.title)
+        assertEquals("Sapphire Reserve", title.titleAccessory)
+        assertEquals("Credit Card", title.subtitle)
+    }
+
+    @Test
+    fun detailTitleLeadsWithHolderAndDemotesDocumentTypeToSubtitle() {
+        val title = buildDocumentDetailTitle(
+            record(
+                qualifiedTypeId = "in:pan",
+                displayTitle = "PAN Card (MAYA PATEL)",
+                fieldsJson = """{"pan_number":"ABCDE1234F","holder_name":"MAYA PATEL","dob":"12/04/1992"}""",
+                category = "identity"
+            ),
+            docType(
+                field("pan_number", sensitive = true, maskPattern = "•••••####", inputType = "masked_id", displayOrder = 1),
+                field("holder_name", displayOrder = 2)
+            ).let { resolved ->
+                // docType() helper fixes displayName to "Credit Card"; rename the pan type here.
+                ResolvedDocumentType(
+                    packId = resolved.packId,
+                    packVersion = resolved.packVersion,
+                    qualifiedTypeId = "in:pan",
+                    definition = resolved.definition.copy(typeId = "pan", displayName = "PAN Card"),
+                    effectiveCaptureModes = resolved.effectiveCaptureModes,
+                    effectiveSupportedScans = resolved.effectiveSupportedScans,
+                    isDegraded = false
+                )
+            }
+        )
+
+        assertEquals("MAYA PATEL", title.title)
+        assertNull(title.titleAccessory)
+        assertEquals("PAN Card", title.subtitle)
+    }
+
+    @Test
+    fun detailTitleFallsBackToPersistedParenthesisedValueWhenFieldsAreEmpty() {
+        val title = buildDocumentDetailTitle(
+            record(
+                qualifiedTypeId = "global:credit_card",
+                displayTitle = "Credit Card (John Doe)",
+                fieldsJson = "{}"
+            ),
+            creditCardType
+        )
+
+        assertEquals("John Doe", title.title)
+        assertEquals("Credit Card", title.subtitle)
+    }
+
+    @Test
     fun secretFieldsAreNeverUsedAsMaskedPrimaryNumber() {
         val text = buildDynamicListText(
             record(

@@ -264,6 +264,43 @@ internal fun buildDynamicListText(
     )
 }
 
+/**
+ * Title pieces for the detail (view-item) screen, mirroring the Home list item the
+ * user tapped instead of repeating the persisted `"Credit Card (John Doe)"` format:
+ * the identifying value is the heading ("Chase", "Maya Patel"), the account label
+ * trails it in smaller type, and the document type is demoted to a quiet subtitle.
+ */
+data class DocumentDetailTitle(
+    val title: String,
+    val titleAccessory: String? = null,
+    val subtitle: String? = null
+)
+
+/** Builds [DocumentDetailTitle] for the view-item screen from [record] and its [docType]. */
+fun buildDocumentDetailTitle(
+    record: DocumentRecord,
+    docType: ResolvedDocumentType?,
+    localeTag: String = "en"
+): DocumentDetailTitle {
+    val listText = buildDynamicListText(record, docType)
+    val typeLabel = docType?.localizedDisplayName(localeTag)?.trim()?.takeIf { it.isNotBlank() }
+        ?: record.displayTitle.substringBefore('(').trim().takeIf { it.isNotBlank() }
+        ?: record.qualifiedTypeId.substringAfter(':', record.qualifiedTypeId)
+            .replace('_', ' ')
+            .trim()
+            .replaceFirstChar { it.uppercase() }
+            .ifBlank { null }
+    val subtitle = typeLabel?.takeIf { label ->
+        !label.equals(listText.title, ignoreCase = true) &&
+            !label.equals(listText.titleAccessory, ignoreCase = true)
+    }
+    return DocumentDetailTitle(
+        title = listText.title,
+        titleAccessory = listText.titleAccessory,
+        subtitle = subtitle
+    )
+}
+
 /** Returns the trailing four identifier characters with separators stripped, no mask. */
 private fun lastFourUnmasked(value: String?): String? =
     value?.filter { it.isLetterOrDigit() }?.takeLast(4)?.takeIf { it.isNotEmpty() }
