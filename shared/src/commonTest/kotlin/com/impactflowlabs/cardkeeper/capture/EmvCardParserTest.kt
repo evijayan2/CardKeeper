@@ -14,7 +14,7 @@ class EmvCardParserTest {
     @Test
     fun parseBerTlvHandlesConstructedMultiByteTagsAndTruncatedInput() {
         // 77 (constructed) -> 5A 08 <4242...> + 5F24 03 281231
-        val tlvHex = "770F5A0842424242424242425F2403281231"
+        val tlvHex = "77105A0842424242424242425F2403281231"
         val nodes = EmvTlvParser.parse(EmvTlvParser.hexToBytes(tlvHex)!!)
         assertEquals(1, nodes.size)
         assertTrue(nodes.first().isConstructed)
@@ -62,8 +62,8 @@ class EmvCardParserTest {
         // 57: Track 2 with syntheticVisaPan + D + 2908 + service code + padding
         // 5F20: "DOE/JANE" -> "JANE DOE"
         val tlvHex = "70" +
-            "20" +
-            "570F4242424242424242D29082010000000F" +
+            "1D" +
+            "57104242424242424242D29082010000000F" +
             "5F2008444F452F4A414E45"
         val bytes = EmvTlvParser.hexToBytes(tlvHex)!!
         val parsed = EmvCardParser.parseResponses(listOf(bytes), selectedAidHex = "A0000000031010")
