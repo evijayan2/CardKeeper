@@ -7,10 +7,14 @@ import com.impactflowlabs.cardkeeper.data.model.isStandaloneRecord
 import com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository
 import com.impactflowlabs.cardkeeper.util.DateNormalizer
 import com.impactflowlabs.cardkeeper.util.EXPIRY_FIELD_KEYS
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.Instant
@@ -102,14 +106,34 @@ fun matchesOrganizationFilter(
     return folderMatches && tagMatches
 }
 
+/** Maximum number of cards in the pinned "Active Trip" strip (KARDS-307). */
+const val MAX_PINNED_DOCUMENTS: Int = 4
+
+/** Snackbar copy shown when a user tries to pin more than [MAX_PINNED_DOCUMENTS]. */
+const val PIN_LIMIT_MESSAGE: String = "You can pin up to 4 cards to Active Trip."
+
+/**
+ * Returns the standalone pinned cards for Home, capped at [MAX_PINNED_DOCUMENTS]
+ * and ordered by title so the strip stays stable between snapshots.
+ */
+fun pinnedDocumentsForHome(documents: List<DocumentRecord>): List<DocumentRecord> =
+    documents
+        .asSequence()
+        .filter { it.isStandaloneRecord() && it.isPinned }
+        .sortedBy { it.displayTitle }
+        .take(MAX_PINNED_DOCUMENTS)
+        .toList()
+
 /** One snapshot of Home data, so the card lists and the expiry banner never disagree. */
 data class HomeUiState(
     val dynamicDocuments: List<DocumentRecord> = emptyList(),
-    val expiringSoonItems: List<ExpiringItem> = emptyList()
+    val expiringSoonItems: List<ExpiringItem> = emptyList(),
+    val pinnedDocuments: List<DocumentRecord> = emptyList()
 )
 
 class HomeViewModel(
-    documentRecordRepository: DocumentRecordRepository
+    private val documentRecordRepository: DocumentRecordRepository,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState> =
@@ -118,8 +142,24 @@ class HomeViewModel(
                 val dynamicDocuments = records.filter { it.isStandaloneRecord() }
                 HomeUiState(
                     dynamicDocuments = dynamicDocuments,
-                    expiringSoonItems = findExpiringSoonItems(dynamicDocuments)
+                    expiringSoonItems = findExpiringSoonItems(dynamicDocuments),
+                    pinnedDocuments = pinnedDocumentsForHome(dynamicDocuments)
                 )
             }
             .stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
+
+    /**
+     * Pins or unpins [record]. Returns `false` without writing when pinning would exceed the
+     * [MAX_PINNED_DOCUMENTS] cap; unpinning is always allowed.
+     */
+    fun togglePin(record: DocumentRecord): Boolean {
+        val pin = !record.isPinned
+        if (pin && uiState.value.pinnedDocuments.size >= MAX_PINNED_DOCUMENTS) {
+            return false
+        }
+        viewModelScope.launch {
+            withContext(ioDispatcher) { documentRecordRepository.setPinned(record.id, pin) }
+        }
+        return true
+    }
 }

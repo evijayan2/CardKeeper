@@ -69,7 +69,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           UI_TEST_SKIP_BUILD: '1'
-          UI_TEST_EXPECTED_COUNT: '15'
+          UI_TEST_EXPECTED_COUNT: '17'
         with:
           api-level: 36
           target: google_apis

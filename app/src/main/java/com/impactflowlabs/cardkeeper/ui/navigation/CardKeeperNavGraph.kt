@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -19,6 +20,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
+import com.impactflowlabs.cardkeeper.ui.document.CategorySecurityPolicy
+import com.impactflowlabs.cardkeeper.util.BiometricAuthHelper
+import com.impactflowlabs.cardkeeper.util.SecureClipboardHelper
 import com.impactflowlabs.cardkeeper.util.findFragmentActivity
 import kotlinx.coroutines.launch
 
@@ -26,7 +30,8 @@ object CardKeeperDestinations {
     const val HOME_ROUTE = "home?tab={tab}"
     const val ADD_DOCUMENT_ROUTE =
             "add_document?qualifiedTypeId={qualifiedTypeId}&recordId={recordId}"
-    const val VIEW_DOCUMENT_ROUTE = "view_document/{recordId}"
+    const val VIEW_DOCUMENT_ROUTE =
+        "view_document/{recordId}?showBarcode={showBarcode}&showExport={showExport}"
     const val SEARCH_ROUTE = "search"
     const val SETTINGS_ROUTE = "settings"
     const val EXPIRATIONS_ROUTE = "expirations"
@@ -89,6 +94,51 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         },
                         navigateToDocumentView = { recordId ->
                             navController.navigate("view_document/${android.net.Uri.encode(recordId)}")
+                        },
+                        navigateToDocumentBarcode = { recordId ->
+                            navController.navigate(
+                                "view_document/${android.net.Uri.encode(recordId)}?showBarcode=true"
+                            )
+                        },
+                        navigateToDocumentExport = { recordId ->
+                            navController.navigate(
+                                "view_document/${android.net.Uri.encode(recordId)}?showExport=true"
+                            )
+                        },
+                        onCopyPrimaryNumber = { record, number ->
+                            val copy = {
+                                SecureClipboardHelper.copy(
+                                    context = context,
+                                    label = number.label,
+                                    text = number.value,
+                                    sensitive = number.sensitive
+                                )
+                            }
+                            val activity = context.findFragmentActivity()
+                            if (
+                                activity != null &&
+                                CategorySecurityPolicy.requiresBiometricForReveal(
+                                    record.category,
+                                    number.sensitive
+                                )
+                            ) {
+                                BiometricAuthHelper(
+                                    activity = activity,
+                                    onSuccess = copy,
+                                    onError = { error ->
+                                        Toast.makeText(
+                                            context,
+                                            "Authentication failed: $error",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                ).authenticate(
+                                    title = "Authentication Required",
+                                    subtitle = "Copy sensitive number"
+                                )
+                            } else {
+                                copy()
+                            }
                         },
                         viewModel = homeViewModel,
                         initialTab = if (targetTab >= 0) targetTab else null,
@@ -157,12 +207,24 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             }
             composable(
                 route = CardKeeperDestinations.VIEW_DOCUMENT_ROUTE,
-                arguments = listOf(navArgument("recordId") { type = NavType.StringType })
+                arguments = listOf(
+                    navArgument("recordId") { type = NavType.StringType },
+                    navArgument("showBarcode") {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    },
+                    navArgument("showExport") {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    }
+                )
             ) { backStackEntry ->
                 val recordId = backStackEntry.arguments?.getString("recordId").orEmpty()
                 com.impactflowlabs.cardkeeper.ui.document.ViewDocumentRoute(
                     recordId = recordId,
                     navigateBack = { navController.popBackStack() },
+                    initialShowBarcode = backStackEntry.arguments?.getBoolean("showBarcode") == true,
+                    initialShowExport = backStackEntry.arguments?.getBoolean("showExport") == true,
                     onEditRoute = { route -> navController.navigate(route) },
                     onRequestProUpgrade = { trigger -> proUpsellTrigger = trigger }
                 )

@@ -6,6 +6,7 @@ import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -36,7 +37,8 @@ class HomeViewModelTest {
         category: String = "travel",
         qualifiedTypeId: String = "global:passport",
         expiryEpochMs: Long? = null,
-        fieldsJson: String = "{}"
+        fieldsJson: String = "{}",
+        isPinned: Boolean = false
     ) = DocumentRecord(
         id = id,
         qualifiedTypeId = qualifiedTypeId,
@@ -45,6 +47,7 @@ class HomeViewModelTest {
         displayTitle = title,
         fieldsJson = fieldsJson,
         expiryEpochMs = expiryEpochMs,
+        isPinned = isPinned,
         createdAt = 1L,
         updatedAt = 1L
     )
@@ -164,5 +167,56 @@ class HomeViewModelTest {
             ).inOrder()
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `pinned documents are standalone, sorted by title, and capped at four`() {
+        val pinned = (1..5).map { index ->
+            record("doc:$index", title = "Pinned $index", isPinned = true)
+        }
+        val legacyPinned = record("legacy:passport:1", title = "Legacy", isPinned = true)
+        val unpinned = record("doc:6", title = "Unpinned")
+
+        val result = pinnedDocumentsForHome(pinned + legacyPinned + unpinned)
+
+        assertThat(result.map { it.id }).containsExactly("doc:1", "doc:2", "doc:3", "doc:4").inOrder()
+    }
+
+    @Test
+    fun `uiState exposes pinned documents from the repository flow`() = runTest {
+        val pinned = record("doc:1", title = "Passport", isPinned = true)
+        val repository: DocumentRecordRepository = mockk {
+            every { observeAll() } returns flowOf(listOf(pinned))
+        }
+
+        val viewModel = HomeViewModel(repository)
+
+        viewModel.uiState.test {
+            assertThat(awaitItem().pinnedDocuments).containsExactly(pinned)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `togglePin writes the new state and rejects a fifth pinned card`() = runTest {
+        val pinned = (1..4).map { index ->
+            record("doc:$index", title = "Pinned $index", isPinned = true)
+        }
+        val candidate = record("doc:5", title = "Candidate")
+        val repository: DocumentRecordRepository = mockk {
+            every { observeAll() } returns flowOf(pinned + candidate)
+            every { setPinned(any(), any()) } returns Unit
+        }
+        val viewModel = HomeViewModel(repository, UnconfinedTestDispatcher(testScheduler))
+
+        viewModel.uiState.test {
+            assertThat(awaitItem().pinnedDocuments).hasSize(4)
+            assertThat(viewModel.togglePin(candidate)).isFalse()
+            assertThat(viewModel.togglePin(pinned.first())).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(exactly = 0) { repository.setPinned(candidate.id, true) }
+        verify(exactly = 1) { repository.setPinned(pinned.first().id, false) }
     }
 }

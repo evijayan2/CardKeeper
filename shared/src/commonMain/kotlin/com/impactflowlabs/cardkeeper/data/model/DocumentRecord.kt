@@ -31,6 +31,7 @@ data class DocumentRecord(
     val schemaSnapshotJson: String? = null,
     val folderName: String? = null,
     val tagsJson: String? = null,
+    val isPinned: Boolean = false,
     val createdAt: Long,
     val updatedAt: Long
 ) {

@@ -5,6 +5,9 @@ import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
@@ -22,7 +25,8 @@ fun DynamicDocumentListItem(
     record: DocumentRecord,
     onClick: (String) -> Unit,
     packDocumentTypesById: Map<String, ResolvedDocumentType> = emptyMap(),
-    packCountriesByPackId: Map<String, String> = emptyMap()
+    packCountriesByPackId: Map<String, String> = emptyMap(),
+    onQuickActions: ((DocumentRecord) -> Unit)? = null
 ) {
     val icon = when (record.category) {
         "finance" -> Icons.Filled.CreditCard
@@ -45,7 +49,19 @@ fun DynamicDocumentListItem(
         iconContentDescription = record.displayTitle,
         imagePath = record.frontImageRef,
         regionTag = regionTag,
-        onClick = { onClick(record.id) }
+        onClick = { onClick(record.id) },
+        trailingBadge = if (onQuickActions != null) {
+            {
+                IconButton(onClick = { onQuickActions(record) }) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = "Actions for ${record.displayTitle}"
+                    )
+                }
+            }
+        } else {
+            null
+        }
     )
 }
 

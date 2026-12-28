@@ -64,9 +64,14 @@ class DocumentRecordRepository(
             schemaSnapshotJson = record.schemaSnapshotJson,
             folderName = record.folderName,
             tagsJson = record.tagsJson,
+            isPinned = if (record.isPinned) 1L else 0L,
             createdAt = record.createdAt,
             updatedAt = record.updatedAt
         )
+    }
+
+    fun setPinned(id: String, pinned: Boolean) {
+        queries.setPinned(isPinned = if (pinned) 1L else 0L, id = id)
     }
 
     fun deleteById(id: String) {
@@ -86,7 +91,7 @@ class DocumentRecordRepository(
         queries.findExpiringBetween(startEpochMs, endEpochMs) {
                 id, profileId, qualifiedTypeId, packId, category, displayTitle,
                 fieldsJson, barcodePayload, barcodeFormat, expiryEpochMs, reminderDaysJson,
-                frontImageRef, backImageRef, extraImageRefsJson, schemaSnapshotJson, folderName, tagsJson,
+                frontImageRef, backImageRef, extraImageRefsJson, schemaSnapshotJson, folderName, tagsJson, isPinned,
                 createdAt, updatedAt ->
             DocumentRecord(
                 id = id,
@@ -106,6 +111,7 @@ class DocumentRecordRepository(
                 schemaSnapshotJson = schemaSnapshotJson,
                 folderName = folderName,
                 tagsJson = tagsJson,
+                isPinned = isPinned != 0L,
                 createdAt = createdAt,
                 updatedAt = updatedAt
             )
@@ -129,6 +135,7 @@ class DocumentRecordRepository(
         schemaSnapshotJson = row.schemaSnapshotJson,
         folderName = row.folderName,
         tagsJson = row.tagsJson,
+        isPinned = row.isPinned != 0L,
         createdAt = row.createdAt,
         updatedAt = row.updatedAt
     )
