@@ -21,7 +21,7 @@
       "key": "doc_number",
       "label": "License Number",
       "sensitive": true,
-      "maskPattern": "•••••####",
+      "maskPattern": "•••####",
       "required": true,
       "displayOrder": 1,
       "cardFaceSlot": "primary",

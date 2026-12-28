@@ -16,6 +16,7 @@
     {
       "key": "bank_name",
       "label": "Bank Name",
+      "required": true,
       "displayOrder": 1,
       "cardFaceSlot": "primary",
       "inputType": "text"
@@ -34,6 +35,7 @@
       "key": "account_number",
       "label": "Account Number",
       "sensitive": true,
+      "required": true,
       "maskPattern": "••••••####",
       "displayOrder": 3,
       "cardFaceSlot": "primary",
@@ -73,6 +75,7 @@
       "key": "holder_name",
       "label": "Account Holder",
       "displayOrder": 8,
+      "required": true,
       "cardFaceSlot": "secondary",
       "inputType": "text"
     },

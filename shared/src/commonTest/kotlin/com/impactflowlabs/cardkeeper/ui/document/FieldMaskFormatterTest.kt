@@ -36,6 +36,30 @@ class FieldMaskFormatterTest {
     }
 
     @Test
+    fun `longer values mask every character to their own length except the trailing reveal`() {
+        // US driver's license pattern `•••####` (7 slots) over a 10-digit number.
+        assertEquals(
+            "••••••7890",
+            FieldMaskFormatter.mask("1234567890", "•••####", sensitive = true)
+        )
+        // 9-slot pattern over a 10-character PAN.
+        assertEquals(
+            "••••••234F",
+            FieldMaskFormatter.mask("ABCDE1234F", "•••••####", sensitive = true)
+        )
+        // Equal-width patterns keep their separator layout.
+        assertEquals(
+            "•••• •••• •••• 0366",
+            FieldMaskFormatter.mask("4532015112830366", "•••• •••• •••• ####", sensitive = true)
+        )
+        // Short fully-masking patterns stay at their fixed width and never reveal digits.
+        assertEquals(
+            "•••",
+            FieldMaskFormatter.mask("1234", "•••", sensitive = true)
+        )
+    }
+
+    @Test
     fun `masks modern and legacy EPIC formats consistently with EPIC mask pattern`() {
         assertEquals(
             "XXX••••567",
@@ -111,6 +135,32 @@ class FieldMaskFormatterTest {
         assertEquals(
             "4532015112830366",
             resolveRevealValue(cardNumber, "4532015112830366", mapOf("card_number" to "4532015112830366"))
+        )
+    }
+
+    @Test
+    fun `resolveRevealValue keeps shorter-than-pattern passport numbers revealable`() {
+        // Passport numbers vary in length; an 8-character number against the 9-slot
+        // "••••••###" pattern is still the complete stored value and must reveal
+        // (otherwise the view hides the eye / reveal icon entirely).
+        val passport = DocumentFieldDefinition(
+            key = "passport_number",
+            label = "Passport Number",
+            sensitive = true,
+            maskPattern = "••••••###"
+        )
+        assertEquals(
+            "X1234567",
+            resolveRevealValue(passport, "X1234567", mapOf("passport_number" to "X1234567"))
+        )
+        assertEquals(
+            "C123456789",
+            resolveRevealValue(passport, "C123456789", mapOf("passport_number" to "C123456789"))
+        )
+        // A masked-only stored value has nothing fuller to reveal.
+        assertEquals(
+            null,
+            resolveRevealValue(passport, "••••••567", mapOf("passport_number" to "••••••567"))
         )
     }
 

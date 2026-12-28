@@ -12,7 +12,7 @@
   "documentTypeFiles": [
     {
       "file": "us/drivers_license.json",
-      "sha256": "sha256-bff32b87604b14101f2f09d352bf4e82c9e9eed134026229a286b92b95f6377c"
+      "sha256": "sha256-79f3b270d55e55946fa1e5d265b890f9d53d6dbcf21024acd7254b47d58a607e"
     },
     {
       "file": "us/green_card.json",

@@ -30,6 +30,7 @@
       "key": "cardholder_name",
       "label": "Cardholder Name",
       "displayOrder": 2,
+      "required": true,
       "cardFaceSlot": "primary",
       "inputType": "text"
     },
@@ -54,6 +55,7 @@
       "key": "issuer",
       "label": "Issuer",
       "displayOrder": 5,
+      "required": true,
       "cardFaceSlot": "secondary",
       "inputType": "text"
     },
@@ -61,6 +63,7 @@
       "key": "card_scheme",
       "label": "Network",
       "displayOrder": 6,
+      "required": true,
       "cardFaceSlot": "secondary",
       "inputType": "text"
     },

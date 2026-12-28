@@ -23,10 +23,10 @@
   ],
   "fields": [
     {
-      "key": "masked_aadhaar_number",
-      "label": "Masked Aadhaar",
+      "key": "uid",
+      "label": "Aadhaar Number",
       "labels": {
-        "hi": "मास्क्ड आधार"
+        "hi": "आधार संख्या"
       },
       "sensitive": true,
       "maskPattern": "XXXX-XXXX-####",
@@ -77,18 +77,6 @@
       "inputType": "text"
     },
     {
-      "key": "uid",
-      "label": "Aadhaar Number",
-      "labels": {
-        "hi": "आधार संख्या"
-      },
-      "sensitive": true,
-      "maskPattern": "XXXX-XXXX-####",
-      "displayOrder": 6,
-      "cardFaceSlot": "secondary",
-      "inputType": "masked_id"
-    },
-    {
       "key": "vid",
       "label": "Virtual ID (VID)",
       "labels": {
@@ -96,7 +84,7 @@
       },
       "sensitive": true,
       "maskPattern": "XXXX-XXXX-XXXX-####",
-      "displayOrder": 7,
+      "displayOrder": 6,
       "cardFaceSlot": "secondary",
       "inputType": "masked_id"
     },
@@ -106,7 +94,7 @@
       "labels": {
         "hi": "पिन कोड"
       },
-      "displayOrder": 8,
+      "displayOrder": 7,
       "cardFaceSlot": "secondary",
       "inputType": "text"
     },
@@ -116,7 +104,7 @@
       "labels": {
         "hi": "मोबाइल नंबर"
       },
-      "displayOrder": 9,
+      "displayOrder": 8,
       "cardFaceSlot": "secondary",
       "inputType": "phone"
     },
@@ -126,7 +114,7 @@
       "labels": {
         "hi": "ईमेल"
       },
-      "displayOrder": 10,
+      "displayOrder": 9,
       "cardFaceSlot": "secondary",
       "inputType": "text"
     },
@@ -136,7 +124,7 @@
       "labels": {
         "hi": "नामांकन संख्या"
       },
-      "displayOrder": 11,
+      "displayOrder": 10,
       "cardFaceSlot": "secondary",
       "inputType": "text"
     },
@@ -146,7 +134,7 @@
       "labels": {
         "hi": "संदर्भ आईडी"
       },
-      "displayOrder": 12,
+      "displayOrder": 11,
       "cardFaceSlot": "secondary",
       "inputType": "text"
     }

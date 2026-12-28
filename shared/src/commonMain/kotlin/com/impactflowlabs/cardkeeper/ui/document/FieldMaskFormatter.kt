@@ -17,7 +17,9 @@ object FieldMaskFormatter {
      * Masks [value] when [sensitive] is `true`. Uses [maskPattern] if provided:
      * - If the pattern's alphanumeric slot count (`#` + `X`) matches the raw value length,
      *   `#` reveals the character at that index while `X`/`•`/`*` hides it.
-     * - Otherwise, `#` reveals the trailing alphanumeric characters of [value].
+     * - Otherwise, `#` reveals the trailing alphanumeric characters of [value] and the
+     *   remaining characters are masked, so a longer value never collapses to the literal
+     *   pattern width (e.g. `•••####` over a 10-character value renders `••••••1234`).
      */
     fun mask(
         value: String,
@@ -32,13 +34,26 @@ object FieldMaskFormatter {
         if (clean.isEmpty()) return pattern.replace('#', MASK_CHAR)
 
         val slotCount = pattern.count { it == '#' || it == 'X' || it == MASK_CHAR || it == '*' }
-        val usePositional = slotCount == clean.length && pattern.contains('X') && pattern.contains('#')
+        val revealCount = pattern.count { it == '#' }
 
-        return if (usePositional) {
-            applyPositionalMask(clean, pattern)
-        } else {
-            applyTrailingMask(clean, pattern)
+        // Exact-width patterns (e.g. `XXXX-XXXX-####` for Aadhaar, `XXXXX####X` for
+        // PAN, `•••• •••• •••• ####` for cards, `XXX••••###` for EPIC): keep the
+        // pattern's own layout and separators and reveal only its `#` positions.
+        if (slotCount == clean.length && revealCount > 0) {
+            return applyPositionalMask(clean, pattern)
         }
+
+        // A value longer than a bullet-style pattern is masked to its own length
+        // instead of collapsing onto the pattern's literal characters (e.g. 10 digits
+        // against `•••####` must not truncate to the 7 pattern characters — it masks
+        // every digit except the trailing `####`). Patterns using `X` placeholders
+        // (e.g. EPIC `XXX••••###`) keep their fixed stylistic layout. Patterns without
+        // reveal slots (e.g. CVV `•••`) always render their fixed mask width.
+        if (clean.length > slotCount && revealCount > 0 && !pattern.contains('X')) {
+            return applyLengthScaledTrailingMask(clean, revealCount)
+        }
+
+        return applyTrailingMask(clean, pattern)
     }
 
     private fun applyPositionalMask(clean: String, pattern: String): String {
@@ -57,6 +72,12 @@ object FieldMaskFormatter {
         }
     }
 
+    /**
+     * Masks a value using the pattern's layout: `X`/`•`/`*` slots are rendered as mask
+     * characters, separators are preserved, and the trailing `#` slots reveal the last
+     * characters of [clean]. If the value is shorter than the reveal count, the missing
+     * positions stay masked rather than leaking shorter data.
+     */
     private fun applyTrailingMask(clean: String, pattern: String): String {
         val revealCount = pattern.count { it == '#' }
         val trailing = if (revealCount > 0) clean.takeLast(revealCount) else ""
@@ -70,10 +91,23 @@ object FieldMaskFormatter {
                         else append(trailing[revealIdx - offset])
                         revealIdx++
                     }
+                    'X', MASK_CHAR, '*' -> append(ch)
                     else -> append(ch)
                 }
             }
         }
+    }
+
+    /**
+     * Masks a value longer than the pattern's declared width: every character except the
+     * trailing `#` positions is masked, and the mask spans the value's real length so a
+     * 10-digit value against `•••####` becomes `••••••1234` instead of collapsing onto
+     * the 7 literal pattern characters.
+     */
+    private fun applyLengthScaledTrailingMask(clean: String, revealCount: Int): String {
+        val trailing = if (revealCount > 0) clean.takeLast(revealCount) else ""
+        val maskedCount = (clean.length - trailing.length).coerceAtLeast(0)
+        return MASK_CHAR.toString().repeat(maskedCount) + trailing
     }
 
     private fun fallbackMask(value: String): String {
@@ -108,6 +142,15 @@ fun resolveRevealValue(
     val alreadyFullyMasked = FieldMaskFormatter.mask(rawValue, pattern, sensitive = true) == rawValue
     if (compactRaw.length >= slotCount && !alreadyFullyMasked) return rawValue
 
+    // A stored value made only of mask characters (runs of '•'/'*', or an "XXX…" masked
+    // prefix) plus the characters the pattern reveals is a partial number, not the full
+    // one. Anything else is a complete value shorter than the pattern's slot count —
+    // real document numbers vary in length (e.g. 8-character passport numbers against
+    // the 9-slot "••••••###" pattern) — so it stays revealable once no companion field
+    // above has supplied a fuller value.
+    val looksMasked = rawValue.any { it == FieldMaskFormatter.MASK_CHAR || it == '*' } ||
+        rawValue.contains("XXX", ignoreCase = true)
+
     val trailing = compactRaw.takeLast(pattern.count { it == '#' })
     return fieldValues.values.asSequence()
         .map { it.trim() }
@@ -117,6 +160,10 @@ fun resolveRevealValue(
             compact.length == slotCount &&
                 FieldMaskFormatter.mask(candidate, pattern, sensitive = true) != candidate &&
                 (trailing.isEmpty() || compact.endsWith(trailing, ignoreCase = true))
+        } ?: rawValue.takeIf {
+            !alreadyFullyMasked &&
+                !looksMasked &&
+                compactRaw.length > pattern.count { it == '#' }
         }
 }
 

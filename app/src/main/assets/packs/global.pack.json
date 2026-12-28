@@ -12,7 +12,7 @@
   "documentTypeFiles": [
     {
       "file": "global/credit_card.json",
-      "sha256": "sha256-fd3c531c1ca1ec843bb17baf6c9e35ddbbdda94477ce4043ec89419cc5615f98"
+      "sha256": "sha256-167b00f38933dd3e921e226506cf22db2cb6ce825e4ea4ceb5e9410c6ded0e36"
     },
     {
       "file": "global/passport.json",
@@ -24,11 +24,11 @@
     },
     {
       "file": "global/gift_card.json",
-      "sha256": "sha256-65f2039b9b8522ca175fa2c8268e81f1d114f1410555bede8cf54cd89b45fbe7"
+      "sha256": "sha256-125919962111c720eab45793adaab34ac930b6c1b6138995eaa5e233c257d1fc"
     },
     {
       "file": "global/cheque.json",
-      "sha256": "sha256-7009e69e9a0d6f28174a7d73d7cda4c2de5fc4664dd598f17e0629dad60006cb"
+      "sha256": "sha256-d8d913a11e19462dcfb4e6060947e9df0acf5a0065ab3a3bc74941d86a763c63"
     }
   ]
 }

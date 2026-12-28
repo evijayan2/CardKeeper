@@ -73,9 +73,11 @@ class BundledRegionPacksTest {
         val aadhaarFile = File(packsDir, "in/aadhaar.json")
         val aadhaar = RegionPackParser.parseDocumentType("in", aadhaarFile.readText(Charsets.UTF_8))
         assertThat(aadhaar.localizedDisplayName("hi")).isEqualTo("आधार कार्ड")
-        val maskedField = aadhaar.fields.first { it.key == "masked_aadhaar_number" }
+        val maskedField = aadhaar.fields.first { it.key == "uid" }
         assertThat(maskedField.maskPattern).isEqualTo("XXXX-XXXX-####")
         assertThat(maskedField.sensitive).isTrue()
+        assertThat(maskedField.displayOrder).isEqualTo(1)
+        assertThat(maskedField.cardFaceSlot).isEqualTo("primary")
     }
 
     @Test

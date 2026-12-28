@@ -28,6 +28,7 @@
       "sensitive": true,
       "maskPattern": "•••• ####",
       "displayOrder": 2,
+      "required": true,
       "cardFaceSlot": "primary",
       "inputType": "masked_id",
       "scanAction": "barcode",
