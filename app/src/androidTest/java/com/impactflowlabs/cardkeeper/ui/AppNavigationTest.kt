@@ -16,7 +16,7 @@ import org.junit.Test
 private const val FINANCE_EMPTY_MESSAGE =
     "No financial cards yet. Scan or add a card to get started."
 private const val IDENTITY_EMPTY_MESSAGE =
-    "No identity or insurance cards yet. Scan or add a document to get started."
+    "No identity documents yet. Scan or add a document to get started."
 
 class AppNavigationTest {
 

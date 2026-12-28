@@ -2,9 +2,11 @@ package com.impactflowlabs.cardkeeper.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -56,7 +58,7 @@ class DynamicCardFlowsUiTest {
         launchMainActivity {
             addNormalCard()
 
-            composeTestRule.onNodeWithText(NORMAL_CARD_DISPLAY_TITLE).assertIsDisplayed()
+            composeTestRule.onNodeWithText(NORMAL_CARD_ISSUER).assertIsDisplayed()
             val record = repository.getAll().single { it.displayTitle == NORMAL_CARD_DISPLAY_TITLE }
             assertThat(record.id.startsWith("legacy:")).isFalse()
             assertThat(record.qualifiedTypeId).isEqualTo("global:credit_card")
@@ -72,7 +74,7 @@ class DynamicCardFlowsUiTest {
         launchMainActivity {
             addCustomCard()
 
-            composeTestRule.onNodeWithText(CUSTOM_CARD_DISPLAY_TITLE).assertIsDisplayed()
+            composeTestRule.onNodeWithText(CUSTOM_CARD_TITLE).assertIsDisplayed()
             val record = repository.getAll().single { it.displayTitle == CUSTOM_CARD_DISPLAY_TITLE }
             assertThat(record.id.startsWith("legacy:")).isFalse()
             assertThat(record.qualifiedTypeId).isEqualTo("custom:card")
@@ -117,23 +119,35 @@ class DynamicCardFlowsUiTest {
         composeTestRule.onNode(hasText("Credit Card") and hasClickAction()).performClick()
         composeTestRule.waitForText("Add Credit Card")
 
-        composeTestRule.onNodeWithText("Card Number *").performTextInput(NORMAL_CARD_NUMBER)
-        composeTestRule.onNodeWithText("Cardholder Name").performTextInput(NORMAL_CARDHOLDER_NAME)
+        composeTestRule.onNodeWithText("Card Number *").performScrollTo()
+            .performTextInput(NORMAL_CARD_NUMBER)
+        composeTestRule.onNodeWithText("Cardholder Name *").performScrollTo()
+            .performTextInput(NORMAL_CARDHOLDER_NAME)
+        composeTestRule.onNodeWithText("Issuer *").performScrollTo()
+            .performTextInput(NORMAL_CARD_ISSUER)
+        composeTestRule.onNodeWithText("Network *").performScrollTo()
+            .performTextInput(NORMAL_CARD_NETWORK)
         composeTestRule.onNodeWithText("Save").performClick()
-        composeTestRule.waitForText(NORMAL_CARD_DISPLAY_TITLE)
+        composeTestRule.waitForText(NORMAL_CARD_ISSUER)
     }
 
     private fun addCustomCard() {
         composeTestRule.onNodeWithContentDescription("Add Item").performClick()
-        val customTile = hasText("Custom Card") and hasClickAction()
+        val customHeaderTag = "add_sheet_group_header_Custom Card"
+        composeTestRule.waitForNode(hasTestTag(customHeaderTag))
+        composeTestRule.onNodeWithTag(customHeaderTag).performScrollTo().performClick()
+        val customTile = hasText("Custom Card") and hasClickAction() and
+            !hasTestTag(customHeaderTag)
         composeTestRule.waitForNode(customTile)
         composeTestRule.onNode(customTile).performScrollTo().performClick()
         composeTestRule.waitForText("Add Custom Card")
 
-        composeTestRule.onNodeWithText("Title *").performTextInput(CUSTOM_CARD_TITLE)
-        composeTestRule.onNodeWithText("Category").performTextInput(CUSTOM_CARD_CATEGORY)
+        composeTestRule.onNodeWithText("Title *").performScrollTo()
+            .performTextInput(CUSTOM_CARD_TITLE)
+        composeTestRule.onNodeWithText("Category").performScrollTo()
+            .performTextInput(CUSTOM_CARD_CATEGORY)
         composeTestRule.onNodeWithText("Save").performClick()
-        composeTestRule.waitForText(CUSTOM_CARD_DISPLAY_TITLE)
+        composeTestRule.waitForText(CUSTOM_CARD_TITLE)
     }
 
     private fun openExportRegionPicker() {
@@ -182,6 +196,8 @@ class DynamicCardFlowsUiTest {
 
         private const val NORMAL_CARD_NUMBER = "QA-EMU-NORMAL-0001"
         private const val NORMAL_CARDHOLDER_NAME = "QA Emu Normal"
+        private const val NORMAL_CARD_ISSUER = "QA Bank"
+        private const val NORMAL_CARD_NETWORK = "Visa"
         private const val NORMAL_CARD_DISPLAY_TITLE = "Credit Card (QA Emu Normal)"
         private const val CUSTOM_CARD_TITLE = "QA Emu Custom Card"
         private const val CUSTOM_CARD_CATEGORY = "Rewards"
