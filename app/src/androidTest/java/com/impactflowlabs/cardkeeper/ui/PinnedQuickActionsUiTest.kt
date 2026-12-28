@@ -56,7 +56,7 @@ class PinnedQuickActionsUiTest {
             composeTestRule.waitForText("Pin to Active Trip")
             composeTestRule.onNodeWithText("Pin to Active Trip").performClick()
 
-            composeTestRule.waitForText("Pinned / Active Trip")
+            composeTestRule.waitForText("Active Trip")
             waitForPinned("doc:pin-1", pinned = true)
             composeTestRule.waitUntil(5_000) {
                 composeTestRule.onAllNodesWithText("Pinned One").fetchSemanticsNodes().size >= 2
@@ -66,7 +66,7 @@ class PinnedQuickActionsUiTest {
 
             waitForPinned("doc:pin-1", pinned = false)
             composeTestRule.waitUntil(5_000) {
-                composeTestRule.onAllNodesWithText("Pinned / Active Trip").fetchSemanticsNodes().isEmpty()
+                composeTestRule.onAllNodesWithText("Active Trip").fetchSemanticsNodes().isEmpty()
             }
             composeTestRule.onNodeWithText("Pinned One").assertIsDisplayed()
         }
@@ -80,7 +80,7 @@ class PinnedQuickActionsUiTest {
         seedRecord(id = "doc:candidate-5", title = "Candidate Five")
 
         launchMainActivity {
-            composeTestRule.waitForText("Pinned / Active Trip")
+            composeTestRule.waitForText("Active Trip")
             composeTestRule.onNodeWithContentDescription("Actions for Candidate Five").performClick()
             composeTestRule.waitForText("Pin to Active Trip")
             composeTestRule.onNodeWithText("Pin to Active Trip").performClick()
@@ -90,7 +90,7 @@ class PinnedQuickActionsUiTest {
             assertThat(record("doc:candidate-5")?.isPinned).isFalse()
 
             composeTestRule.waitUntil(5_000) {
-                composeTestRule.onAllNodesWithText("Pinned / Active Trip").fetchSemanticsNodes().isNotEmpty()
+                composeTestRule.onAllNodesWithText("Active Trip").fetchSemanticsNodes().isNotEmpty()
             }
         }
     }
@@ -118,7 +118,7 @@ class PinnedQuickActionsUiTest {
                 packId = "global",
                 category = "finance",
                 displayTitle = title,
-                fieldsJson = """{"card_number":"4111111111111111"}""",
+                fieldsJson = """{"card_number":"4111111111111111","issuer":"$title"}""",
                 isPinned = isPinned,
                 createdAt = now,
                 updatedAt = now
