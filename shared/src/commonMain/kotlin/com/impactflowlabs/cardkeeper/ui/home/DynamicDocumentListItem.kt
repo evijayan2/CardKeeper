@@ -1,10 +1,12 @@
 package com.impactflowlabs.cardkeeper.ui.home
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,8 +30,15 @@ fun DynamicDocumentListItem(
     packCountriesByPackId: Map<String, String> = emptyMap(),
     onQuickActions: ((DocumentRecord) -> Unit)? = null
 ) {
+    val financeGroup = remember(record.category, record.qualifiedTypeId, record.fieldsJson) {
+        if (record.category == "finance") resolveFinanceGroup(record) else null
+    }
     val icon = when (record.category) {
-        "finance" -> Icons.Filled.CreditCard
+        "finance" -> when (financeGroup) {
+            FinanceGroup.HEALTH_INSURANCE -> Icons.Filled.MedicalServices
+            FinanceGroup.BANK_ACCOUNT -> Icons.Filled.AccountBalance
+            else -> Icons.Filled.CreditCard
+        }
         "identity" -> Icons.Filled.Badge
         "travel" -> Icons.Filled.Book
         "rewards" -> Icons.Filled.CardGiftcard

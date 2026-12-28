@@ -77,7 +77,7 @@ private fun formatExtraFieldLabel(key: String): String =
         .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
 
 /** Migrated payloads kept for lossless storage but not shown as a field in the detail view. */
-private val HIDDEN_PRESERVED_EXTRA_KEYS = setOf("photo_base64")
+private val HIDDEN_PRESERVED_EXTRA_KEYS = setOf("photo_base64", "legacy_account_type")
 
 /**
  * Schema-driven Compose detail renderer honoring `displayOrder`, `cardFaceSlot`,

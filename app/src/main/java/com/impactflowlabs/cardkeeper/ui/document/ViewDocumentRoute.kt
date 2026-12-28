@@ -192,7 +192,11 @@ fun ViewDocumentRoute(
     LaunchedEffect(record, resolvedType, reloadTick) {
         val defaultPagesLabel = resolvedType?.definition?.extraPagesLabel?.takeIf { it.isNotBlank() }
             ?: "Additional pages"
-        val extras = record?.extraImageRefs().orEmpty()
+        // Legacy converters stored logoImagePath in extraImageRefsJson; only show extra pages
+        // for document types that actually support multi-page attachments (e.g. passport, custom).
+        val supportsExtraPages = resolvedType?.definition?.supportsExtraPages == true ||
+            record?.qualifiedTypeId == "custom:card"
+        val extras = if (supportsExtraPages) record?.extraImageRefs().orEmpty() else emptyList()
         extraImagePaths = extras
         extraExportImages = extras.mapIndexed { idx, path -> "Page ${idx + 1}" to path }
         extraPagesLabel = defaultPagesLabel

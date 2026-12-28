@@ -2,15 +2,11 @@ package com.impactflowlabs.cardkeeper.ui.home
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
@@ -90,6 +86,7 @@ fun HomeScreen(
     var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
     var isBannerDismissed by remember(expiringSoonItems) { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableStateOf(initialTab ?: 0) }
+    var collapsedGroupKeys by rememberSaveable { mutableStateOf(listOf<String>()) }
     var showAddSheet by remember { mutableStateOf(false) }
     var quickActionsRecordId by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -287,7 +284,7 @@ fun HomeScreen(
                     if (hasActiveOrganizationFilter) {
                         "No items match these filters. Tap All to clear the filters."
                     } else {
-                        "No identity or insurance cards yet. Scan or add a document to get started."
+                        "No identity documents yet. Scan or add a document to get started."
                     }
                 )
                 2 -> Triple(
@@ -309,6 +306,12 @@ fun HomeScreen(
                     }
                 )
             }
+            val activeCategory = when (selectedTab) {
+                0 -> "finance"
+                1 -> "identity"
+                2 -> "travel"
+                else -> "rewards"
+            }
             if (tabItems.isEmpty()) {
                 EmptyTabState(
                     icon = emptyIcon,
@@ -316,12 +319,22 @@ fun HomeScreen(
                     onAddClick = { showAddSheet = true }
                 )
             } else {
-                DynamicDocumentList(
+                GroupedDocumentList(
+                    category = activeCategory,
                     documents = tabItems,
+                    collapsedGroupKeys = collapsedGroupKeys.toSet(),
+                    onToggleGroup = { key ->
+                        collapsedGroupKeys = if (key in collapsedGroupKeys) {
+                            collapsedGroupKeys - key
+                        } else {
+                            collapsedGroupKeys + key
+                        }
+                    },
                     onDocumentClick = navigateToDocumentView,
                     packDocumentTypesById = packDocumentTypesById,
                     packCountriesByPackId = packCountriesByPackId,
-                    onQuickActions = { document -> quickActionsRecordId = document.id }
+                    onQuickActions = { document -> quickActionsRecordId = document.id },
+                    localeTag = localeTag
                 )
             }
         }
@@ -373,29 +386,5 @@ fun HomeScreen(
             packDocumentTypes = packDocumentTypes,
             localeTag = localeTag
         )
-    }
-}
-
-@Composable
-private fun DynamicDocumentList(
-    documents: List<DocumentRecord>,
-    onDocumentClick: (String) -> Unit,
-    packDocumentTypesById: Map<String, ResolvedDocumentType>,
-    packCountriesByPackId: Map<String, String>,
-    onQuickActions: (DocumentRecord) -> Unit
-) {
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        items(documents, key = { it.id }) { doc ->
-            DynamicDocumentListItem(
-                record = doc,
-                onClick = onDocumentClick,
-                packDocumentTypesById = packDocumentTypesById,
-                packCountriesByPackId = packCountriesByPackId,
-                onQuickActions = onQuickActions
-            )
-        }
     }
 }
