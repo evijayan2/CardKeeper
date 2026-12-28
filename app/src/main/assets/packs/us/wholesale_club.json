@@ -6,13 +6,19 @@
   "cardColorToken": "crimson",
   "captureModes": [
     "barcode_passthrough",
+    "mlkit_text",
     "photo",
     "manual"
   ],
   "supportedScans": [
     "photo",
-    "barcode"
+    "barcode",
+    "qr"
   ],
+  "hasBackSide": true,
+  "supportsExtraPages": false,
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
   "fields": [
     {
       "key": "name",
@@ -30,6 +36,135 @@
       "inputType": "text",
       "scanAction": "barcode",
       "quickCopy": true
+    },
+    {
+      "key": "membership_tier",
+      "label": "Membership Tier",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "member_name",
+      "label": "Member Name",
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "expiry_date",
+      "label": "Renewal / Expiry Date",
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
     }
-  ]
+  ],
+  "extractions": {
+    "name": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "position_filter",
+          "region": "upper_portion"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "pattern": "\\b(Costco(?:\\s+Wholesale)?|BJ'?s(?:\\s+Wholesale\\s+Club)?|Sam'?s\\s+Club)\\b",
+          "normalizeMap": {
+            "COSTCO": "Costco",
+            "COSTCO WHOLESALE": "Costco",
+            "COSTCOWHOLESALE": "Costco",
+            "BJS": "BJ's Wholesale Club",
+            "BJ'S": "BJ's Wholesale Club",
+            "BJ'S WHOLESALE CLUB": "BJ's Wholesale Club",
+            "BJSWHOLESALECLUB": "BJ's Wholesale Club",
+            "SAM'S CLUB": "Sam's Club",
+            "SAMSCLUB": "Sam's Club"
+          }
+        }
+      ]
+    },
+    "barcode_value": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b((?:\\d[ -]?){11,17})\\b",
+          "strip": "[ -]",
+          "minDigits": 11,
+          "maxDigits": 17,
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "MEMBERSHIP",
+            "MEMBER #",
+            "MEMBER NO",
+            "CARD #",
+            "ACCOUNT"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        }
+      ]
+    },
+    "membership_tier": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "pattern": "\\b(Executive|Gold\\s+Star|Business|Club\\+|The\\s+Club\\+?\\s+Card|Inner\\s+Circle|Perks\\s+Rewards|Plus)\\b"
+        }
+      ]
+    },
+    "expiry_date": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12]\\d|3[01])[/-]\\d{2,4})\\b",
+            "\\b((?:0[1-9]|1[0-2])[/-](?:20)?\\d{2})\\b"
+          ],
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "EXP",
+            "EXPIRES",
+            "RENEW",
+            "VALID THRU"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        }
+      ]
+    }
+  }
 }

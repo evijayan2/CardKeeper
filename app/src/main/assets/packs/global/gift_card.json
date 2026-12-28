@@ -6,13 +6,19 @@
   "cardColorToken": "amber",
   "captureModes": [
     "barcode_passthrough",
+    "mlkit_text",
     "photo",
     "manual"
   ],
   "supportedScans": [
     "photo",
-    "barcode"
+    "barcode",
+    "qr"
   ],
+  "hasBackSide": true,
+  "supportsExtraPages": false,
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
   "fields": [
     {
       "key": "provider_name",
@@ -49,14 +55,16 @@
       "label": "Barcode",
       "displayOrder": 4,
       "cardFaceSlot": "secondary",
-      "inputType": "text"
+      "inputType": "text",
+      "scanAction": "barcode"
     },
     {
       "key": "qr_code",
       "label": "QR Code",
       "displayOrder": 5,
       "cardFaceSlot": "secondary",
-      "inputType": "text"
+      "inputType": "text",
+      "scanAction": "qr"
     },
     {
       "key": "notes",
@@ -65,5 +73,131 @@
       "cardFaceSlot": "secondary",
       "inputType": "multiline"
     }
-  ]
+  ],
+  "extractions": {
+    "provider_name": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "position_filter",
+          "region": "upper_portion"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "pattern": "\\b(Amazon|Target|Walmart|Starbucks|Apple|Best\\s+Buy|Home\\s+Depot|Lowe'?s|Uber(?:\\s+Eats)?|DoorDash|Chipotle|Panera|Nike|Sephora|Ulta|Macy'?s|Nordstrom|Costco|Whole\\s+Foods|Trader\\s+Joe'?s|Chick-fil-A|Dunkin'?|Netflix|Disney|Steam|PlayStation|Xbox|Instacart)\\b"
+        }
+      ],
+      "fallback": {
+        "onStepFail": "regex",
+        "fallbackSteps": [
+          {
+            "op": "ocr",
+            "engine": "mlkit_text",
+            "scope": "full"
+          },
+          {
+            "op": "position_filter",
+            "region": "upper_portion"
+          },
+          {
+            "op": "regex",
+            "pattern": "^([A-Za-z][A-Za-z0-9 &'.,-]{2,40})$",
+            "captureGroup": 1
+          },
+          {
+            "op": "reject_if",
+            "rule": "matches_any",
+            "caseInsensitive": true,
+            "patterns": [
+              "\\bgift\\s+card\\b",
+              "\\bcard\\s*(?:no|number|#)\\b",
+              "\\bpin\\b",
+              "\\bscratch\\b",
+              "\\bterms\\b",
+              "\\bbalance\\b"
+            ]
+          }
+        ]
+      },
+      "maxRetries": 1
+    },
+    "card_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b((?:\\d[\\s-]?){12,24})\\b",
+          "strip": "[ -]",
+          "minDigits": 12,
+          "maxDigits": 24,
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "CARD NUMBER",
+            "CARD NO",
+            "CARD #",
+            "ACCOUNT",
+            "GIFT CARD"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        }
+      ]
+    },
+    "pin": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b([A-Z0-9]{4,8})\\b",
+          "caseInsensitive": true,
+          "minDigits": 3,
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "PIN",
+            "ACCESS CODE",
+            "SECURITY CODE",
+            "CLAIM CODE",
+            "SCRATCH"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_suffix",
+          "refField": "card_number",
+          "length": 4
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_field",
+          "refField": "card_number"
+        }
+      ]
+    }
+  }
 }

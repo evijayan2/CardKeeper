@@ -7,7 +7,7 @@
       "displayName": "Global Essentials",
       "version": "1.0.0",
       "file": "global.pack.json",
-      "sha256": "sha256-6ba215d43ec728bb43e032ea0584a2cc746284ae16d843afbb4cfb4cb1f51d8b",
+      "sha256": "sha256-14b02f7136657234b9db25eafeeece1c3ab7a318a3359c9f00aa17586bf69648",
       "countryCode": "XX",
       "languages": [
         "en"
@@ -43,7 +43,7 @@
       "displayName": "United States Pack",
       "version": "1.0.0",
       "file": "us.pack.json",
-      "sha256": "sha256-0fcc0ca6853e5d7f4b10a5696c4432f513996d055d13d7ee232ab24acab79828",
+      "sha256": "sha256-6076fe18e223f358a899a9693123ef44377a738c7adb8f124e83dcde891b6c2c",
       "countryCode": "US",
       "languages": [
         "en"
