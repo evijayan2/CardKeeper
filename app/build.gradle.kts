@@ -84,6 +84,8 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {
+            val forcePro = (project.findProperty("forcePro") as String?)?.toBooleanStrictOrNull() ?: false
+            buildConfigField("boolean", "DEBUG_FORCE_PRO", forcePro.toString())
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("debug")
         }

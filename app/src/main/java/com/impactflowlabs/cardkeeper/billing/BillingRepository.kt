@@ -38,12 +38,13 @@ class BillingRepository(
     private val keyProvider: () -> ByteArray?,
     private val now: () -> Long = System::currentTimeMillis,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-    private val json: Json = KardsJson
+    private val json: Json = KardsJson,
+    private val debugForcePro: Boolean = false
 ) {
-    private val _state = MutableStateFlow(EntitlementState())
+    private val _state = MutableStateFlow(EntitlementState(isPro = debugForcePro))
     val state: StateFlow<EntitlementState> = _state.asStateFlow()
 
-    private val _isPro = MutableStateFlow(false)
+    private val _isPro = MutableStateFlow(debugForcePro)
 
     /** Lightweight Pro flag kept in lockstep with [state] for KARDS-304 gate checks. */
     val isPro: StateFlow<Boolean> = _isPro.asStateFlow()
@@ -350,7 +351,7 @@ class BillingRepository(
     }
 
     private fun publish() {
-        val isPro = cache.entitlement != null
+        val isPro = debugForcePro || cache.entitlement != null
         _isPro.value = isPro
         val isPending = !isPro && cache.pendingSku == KARDS_PRO_SKU
         _state.value = EntitlementState(

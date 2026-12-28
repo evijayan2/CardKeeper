@@ -156,6 +156,29 @@ To attach to an existing process:
 1. In Android Studio, click **Attach Debugger to Android Process**.
 2. Select your device and process name `com.impactflowlabs.cardkeeper`.
 
+### Testing Pro Access
+
+#### Opt-in Debug Override (`src/debug/` only)
+Debug builds stay **Free** by default so QA and UI tests continue to exercise Free-tier limits. `ProTestOverride` lives in `app/src/debug/` with a hardcoded `false` stub in `app/src/release/` (stripped from release bytecode by R8).
+
+```powershell
+# Normal debug build (Free by default)
+./gradlew.bat :app:installDebug
+
+# Debug build with Pro enabled for manual testing
+./gradlew.bat :app:installDebug -PforcePro=true
+```
+
+This does not write a fake entitlement into the encrypted `secure_prefs` cache.
+
+#### Google Play License Testing (Recommended for Billing Verification)
+To test real Play Billing flows end-to-end with no code overrides:
+
+1. **Create the one-time product in Play Console:** Go to **Monetize with Play → Products → In-app products**, create **`kards_pro_lifetime`**, set a price, and **Activate** it.
+2. **Add License Testers:** Go to **Setup → License testing**, add the tester Gmail address(es) (or Google Group), set **License response** to `RESPOND_NORMALLY`, and save.
+3. **Upload to Internal Testing:** Go to **Testing → Internal testing → Create new release**, upload a signed `.aab` with a higher `versionCode`, roll it out, and add the same tester(s) to the tester list.
+4. **Test the purchase:** Install via the Internal Testing opt-in link, open Settings / Paywall → **Upgrade to Pro**, and use **Test card, always approves** (or slow/declined test cards to verify `PENDING` / failure handling). Verify instant unlock, offline launch from the encrypted cache, and **Restore Purchases** after reinstall.
+
 ---
 
 ## Search Functionality

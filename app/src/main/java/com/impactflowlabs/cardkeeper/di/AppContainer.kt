@@ -190,7 +190,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 com.impactflowlabs.cardkeeper.util.KeyManager.deriveKey(
                     com.impactflowlabs.cardkeeper.billing.EntitlementCrypto.CACHE_DOMAIN
                 )
-            }
+            },
+            debugForcePro = com.impactflowlabs.cardkeeper.billing.ProTestOverride.isEnabled
         )
     }
 
