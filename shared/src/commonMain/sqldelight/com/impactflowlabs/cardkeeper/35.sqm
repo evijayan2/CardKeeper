@@ -1,0 +1,1 @@
+ALTER TABLE document_records ADD COLUMN isPinned INTEGER NOT NULL DEFAULT 0;

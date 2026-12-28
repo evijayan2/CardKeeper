@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS document_records (
     schemaSnapshotJson TEXT,
     folderName TEXT,
     tagsJson TEXT,
+    isPinned INTEGER NOT NULL DEFAULT 0,
     createdAt INTEGER NOT NULL,
     updatedAt INTEGER NOT NULL
 );
@@ -49,9 +50,12 @@ upsert:
 INSERT OR REPLACE INTO document_records(
     id, profileId, qualifiedTypeId, packId, category, displayTitle,
     fieldsJson, barcodePayload, barcodeFormat, expiryEpochMs, reminderDaysJson,
-    frontImageRef, backImageRef, extraImageRefsJson, schemaSnapshotJson, folderName, tagsJson,
+    frontImageRef, backImageRef, extraImageRefsJson, schemaSnapshotJson, folderName, tagsJson, isPinned,
     createdAt, updatedAt
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+setPinned:
+UPDATE document_records SET isPinned = :isPinned WHERE id = :id;
 
 deleteById:
 DELETE FROM document_records WHERE id = :id;

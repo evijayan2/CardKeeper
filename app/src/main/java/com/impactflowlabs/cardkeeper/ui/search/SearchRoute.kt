@@ -8,13 +8,11 @@ import com.impactflowlabs.cardkeeper.ui.viewmodel.SearchViewModel
 @Composable
 fun SearchRoute(
     onNavigateBack: () -> Unit,
-    onResultClick: (Int, String) -> Unit,
-    onDocumentResultClick: ((String) -> Unit)? = null,
+    onDocumentResultClick: (String) -> Unit,
     viewModel: SearchViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     com.impactflowlabs.cardkeeper.ui.search.SearchScreen(
         onNavigateBack = onNavigateBack,
-        onResultClick = onResultClick,
         onDocumentResultClick = onDocumentResultClick,
         viewModel = viewModel
     )

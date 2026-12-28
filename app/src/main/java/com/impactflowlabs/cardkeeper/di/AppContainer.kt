@@ -40,6 +40,7 @@ interface AppContainer {
     val backupManager: com.impactflowlabs.cardkeeper.data.backup.AndroidBackupManager
     val vaultWriteLock: com.impactflowlabs.cardkeeper.util.VaultWriteLock
     val billingRepository: com.impactflowlabs.cardkeeper.billing.BillingRepository
+    val entitlementManager: com.impactflowlabs.cardkeeper.monetization.EntitlementManager
 }
 
 class DefaultAppContainer(private val context: Context) : AppContainer {
@@ -53,12 +54,12 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     // appropriate.
 
 
-    private val sqlDelightDatabase: SqlDelightDatabase by lazy {
+    private val sqlDriver: app.cash.sqldelight.db.SqlDriver by lazy {
         val key =
                 com.impactflowlabs.cardkeeper.util.KeyManager.getPassphraseCopy()
                         ?: throw IllegalStateException("Database accessed before authentication!")
         val factory = net.zetetic.database.sqlcipher.SupportOpenHelperFactory(key)
-        val driver = AndroidSqliteDriver(
+        AndroidSqliteDriver(
             schema = SqlDelightDatabase.Schema,
             context = context,
             name = "cardkeeper_database",
@@ -71,7 +72,10 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 }
             }
         )
-        SqlDelightDatabase(driver)
+    }
+
+    private val sqlDelightDatabase: SqlDelightDatabase by lazy {
+        SqlDelightDatabase(sqlDriver)
     }
 
     override val financialRepository: FinancialRepository by lazy {
@@ -101,7 +105,8 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     override val documentRecordRepository:
             com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository by lazy {
         com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository(
-            sqlDelightDatabase.documentRecordQueries
+            queries = sqlDelightDatabase.documentRecordQueries,
+            driver = sqlDriver
         )
     }
 
@@ -126,18 +131,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
 
     override val searchRepository: SearchRepository by lazy {
-        SearchRepository(
-                financialRepository,
-                identityRepository,
-                passportRepository,
-                greenCardRepository,
-                aadharCardRepository,
-                rewardCardRepository,
-                giftCardRepository,
-                panCardRepository,
-                customCardRepository,
-                documentRecordRepository
-        )
+        SearchRepository(documentRecordRepository)
     }
 
     override val userPreferencesRepository: com.impactflowlabs.cardkeeper.data.repository.UserPreferencesRepository by lazy {
@@ -176,7 +170,9 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             panCardRepository = panCardRepository,
             rewardCardRepository = rewardCardRepository,
             customCardRepository = customCardRepository,
+            organizationRepository = organizationRepository,
             documentRecordRepository = documentRecordRepository,
+            expiryIndexStore = com.impactflowlabs.cardkeeper.worker.ExpiryIndexStore(context),
             migrationMutex = vaultWriteLock.migrationMutex()
         )
     }
@@ -195,6 +191,14 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                     com.impactflowlabs.cardkeeper.billing.EntitlementCrypto.CACHE_DOMAIN
                 )
             }
+        )
+    }
+
+    // KARDS-304: lazy and shares the verified BillingRepository Pro flag.
+    override val entitlementManager: com.impactflowlabs.cardkeeper.monetization.EntitlementManager by lazy {
+        com.impactflowlabs.cardkeeper.monetization.EntitlementManager(
+            billingRepository = billingRepository,
+            documentRecordRepository = documentRecordRepository
         )
     }
 }

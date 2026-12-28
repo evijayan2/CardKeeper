@@ -1,0 +1,139 @@
+package com.impactflowlabs.cardkeeper.ui.export
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.impactflowlabs.cardkeeper.monetization.EntitlementPolicy
+
+/** One selectable region row in the encrypted `.kards` v2 export picker. */
+data class ExportRegionOption(
+    val packId: String,
+    val label: String,
+    val documentCount: Int
+)
+
+/**
+ * Minimal selective multi-region export picker (KARDS-304). Defaults to regions with data.
+ * Free users need Pro to confirm 2+ regions; the picker offers an "Unlock Pro" action.
+ */
+@Composable
+fun RegionExportPickerDialog(
+    regions: List<ExportRegionOption>,
+    isProUser: Boolean,
+    onDismiss: () -> Unit,
+    onRequestProUpgrade: () -> Unit,
+    onConfirm: (Set<String>) -> Unit
+) {
+    val defaultSelection = remember(regions) {
+        val withData = regions.filter { it.documentCount > 0 }.map { it.packId }.toSet()
+        if (withData.isNotEmpty()) {
+            withData
+        } else {
+            regions.firstOrNull()?.let { setOf(it.packId) }.orEmpty()
+        }
+    }
+    var selected by remember(regions) { mutableStateOf(defaultSelection) }
+    val requiresPro = !EntitlementPolicy.canExportRegions(isProUser, selected)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Export Selected Regions") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Choose the regions to include in your encrypted .kards backup.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Counts show every saved card in each region.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                regions.forEach { region ->
+                    val checked = region.packId in selected
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                selected = if (checked) selected - region.packId else selected + region.packId
+                            },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = { nowChecked ->
+                                selected = if (nowChecked) {
+                                    selected + region.packId
+                                } else {
+                                    selected - region.packId
+                                }
+                            }
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(region.label, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = "${region.documentCount} ${if (region.documentCount == 1) "card" else "cards"}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                if (!isProUser) {
+                    Text(
+                        text = if (requiresPro) {
+                            "Multi-region export is a Kards Pro feature. Select one region or unlock Pro."
+                        } else {
+                            "Free exports one region at a time. Pro exports multiple regions together."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (requiresPro) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (requiresPro) {
+                Button(
+                    onClick = {
+                        onDismiss()
+                        onRequestProUpgrade()
+                    }
+                ) {
+                    Text("Unlock Kards Pro")
+                }
+            } else {
+                Button(
+                    onClick = { onConfirm(selected) },
+                    enabled = selected.isNotEmpty()
+                ) {
+                    Text("Continue")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}

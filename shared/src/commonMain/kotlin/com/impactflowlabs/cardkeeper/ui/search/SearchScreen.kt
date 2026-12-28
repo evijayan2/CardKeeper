@@ -158,9 +158,8 @@ fun matchesCategoryFilter(result: SearchResult, selectedCategory: String?): Bool
 @Composable
 fun SearchScreen(
         onNavigateBack: () -> Unit,
-        onResultClick: (Int, String) -> Unit,
         viewModel: SearchViewModel,
-        onDocumentResultClick: ((String) -> Unit)? = null
+        onDocumentResultClick: (String) -> Unit = {}
 ) {
     val searchQuery by viewModel.searchQuery.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
@@ -306,14 +305,7 @@ fun SearchScreen(
                     items(filteredResults, key = { it.recordId ?: "${it.type}_${it.id}" }) { result ->
                         SearchResultItem(
                                 result = result,
-                                onClick = {
-                                    val dynamicId = result.recordId
-                                    if (dynamicId != null) {
-                                        onDocumentResultClick?.invoke(dynamicId)
-                                    } else {
-                                        onResultClick(result.id, result.type)
-                                    }
-                                }
+                                onClick = { result.recordId?.let(onDocumentResultClick) }
                         )
                     }
                 }

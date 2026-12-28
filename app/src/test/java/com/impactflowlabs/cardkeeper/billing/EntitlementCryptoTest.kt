@@ -2,18 +2,15 @@ package com.impactflowlabs.cardkeeper.billing
 
 import com.google.common.truth.Truth.assertThat
 import com.impactflowlabs.cardkeeper.monetization.KARDS_PRO_SKU
+import com.impactflowlabs.cardkeeper.util.KardsJson
 import com.impactflowlabs.cardkeeper.util.KeyManager
-import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import java.security.SecureRandom
 import java.util.Base64
 
 class EntitlementCryptoTest {
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+    private val json = KardsJson
 
     @Test
     fun `deriveKey is deterministic for a domain and separated across domains`() {
@@ -49,6 +46,10 @@ class EntitlementCryptoTest {
         assertThat(EntitlementCrypto.open("not-base64!!", key)).isNull()
         assertThat(EntitlementCrypto.open("", key)).isNull()
         assertThat(EntitlementCrypto.seal(plaintext, ByteArray(3))).isNull()
+        // Only 256-bit keys are accepted; shorter AES keys fail closed.
+        assertThat(EntitlementCrypto.seal(plaintext, ByteArray(16))).isNull()
+        assertThat(EntitlementCrypto.seal(plaintext, ByteArray(24))).isNull()
+        assertThat(EntitlementCrypto.open(sealed, ByteArray(16))).isNull()
     }
 
     @Test

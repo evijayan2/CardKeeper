@@ -2,6 +2,7 @@ package com.impactflowlabs.cardkeeper.billing
 
 import android.app.Activity
 import android.content.Context
+import android.util.Log
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
@@ -19,6 +20,8 @@ import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
@@ -31,6 +34,9 @@ import kotlin.coroutines.resume
  * the main thread; `launchBillingFlow` runs on the main thread. When Play Billing is
  * unavailable (no Play Store, emulator, sideloaded APK) calls return
  * [BillingFailureReason.STORE_UNAVAILABLE] instead of throwing.
+ *
+ * Threat-model boundary: Kards has no backend, so purchases are verified only by the local
+ * Play Billing client and the vault-key-sealed cache in [BillingRepository].
  */
 class PlayBillingGateway(context: Context) : BillingGateway {
 
@@ -40,6 +46,7 @@ class PlayBillingGateway(context: Context) : BillingGateway {
     override var onPurchasesUpdated: ((BillingGatewayResult<List<BillingPurchase>>) -> Unit)? = null
 
     private val cachedProductDetails = ConcurrentHashMap<String, ProductDetails>()
+    private val connectionMutex = Mutex()
 
     private val client: BillingClient = BillingClient.newBuilder(appContext)
         .setListener { billingResult, purchases ->
@@ -51,7 +58,7 @@ class PlayBillingGateway(context: Context) : BillingGateway {
                     )
                 )
             } else {
-                listener(BillingGatewayResult.Failure(billingResult.responseCode.toFailureReason()))
+                listener(BillingGatewayResult.Failure(billingFailureReasonFor(billingResult.responseCode)))
             }
         }
         .enablePendingPurchases(
@@ -82,7 +89,7 @@ class PlayBillingGateway(context: Context) : BillingGateway {
 
             val code = result.billingResult.responseCode
             if (code != BillingClient.BillingResponseCode.OK) {
-                return@withContext BillingGatewayResult.Failure(code.toFailureReason())
+                return@withContext BillingGatewayResult.Failure(billingFailureReasonFor(code))
             }
             val details = result.productDetailsList.orEmpty().firstOrNull { it.productId == sku }
                 ?: return@withContext BillingGatewayResult.Failure(
@@ -107,7 +114,7 @@ class PlayBillingGateway(context: Context) : BillingGateway {
 
             val code = result.billingResult.responseCode
             if (code != BillingClient.BillingResponseCode.OK) {
-                return@withContext BillingGatewayResult.Failure(code.toFailureReason())
+                return@withContext BillingGatewayResult.Failure(billingFailureReasonFor(code))
             }
             BillingGatewayResult.Success(result.purchasesList.map { it.toBillingPurchase() })
         }
@@ -126,7 +133,7 @@ class PlayBillingGateway(context: Context) : BillingGateway {
             if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                 BillingGatewayResult.Success(Unit)
             } else {
-                BillingGatewayResult.Failure(result.responseCode.toFailureReason())
+                BillingGatewayResult.Failure(billingFailureReasonFor(result.responseCode))
             }
         }
 
@@ -158,6 +165,7 @@ class PlayBillingGateway(context: Context) : BillingGateway {
         val responseCode = try {
             client.launchBillingFlow(activity, params).responseCode
         } catch (e: Exception) {
+            Log.w(TAG, "launchBillingFlow failed: ${e.javaClass.simpleName}")
             BillingClient.BillingResponseCode.SERVICE_DISCONNECTED
         }
 
@@ -166,7 +174,7 @@ class PlayBillingGateway(context: Context) : BillingGateway {
         } else {
             // The sheet never opened, so do not skip auto-lock on the next resume.
             app?.isExternalActionActive = previousExternalAction
-            BillingGatewayResult.Failure(responseCode.toFailureReason())
+            BillingGatewayResult.Failure(billingFailureReasonFor(responseCode))
         }
     }
 
@@ -177,13 +185,25 @@ class PlayBillingGateway(context: Context) : BillingGateway {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                Log.w(TAG, "Billing call failed: ${e.javaClass.simpleName}")
                 null
             }
         }
 
     private suspend fun ensureConnected(): BillingGatewayResult<Unit> {
         if (client.isReady) return BillingGatewayResult.Success(Unit)
-        return withTimeoutOrNull(CONNECT_TIMEOUT_MS) {
+        // Serialize connection attempts: callers arrive from both Main and IO dispatchers.
+        return connectionMutex.withLock {
+            if (client.isReady) {
+                BillingGatewayResult.Success(Unit)
+            } else {
+                connectLocked()
+            }
+        }
+    }
+
+    private suspend fun connectLocked(): BillingGatewayResult<Unit> =
+        withTimeoutOrNull(CONNECT_TIMEOUT_MS) {
             suspendCancellableCoroutine { continuation ->
                 val listener = object : BillingClientStateListener {
                     override fun onBillingSetupFinished(billingResult: BillingResult) {
@@ -193,7 +213,7 @@ class PlayBillingGateway(context: Context) : BillingGateway {
                         } else {
                             continuation.resume(
                                 BillingGatewayResult.Failure(
-                                    billingResult.responseCode.toFailureReason()
+                                    billingFailureReasonFor(billingResult.responseCode)
                                 )
                             )
                         }
@@ -210,6 +230,7 @@ class PlayBillingGateway(context: Context) : BillingGateway {
                 try {
                     client.startConnection(listener)
                 } catch (e: Exception) {
+                    Log.w(TAG, "Billing connection failed: ${e.javaClass.simpleName}")
                     if (continuation.isActive) {
                         continuation.resume(
                             BillingGatewayResult.Failure(BillingFailureReason.STORE_UNAVAILABLE)
@@ -218,7 +239,6 @@ class PlayBillingGateway(context: Context) : BillingGateway {
                 }
             }
         } ?: BillingGatewayResult.Failure(BillingFailureReason.SERVICE_ERROR)
-    }
 
     private fun Purchase.toBillingPurchase(): BillingPurchase = BillingPurchase(
         products = productsList.map { it.productId },
@@ -232,23 +252,8 @@ class PlayBillingGateway(context: Context) : BillingGateway {
     )
 
     private companion object {
+        const val TAG = "PlayBillingGateway"
         const val CONNECT_TIMEOUT_MS = 10_000L
         const val CALL_TIMEOUT_MS = 15_000L
-
-        fun Int.toFailureReason(): BillingFailureReason = when (this) {
-            BillingClient.BillingResponseCode.BILLING_UNAVAILABLE,
-            BillingClient.BillingResponseCode.FEATURE_NOT_SUPPORTED ->
-                BillingFailureReason.STORE_UNAVAILABLE
-            BillingClient.BillingResponseCode.NETWORK_ERROR -> BillingFailureReason.NETWORK_ERROR
-            BillingClient.BillingResponseCode.SERVICE_UNAVAILABLE,
-            BillingClient.BillingResponseCode.SERVICE_DISCONNECTED,
-            BillingClient.BillingResponseCode.SERVICE_TIMEOUT -> BillingFailureReason.SERVICE_ERROR
-            BillingClient.BillingResponseCode.ITEM_UNAVAILABLE ->
-                BillingFailureReason.ITEM_UNAVAILABLE
-            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED ->
-                BillingFailureReason.ITEM_ALREADY_OWNED
-            BillingClient.BillingResponseCode.USER_CANCELED -> BillingFailureReason.USER_CANCELED
-            else -> BillingFailureReason.BILLING_ERROR
-        }
     }
 }

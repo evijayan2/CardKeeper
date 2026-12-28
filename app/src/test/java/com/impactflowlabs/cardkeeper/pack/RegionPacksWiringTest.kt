@@ -9,7 +9,7 @@ import androidx.datastore.preferences.core.mutablePreferencesOf
 import com.google.common.truth.Truth.assertThat
 import com.impactflowlabs.cardkeeper.data.repository.UserPreferencesRepository
 import com.impactflowlabs.cardkeeper.ui.settings.aggregatePackHealthStatus
-import com.impactflowlabs.cardkeeper.ui.settings.formatQualifiedTypeLabel
+import com.impactflowlabs.cardkeeper.util.formatDocumentTypeLabel
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.Flow
@@ -51,10 +51,10 @@ class RegionPacksWiringTest {
     }
 
     @Test
-    fun `formatQualifiedTypeLabel strips pack prefix and title-cases words`() {
-        assertThat(formatQualifiedTypeLabel("in:aadhaar")).isEqualTo("Aadhaar")
-        assertThat(formatQualifiedTypeLabel("us:drivers_license")).isEqualTo("Drivers License")
-        assertThat(formatQualifiedTypeLabel("global:credit_card")).isEqualTo("Credit Card")
+    fun `formatDocumentTypeLabel strips pack prefix and title-cases words`() {
+        assertThat(formatDocumentTypeLabel("in:aadhaar")).isEqualTo("Aadhaar")
+        assertThat(formatDocumentTypeLabel("us:drivers_license")).isEqualTo("Drivers License")
+        assertThat(formatDocumentTypeLabel("global:credit_card")).isEqualTo("Credit Card")
     }
 
     @Test

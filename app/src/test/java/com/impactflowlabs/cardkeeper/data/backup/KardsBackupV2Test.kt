@@ -238,6 +238,39 @@ class KardsBackupV2Test {
     }
 
     @Test
+    fun `RegionImportPlanner accepts migrated custom card records under the global pack`() {
+        val customCard = DocumentRecord(
+            id = "migrated:customcard:10",
+            qualifiedTypeId = "custom:card",
+            packId = "global",
+            category = "identity",
+            displayTitle = "Custom Card",
+            fieldsJson = """{"title":"Custom Card"}""",
+            createdAt = 1L,
+            updatedAt = 1L
+        )
+        val payload = BackupV2Payload(
+            createdAtEpochMs = 1L,
+            regions = mapOf("global" to listOf(customCard))
+        )
+
+        val imported = RegionImportPlanner.filterRecordsForImport(
+            payload = payload,
+            selectedPackIds = setOf("global"),
+            existingRecordIds = emptySet()
+        )
+
+        assertThat(imported.map { it.id }).containsExactly("migrated:customcard:10")
+        assertThrows<IllegalArgumentException> {
+            RegionImportPlanner.filterRecordsForImport(
+                payload = payload.copy(regions = mapOf("in" to listOf(customCard.copy(packId = "in")))),
+                selectedPackIds = setOf("in"),
+                existingRecordIds = emptySet()
+            )
+        }
+    }
+
+    @Test
     fun `decodeV2ZipPayload rejects duplicate archive entries, oversized entries, and excess image counts`() {
         val payloadJson = Json.encodeToString(
             BackupV2Payload(
@@ -255,7 +288,7 @@ class KardsBackupV2Test {
         assertThat(decoded.images.keys).containsExactly("front.jpg")
         assertThat(decoded.payload.regions.keys).containsExactly("global")
 
-        assertThrows<IllegalArgumentException> {
+        val oversized = assertThrows<BackupUserException> {
             KardsBackupV2Codec.decodeV2ZipPayload(
                 buildRawStoredZip(
                     listOf(
@@ -266,7 +299,8 @@ class KardsBackupV2Test {
                 maxEntryBytes = 8
             )
         }
-        assertThrows<IllegalArgumentException> {
+        assertThat(oversized.failure).isEqualTo(BackupUserFailure.METADATA_TOO_LARGE)
+        val overBudgetImage = assertThrows<BackupUserException> {
             KardsBackupV2Codec.decodeV2ZipPayload(
                 buildRawStoredZip(
                     listOf(
@@ -277,6 +311,7 @@ class KardsBackupV2Test {
                 maxTotalBytes = payloadJson.size + 32
             )
         }
+        assertThat(overBudgetImage.failure).isEqualTo(BackupUserFailure.IMAGE_ENTRY_TOO_LARGE)
         assertThrows<IllegalArgumentException> {
             KardsBackupV2Codec.decodeV2ZipPayload(
                 buildRawStoredZip(
@@ -374,5 +409,20 @@ class KardsBackupV2Test {
                 "correct horse battery staple"
             )
         }
+    }
+
+    @Test
+    fun `backup round trip preserves the pinned flag`() {
+        val archive = KardsBackupV2Codec.encode(
+            records = listOf(globalCard.copy(isPinned = true), usLicense),
+            selectedPackIds = setOf("global", "us"),
+            passphrase = "correct horse battery staple",
+            iterations = 1_000
+        )
+
+        val decoded = KardsBackupV2Codec.decodeInMemory(archive, "correct horse battery staple")
+
+        assertThat(decoded.payload.regions["global"]?.single()?.isPinned).isTrue()
+        assertThat(decoded.payload.regions["us"]?.single()?.isPinned).isFalse()
     }
 }

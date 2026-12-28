@@ -82,7 +82,7 @@ class Story4PolishTest {
     fun `matchesCategoryFilter filters search results by quick category chip`() {
         val creditCard =
                 SearchResult(
-                        id = 1,
+                        id = "doc:1",
                         title = "Chase Sapphire",
                         subtitle = "Visa",
                         type = "Finance",
@@ -90,7 +90,7 @@ class Story4PolishTest {
                 )
         val driverLicense =
                 SearchResult(
-                        id = 2,
+                        id = "doc:2",
                         title = "DRIVER LICENSE",
                         subtitle = "Priya",
                         type = "Identity",
@@ -98,7 +98,7 @@ class Story4PolishTest {
                 )
         val aadhaar =
                 SearchResult(
-                        id = 3,
+                        id = "doc:3",
                         title = "Aadhaar Card",
                         subtitle = "Priya",
                         type = "Aadhar",
@@ -106,7 +106,7 @@ class Story4PolishTest {
                 )
         val passport =
                 SearchResult(
-                        id = 4,
+                        id = "doc:4",
                         title = "Passport",
                         subtitle = "Marcus",
                         type = "Passport",
@@ -114,7 +114,7 @@ class Story4PolishTest {
                 )
         val giftCard =
                 SearchResult(
-                        id = 5,
+                        id = "doc:5",
                         title = "Starbucks",
                         subtitle = "GC",
                         type = "Gift Card",
@@ -136,7 +136,7 @@ class Story4PolishTest {
 
         val rewardsCard =
                 SearchResult(
-                        id = 6,
+                        id = "doc:6",
                         title = "Target Circle",
                         subtitle = "Rewards",
                         type = "Rewards",

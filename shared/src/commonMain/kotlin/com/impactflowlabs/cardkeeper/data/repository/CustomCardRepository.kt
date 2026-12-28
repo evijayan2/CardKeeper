@@ -17,7 +17,6 @@ interface CustomCardRepository {
     suspend fun insertCustomCard(customCard: CustomCard): Int
     suspend fun updateCustomCard(customCard: CustomCard)
     suspend fun deleteCustomCard(customCard: CustomCard)
-    fun searchCustomCards(query: String): Flow<List<CustomCard>>
 }
 
 class CustomCardRepositoryImpl(private val database: SqlDelightDatabase) : CustomCardRepository {
@@ -78,13 +77,6 @@ class CustomCardRepositoryImpl(private val database: SqlDelightDatabase) : Custo
 
     override suspend fun deleteCustomCard(customCard: CustomCard) = kotlinx.coroutines.withContext(Dispatchers.IO) {
         queries.deleteCustomCard(customCard.id.toLong())
-    }
-
-    override fun searchCustomCards(query: String): Flow<List<CustomCard>> {
-        return queries.searchCustomCards(query)
-            .asFlow()
-            .mapToList(Dispatchers.IO)
-            .map { list -> list.map { it.toEntity() } }
     }
 
     private fun Custom_cards.toEntity(): CustomCard {
