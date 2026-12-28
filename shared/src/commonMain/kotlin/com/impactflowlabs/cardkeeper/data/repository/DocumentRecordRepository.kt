@@ -7,6 +7,7 @@ import app.cash.sqldelight.db.SqlDriver
 import com.impactflowlabs.cardkeeper.DocumentRecordQueries
 import com.impactflowlabs.cardkeeper.Document_records
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+import com.impactflowlabs.cardkeeper.data.model.DocumentSearchMatch
 import com.impactflowlabs.cardkeeper.util.KardsJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -106,28 +107,40 @@ class DocumentRecordRepository(
         queries.deleteById(id)
     }
 
-    /** Runs a zero-PII FTS5 prefix/full-text match and returns the matching records by title. */
-    fun searchFts(ftsQuery: String): Flow<List<DocumentRecord>> = flow {
+    /** Runs a zero-PII FTS5 prefix/full-text match and returns only search-list metadata. */
+    fun searchFts(ftsQuery: String): Flow<List<DocumentSearchMatch>> = flow {
         val activeDriver = driver
         if (activeDriver == null) {
             emit(emptyList())
             return@flow
         }
-        val ids = activeDriver.executeQuery(
+        val matches = activeDriver.executeQuery(
             identifier = null,
-            sql = "SELECT documentId FROM document_search_fts " +
-                "WHERE document_search_fts MATCH ? ORDER BY rank LIMIT 100",
+            sql = "SELECT r.id, r.qualifiedTypeId, r.category, r.displayTitle, r.folderName, " +
+                "r.frontImageRef FROM document_search_fts f " +
+                "JOIN document_records r ON r.id = f.documentId " +
+                "WHERE document_search_fts MATCH ? AND r.id NOT LIKE 'legacy:%' " +
+                "ORDER BY f.rank LIMIT 50",
             mapper = { cursor ->
-                val matches = mutableListOf<String>()
+                val matches = mutableListOf<DocumentSearchMatch>()
                 while (cursor.next().value) {
-                    cursor.getString(0)?.takeIf { it.isNotBlank() }?.let(matches::add)
+                    matches.add(
+                        DocumentSearchMatch(
+                            id = cursor.getString(0).orEmpty(),
+                            qualifiedTypeId = cursor.getString(1).orEmpty(),
+                            category = cursor.getString(2).orEmpty(),
+                            displayTitle = cursor.getString(3).orEmpty(),
+                            folderName = cursor.getString(4),
+                            frontImageRef = cursor.getString(5)
+                        )
+                    )
                 }
                 QueryResult.Value(matches)
             },
             parameters = 1,
             binders = { bindString(0, ftsQuery) }
         ).value
-        emit(ids.mapNotNull(::getById).sortedBy { it.displayTitle })
+        emit(matches.sortedBy { it.displayTitle })
     }.flowOn(Dispatchers.Default)
 
     fun countAll(): Long = queries.countAll().executeAsOne()

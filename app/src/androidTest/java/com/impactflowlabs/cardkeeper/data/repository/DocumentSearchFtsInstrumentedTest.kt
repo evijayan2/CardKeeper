@@ -9,6 +9,7 @@ import com.impactflowlabs.cardkeeper.SqlDelightDatabase
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlin.system.measureNanoTime
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import org.junit.After
 import org.junit.Before
@@ -109,5 +110,40 @@ class DocumentSearchFtsInstrumentedTest {
         assertThat(repository.searchFts("\"trip\"*").first().map { it.id })
             .containsExactly("doc:legacy-1")
         assertThat(repository.searchFts("\"4111111111111111\"*").first()).isEmpty()
+    }
+
+    @Test
+    fun prefixSearchOver120RecordsStaysUnder10MsOnSqlCipher() = runBlocking {
+        val database = SqlDelightDatabase(driver)
+        val recordRepository = DocumentRecordRepository(database.documentRecordQueries, driver)
+        repeat(120) { index ->
+            recordRepository.upsert(
+                DocumentRecord(
+                    id = "doc:bench-$index",
+                    qualifiedTypeId = "global:credit_card",
+                    packId = "global",
+                    category = "finance",
+                    displayTitle = "Card $index",
+                    fieldsJson = """{"issuer":"Bank $index"}""",
+                    folderName = "Folder",
+                    tagsJson = """["travel"]""",
+                    createdAt = 1L,
+                    updatedAt = 1L
+                )
+            )
+        }
+        val search = SearchRepository(recordRepository)
+        repeat(20) { search.search("card").first() }
+
+        val samples = (1..50).map { measureNanoTime { search.search("card").first() } }
+        val sorted = samples.sorted()
+        val median = sorted[sorted.size / 2]
+        println(
+            "KARDS-308 SQLCipher prefix search: median=${median / 1_000}us " +
+                "p95=${sorted[(sorted.size * 95) / 100] / 1_000}us max=${sorted.last() / 1_000}us"
+        )
+
+        assertThat(median).isLessThan(10_000_000)
+        assertThat(samples.count { it < 10_000_000 }).isAtLeast(45)
     }
 }

@@ -1,7 +1,7 @@
 package com.impactflowlabs.cardkeeper.data.repository
 
+import com.impactflowlabs.cardkeeper.data.model.DocumentSearchMatch
 import com.impactflowlabs.cardkeeper.data.model.SearchResult
-import com.impactflowlabs.cardkeeper.data.model.isStandaloneRecord
 import com.impactflowlabs.cardkeeper.util.formatDocumentTypeLabel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -38,15 +38,12 @@ class SearchRepository(
 ) {
     fun search(query: String): Flow<List<SearchResult>> {
         val ftsQuery = buildFtsMatchQuery(query) ?: return flowOf(emptyList())
-        return documentRecordRepository.searchFts(ftsQuery).map { records ->
-            records
-                .filter { it.isStandaloneRecord() }
-                .map { it.toSearchResult() }
-                .sortedBy { it.title }
+        return documentRecordRepository.searchFts(ftsQuery).map { matches ->
+            matches.map { it.toSearchResult() }.sortedBy { it.title }
         }
     }
 
-    private fun com.impactflowlabs.cardkeeper.data.model.DocumentRecord.toSearchResult(): SearchResult {
+    private fun DocumentSearchMatch.toSearchResult(): SearchResult {
         val typeSlug = qualifiedTypeId.substringAfter(':')
         val typeLabel = formatDocumentTypeLabel(qualifiedTypeId, fallback = "Document")
         val categoryLabel = category.replaceFirstChar { it.uppercase() }
