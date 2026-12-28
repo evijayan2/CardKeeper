@@ -107,7 +107,8 @@ fun EmptyTabState(
 }
 
 /**
- * Dismissible warning banner surfaced on Home when one or more items expire within 30 days.
+ * Dismissible warning banner surfaced on Home when one or more items expire within
+ * [windowDays] (the user's reminder lead time, minimum 30 days).
  */
 @Composable
 fun ExpiringSoonBanner(
@@ -115,15 +116,16 @@ fun ExpiringSoonBanner(
     soonestTitle: String?,
     onClick: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    windowDays: Int = 30
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() <= 0.5f
     val bannerSurface = if (isDark) DarkWarningSurface else LightWarningSurface
     val bannerInk = if (isDark) DarkWarning else LightWarning
     val headline = if (expiringCount == 1) {
-        "1 document expires within 30 days"
+        "1 document expires within $windowDays days"
     } else {
-        "$expiringCount documents expire within 30 days"
+        "$expiringCount documents expire within $windowDays days"
     }
 
     Row(

@@ -182,7 +182,9 @@ fun HomeScreen(
                 documents = homeState.pinnedDocuments,
                 onDocumentClick = navigateToDocumentView,
                 onUnpin = { document -> viewModel.togglePin(document) },
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = 8.dp),
+                packDocumentTypesById = packDocumentTypesById,
+                packCountriesByPackId = packCountriesByPackId
             )
             PrimaryTabRow(selectedTabIndex = selectedTab) {
                 tabs.forEachIndexed { index, title ->
@@ -262,6 +264,7 @@ fun HomeScreen(
                 ExpiringSoonBanner(
                     expiringCount = expiringSoonItems.size,
                     soonestTitle = soonest.title,
+                    windowDays = homeState.expiringSoonWindowDays,
                     onClick = { soonest.documentId?.let(navigateToDocumentView) },
                     onDismiss = { isBannerDismissed = true },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)

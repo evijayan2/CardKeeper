@@ -23,7 +23,9 @@ data class ExpiryIndexEntry(
     val displayLabel: String,
     val expiryEpochMs: Long,
     val reminderDays: List<Int> = DEFAULT_REMINDER_DAYS,
-    val hasCustomReminderDays: Boolean = false
+    val hasCustomReminderDays: Boolean = false,
+    /** Reminder tier (days-before-expiry threshold) already delivered to the user. */
+    val lastNotifiedThresholdDays: Int? = null
 ) {
     companion object {
         val DEFAULT_REMINDER_DAYS: List<Int> = listOf(30, 7, 1, 0)
@@ -32,11 +34,18 @@ data class ExpiryIndexEntry(
 
 data class ExpiryEvaluation(
     val dueMessages: List<String>,
-    val badgeCount: Int
+    val badgeCount: Int,
+    /** Document ids whose reminder message was emitted, mapped to the tier to persist after posting. */
+    val dueThresholdByDocumentId: Map<String, Int> = emptyMap()
 )
 
 /**
  * Pure evaluator converting zero-PII [ExpiryIndexEntry] items into safe notification messages.
+ *
+ * Reminder days act as thresholds rather than exact-day matches: a card inside the user's
+ * earliest reminder window (for example 34 days left with a first reminder at 40 days) is
+ * notified once for that tier, then again when it crosses the next tier. This catches up
+ * reminders missed because a card was added or the schedule changed mid-window.
  */
 object ExpiryReminderEvaluator {
     fun evaluate(
@@ -46,6 +55,7 @@ object ExpiryReminderEvaluator {
         globalReminderDays: List<Int>? = null
     ): ExpiryEvaluation {
         val dueMessages = mutableListOf<String>()
+        val dueThresholds = mutableMapOf<String, Int>()
         var badgeCount = 0
 
         for (entry in entries) {
@@ -54,25 +64,43 @@ object ExpiryReminderEvaluator {
                 .toLocalDate()
             val daysRemaining = ChronoUnit.DAYS.between(today, expiryDate)
 
-            if (daysRemaining in 0..badgeThresholdDays) {
-                badgeCount++
-            }
-            val effectiveReminderDays = if (entry.hasCustomReminderDays || globalReminderDays == null) {
+            // Older index entries persisted the default schedule and flagged it as custom;
+            // treat that sentinel as "follow the user's global Settings schedule".
+            val usesCustomSchedule = entry.hasCustomReminderDays &&
+                entry.reminderDays != ExpiryIndexEntry.DEFAULT_REMINDER_DAYS
+            val effectiveReminderDays = if (usesCustomSchedule || globalReminderDays == null) {
                 entry.reminderDays
             } else {
                 globalReminderDays
             }
-            if (daysRemaining.toInt() in effectiveReminderDays) {
-                val safeLabel = entry.displayLabel.trim().ifBlank { "Document" }
-                val message = when (daysRemaining) {
-                    0L -> "$safeLabel expires TODAY"
-                    1L -> "$safeLabel expires in 1 day"
-                    else -> "$safeLabel expires in $daysRemaining days"
-                }
-                dueMessages.add(message)
+            // Always include 0 so expiry-day still produces a final "expires TODAY" tier.
+            val thresholds = (effectiveReminderDays.filter { it >= 0 } + 0)
+                .distinct()
+                .sorted()
+            val effectiveWindow = maxOf(badgeThresholdDays, (thresholds.lastOrNull() ?: 0).toLong())
+
+            if (daysRemaining in 0..effectiveWindow) {
+                badgeCount++
             }
+            if (daysRemaining < 0) continue
+
+            val currentTier = thresholds.firstOrNull { daysRemaining <= it } ?: continue
+            if (entry.lastNotifiedThresholdDays == currentTier) continue
+
+            val safeLabel = entry.displayLabel.trim().ifBlank { "Document" }
+            val message = when (daysRemaining) {
+                0L -> "$safeLabel expires TODAY"
+                1L -> "$safeLabel expires in 1 day"
+                else -> "$safeLabel expires in $daysRemaining days"
+            }
+            dueMessages.add(message)
+            dueThresholds[entry.documentId] = currentTier
         }
-        return ExpiryEvaluation(dueMessages = dueMessages, badgeCount = badgeCount)
+        return ExpiryEvaluation(
+            dueMessages = dueMessages,
+            badgeCount = badgeCount,
+            dueThresholdByDocumentId = dueThresholds
+        )
     }
 }
 
@@ -108,13 +136,17 @@ fun buildZeroPiiExpiryEntry(
         ?.takeIf { it.isNotBlank() }
         ?.let { raw -> runCatching { KardsJson.decodeFromString<List<Int>>(raw) }.getOrNull() }
         ?.takeIf { it.isNotEmpty() }
+    // Rows saved before the global schedule was applied still carry the default list in
+    // reminderDaysJson; treat that sentinel as "use the user's Settings schedule".
+    val hasCustomReminderDays = customReminderDays != null &&
+        customReminderDays != ExpiryIndexEntry.DEFAULT_REMINDER_DAYS
     return ExpiryIndexEntry(
         documentId = record.id,
         packId = record.packId,
         displayLabel = safeLabel,
         expiryEpochMs = expiryEpochMs,
         reminderDays = customReminderDays ?: ExpiryIndexEntry.DEFAULT_REMINDER_DAYS,
-        hasCustomReminderDays = customReminderDays != null
+        hasCustomReminderDays = hasCustomReminderDays
     )
 }
 

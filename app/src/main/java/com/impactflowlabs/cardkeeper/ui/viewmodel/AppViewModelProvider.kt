@@ -9,7 +9,11 @@ import com.impactflowlabs.cardkeeper.CardKeeperApplication
 object AppViewModelProvider {
     val Factory = viewModelFactory {
         initializer {
-            HomeViewModel(cardKeeperApplication().container.documentRecordRepository)
+            val app = cardKeeperApplication()
+            HomeViewModel(
+                documentRecordRepository = app.container.documentRecordRepository,
+                reminderDays = app.container.userPreferencesRepository.reminderDays
+            )
         }
         initializer { SearchViewModel(cardKeeperApplication().container.searchRepository) }
         initializer {
@@ -19,7 +23,11 @@ object AppViewModelProvider {
             )
         }
         initializer {
-            ExpirationsViewModel(cardKeeperApplication().container.documentRecordRepository)
+            val app = cardKeeperApplication()
+            ExpirationsViewModel(
+                documentRecordRepository = app.container.documentRecordRepository,
+                reminderDays = app.container.userPreferencesRepository.reminderDays
+            )
         }
     }
 }

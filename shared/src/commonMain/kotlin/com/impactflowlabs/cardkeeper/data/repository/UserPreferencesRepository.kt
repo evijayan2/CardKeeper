@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.impactflowlabs.cardkeeper.data.model.BackupPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -103,6 +104,11 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         .map { preferences ->
             preferences[PreferencesKeys.REMINDER_3_DAYS] ?: 1
         }
+
+    /** Active reminder schedule (days before expiry) from the Settings "1st / 2nd / 3rd" fields. */
+    val reminderDays: Flow<List<Int>> = combine(reminder1Days, reminder2Days, reminder3Days) { first, second, third ->
+        listOf(first, second, third)
+    }
 
     val autoLockTimeout: Flow<Int> = dataStore.data
         .catch { exception ->

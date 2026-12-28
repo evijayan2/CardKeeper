@@ -88,6 +88,76 @@ class ExpiryReminderIndexTest {
     }
 
     @Test
+    fun `default-persisted reminder list follows global schedule and catches up inside first window`() {
+        val today = LocalDate.of(2026, 12, 24)
+        val expiry = today.plusDays(34)
+        val record = DocumentRecord(
+            id = "doc:card-34",
+            qualifiedTypeId = "global:credit_card",
+            packId = "global",
+            category = "finance",
+            displayTitle = "Credit Card (Secret Holder)",
+            fieldsJson = "{}",
+            expiryEpochMs = expiry.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+            // Sentinel written by older versions for every newly saved expiring record.
+            reminderDaysJson = "[30,7,1,0]",
+            createdAt = 1L,
+            updatedAt = 1L
+        )
+        val entry = buildZeroPiiExpiryEntry(record)
+        assertThat(entry).isNotNull()
+        assertThat(entry!!.hasCustomReminderDays).isFalse()
+        assertThat(entry.displayLabel).isEqualTo("Credit Card")
+
+        val result = ExpiryReminderEvaluator.evaluate(
+            entries = listOf(entry),
+            today = today,
+            badgeThresholdDays = 40L,
+            globalReminderDays = listOf(40, 11, 1)
+        )
+
+        assertThat(result.dueMessages).containsExactly("Credit Card expires in 34 days")
+        assertThat(result.badgeCount).isEqualTo(1)
+        assertThat(result.dueThresholdByDocumentId).containsEntry("doc:card-34", 40)
+
+        // Already-persisted index entries may still carry hasCustomReminderDays = true with
+        // the default list; they must also follow the global 40-day schedule.
+        val legacyIndexEntry = entry.copy(hasCustomReminderDays = true)
+        val legacyResult = ExpiryReminderEvaluator.evaluate(
+            entries = listOf(legacyIndexEntry),
+            today = today,
+            badgeThresholdDays = 40L,
+            globalReminderDays = listOf(40, 11, 1)
+        )
+        assertThat(legacyResult.dueMessages).containsExactly("Credit Card expires in 34 days")
+        assertThat(legacyResult.dueThresholdByDocumentId).containsEntry("doc:card-34", 40)
+
+        // Same tier on the next day must not repeat the notification.
+        val nextDay = ExpiryReminderEvaluator.evaluate(
+            entries = listOf(entry.copy(lastNotifiedThresholdDays = 40)),
+            today = today.plusDays(1),
+            badgeThresholdDays = 40L,
+            globalReminderDays = listOf(40, 11, 1)
+        )
+        assertThat(nextDay.dueMessages).isEmpty()
+
+        // Crossing the next tier (11 days left) notifies again.
+        val secondTier = ExpiryReminderEvaluator.evaluate(
+            entries = listOf(
+                entry.copy(
+                    expiryEpochMs = today.plusDays(11).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+                    lastNotifiedThresholdDays = 40
+                )
+            ),
+            today = today,
+            badgeThresholdDays = 40L,
+            globalReminderDays = listOf(40, 11, 1)
+        )
+        assertThat(secondTier.dueMessages).containsExactly("Credit Card expires in 11 days")
+        assertThat(secondTier.dueThresholdByDocumentId).containsEntry("doc:card-34", 11)
+    }
+
+    @Test
     fun `globalReminderDays applies to default entries while preserving custom per-record schedules`() {
         val today = LocalDate.of(2026, 12, 24)
         val entries = listOf(

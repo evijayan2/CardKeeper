@@ -5,13 +5,17 @@ import androidx.lifecycle.viewModelScope
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.data.model.isStandaloneRecord
 import com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository
+import com.impactflowlabs.cardkeeper.util.DEFAULT_EXPIRING_SOON_DAYS
 import com.impactflowlabs.cardkeeper.util.DateNormalizer
 import com.impactflowlabs.cardkeeper.util.EXPIRY_FIELD_KEYS
+import com.impactflowlabs.cardkeeper.util.expiringSoonWindowDays
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -60,13 +64,15 @@ fun parseExpiryDate(expiryDateStr: String?): LocalDate? {
 }
 
 /**
- * Collects standalone document records expiring within `0..30` days of [today],
+ * Collects standalone document records expiring within `0..reminderWindowDays` of [today],
  * sorted by soonest expiry.
  */
 fun findExpiringSoonItems(
     dynamicDocuments: List<DocumentRecord>,
-    today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault()),
+    reminderWindowDays: Int = DEFAULT_EXPIRING_SOON_DAYS
 ): List<ExpiringItem> {
+    val windowDays = reminderWindowDays.coerceAtLeast(0)
     val result = mutableListOf<ExpiringItem>()
     dynamicDocuments
         .asSequence()
@@ -80,7 +86,7 @@ fun findExpiringSoonItems(
                 }
                 ?: return@forEach
             val daysRemaining = today.daysUntil(expiryDate)
-            if (daysRemaining in 0..30) {
+            if (daysRemaining in 0..windowDays) {
                 result.add(
                     ExpiringItem(
                         title = doc.displayTitle,
@@ -128,24 +134,30 @@ fun pinnedDocumentsForHome(documents: List<DocumentRecord>): List<DocumentRecord
 data class HomeUiState(
     val dynamicDocuments: List<DocumentRecord> = emptyList(),
     val expiringSoonItems: List<ExpiringItem> = emptyList(),
-    val pinnedDocuments: List<DocumentRecord> = emptyList()
+    val pinnedDocuments: List<DocumentRecord> = emptyList(),
+    val expiringSoonWindowDays: Int = DEFAULT_EXPIRING_SOON_DAYS
 )
 
 class HomeViewModel(
     private val documentRecordRepository: DocumentRecordRepository,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    reminderDays: Flow<List<Int>> = flowOf(emptyList())
 ) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState> =
-        documentRecordRepository.observeAll()
-            .map { records ->
-                val dynamicDocuments = records.filter { it.isStandaloneRecord() }
-                HomeUiState(
+        combine(documentRecordRepository.observeAll(), reminderDays) { records, reminders ->
+            val dynamicDocuments = records.filter { it.isStandaloneRecord() }
+            val windowDays = expiringSoonWindowDays(reminders)
+            HomeUiState(
+                dynamicDocuments = dynamicDocuments,
+                expiringSoonItems = findExpiringSoonItems(
                     dynamicDocuments = dynamicDocuments,
-                    expiringSoonItems = findExpiringSoonItems(dynamicDocuments),
-                    pinnedDocuments = pinnedDocumentsForHome(dynamicDocuments)
-                )
-            }
+                    reminderWindowDays = windowDays
+                ),
+                pinnedDocuments = pinnedDocumentsForHome(dynamicDocuments),
+                expiringSoonWindowDays = windowDays
+            )
+        }
             .stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
 
     /**

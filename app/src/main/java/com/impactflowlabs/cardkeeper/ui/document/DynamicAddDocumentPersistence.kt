@@ -11,7 +11,6 @@ import com.impactflowlabs.cardkeeper.ui.common.parseOrganizationTagsInput
 import com.impactflowlabs.cardkeeper.util.VaultWriteLock
 import com.impactflowlabs.cardkeeper.util.deleteUnreferencedImages
 import com.impactflowlabs.cardkeeper.util.referencedImageKeys
-import com.impactflowlabs.cardkeeper.worker.ExpiryIndexEntry
 import com.impactflowlabs.cardkeeper.worker.ExpiryIndexStore
 import com.impactflowlabs.cardkeeper.worker.buildZeroPiiExpiryEntry
 import kotlinx.coroutines.Dispatchers
@@ -48,9 +47,10 @@ internal fun buildDynamicRecordForSave(
     val normalizedTags = parseOrganizationTagsInput(organizationTagsText)
     val encodedTags = normalizedTags.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) }
     val expiryEpochMs = extractExpiryEpochMs(targetType, fieldValues)
+    // Leave null for new records so the user's Settings reminder schedule (global) applies;
+    // only preserve a genuinely custom per-record schedule already stored on the record.
     val reminderDaysJson = if (expiryEpochMs != null) {
         existingRecord?.reminderDaysJson?.takeIf { it.isNotBlank() }
-            ?: Json.encodeToString(ExpiryIndexEntry.DEFAULT_REMINDER_DAYS)
     } else {
         null
     }

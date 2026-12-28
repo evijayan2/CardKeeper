@@ -135,6 +135,56 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `expiring soon window extends to the user's first reminder day and surfaces banner items`() = runTest {
+        val today = LocalDate(2026, 6, 1)
+        val in34Days = record(
+            id = "doc:card34",
+            title = "Credit Card (John Doe)",
+            category = "finance",
+            qualifiedTypeId = "global:credit_card",
+            expiryEpochMs = LocalDate(2026, 7, 5).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+        )
+        val in45Days = record(
+            id = "doc:passport45",
+            title = "Passport",
+            expiryEpochMs = LocalDate(2026, 7, 16).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+        )
+
+        val result = findExpiringSoonItems(
+            dynamicDocuments = listOf(in34Days, in45Days),
+            today = today,
+            reminderWindowDays = 40
+        )
+        assertThat(result).containsExactly(
+            ExpiringItem(title = "Credit Card (John Doe)", daysRemaining = 34, documentId = "doc:card34")
+        )
+
+        val clockToday = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val cardIn34 = record(
+            id = "doc:card34",
+            title = "Credit Card (John Doe)",
+            category = "finance",
+            qualifiedTypeId = "global:credit_card",
+            expiryEpochMs = clockToday.plus(DatePeriod(days = 34)).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+        )
+        val repository: DocumentRecordRepository = mockk {
+            every { observeAll() } returns flowOf(listOf(cardIn34))
+        }
+        val viewModel = HomeViewModel(
+            documentRecordRepository = repository,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+            reminderDays = flowOf(listOf(40, 11, 1))
+        )
+
+        viewModel.uiState.test {
+            val state = awaitItem()
+            assertThat(state.expiringSoonWindowDays).isEqualTo(40)
+            assertThat(state.expiringSoonItems.map { it.documentId }).contains("doc:card34")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `uiState emits sorted expiring dynamic records`() = runTest {
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
         val in5Days = record(

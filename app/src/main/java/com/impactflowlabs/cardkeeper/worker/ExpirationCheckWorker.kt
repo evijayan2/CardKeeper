@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.impactflowlabs.cardkeeper.pack.resolveUserPreferencesRepository
+import com.impactflowlabs.cardkeeper.util.expiringSoonWindowDays
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -49,23 +50,36 @@ class ExpirationCheckWorker(
         }?.takeIf { it.isNotEmpty() }
 
         val today = LocalDate.now(ZoneOffset.UTC)
+        val windowDays = expiringSoonWindowDays(globalReminderDays.orEmpty())
         val evaluation = ExpiryReminderEvaluator.evaluate(
             entries = entries,
             today = today,
+            badgeThresholdDays = windowDays.toLong(),
             globalReminderDays = globalReminderDays
         )
 
         if (evaluation.dueMessages.isNotEmpty()) {
-            sendNotification(evaluation.dueMessages, evaluation.badgeCount)
+            val posted = sendNotification(evaluation.dueMessages, evaluation.badgeCount)
+            if (posted) {
+                val dueThresholds = evaluation.dueThresholdByDocumentId
+                entries.forEach { entry ->
+                    val threshold = dueThresholds[entry.documentId] ?: return@forEach
+                    store.upsert(entry.copy(lastNotifiedThresholdDays = threshold))
+                }
+            }
         } else if (evaluation.badgeCount > 0) {
             val count = evaluation.badgeCount
-            val summary = listOf("$count document(s) expiring within 30 days")
+            val summary = if (count == 1) {
+                listOf("1 document expiring soon")
+            } else {
+                listOf("$count documents expiring soon")
+            }
             sendNotification(summary, count)
         }
         return Result.success()
     }
 
-    private fun sendNotification(items: List<String>, badgeCount: Int) {
+    private fun sendNotification(items: List<String>, badgeCount: Int): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 applicationContext,
@@ -73,7 +87,7 @@ class ExpirationCheckWorker(
             ) == PackageManager.PERMISSION_GRANTED
             if (!granted) {
                 Log.w(TAG, "POST_NOTIFICATIONS permission not granted; skipping notification.")
-                return
+                return false
             }
         }
 
@@ -101,6 +115,7 @@ class ExpirationCheckWorker(
             .build()
 
         notificationManager.notify(NOTIFICATION_ID, notification)
+        return true
     }
 
     companion object {
