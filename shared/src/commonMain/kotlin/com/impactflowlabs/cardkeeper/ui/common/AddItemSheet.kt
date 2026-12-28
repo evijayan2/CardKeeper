@@ -328,13 +328,7 @@ fun AddItemSheet(
             }
             LaunchedEffect(autoSelectItem) {
                 val item = autoSelectItem ?: return@LaunchedEffect
-                println("AddSheetEffect start ${item.qualifiedTypeId}")
-                try {
-                    delay(500)
-                } finally {
-                    println("AddSheetEffect finally ${item.qualifiedTypeId}")
-                }
-                println("AddSheetEffect fire ${item.qualifiedTypeId}")
+                delay(500)
                 onSelectItem(item)
             }
             val showRegionTags = remember(groups) {
