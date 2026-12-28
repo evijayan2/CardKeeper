@@ -99,7 +99,9 @@ fun ViewDocumentRoute(
     recordId: String,
     navigateBack: () -> Unit,
     onEditRoute: ((String) -> Unit)? = null,
-    onRequestProUpgrade: (ProTrigger) -> Unit = {}
+    onRequestProUpgrade: (ProTrigger) -> Unit = {},
+    initialShowBarcode: Boolean = false,
+    initialShowExport: Boolean = false
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -151,7 +153,7 @@ fun ViewDocumentRoute(
     var extraImagePaths by remember(recordId) { mutableStateOf<List<String>>(emptyList()) }
     var extraExportImages by remember(recordId) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var extraPagesLabel by remember(recordId) { mutableStateOf("Additional pages") }
-    var showFullscreenBarcode by remember(recordId) { mutableStateOf(false) }
+    var showFullscreenBarcode by remember(recordId) { mutableStateOf(initialShowBarcode) }
     var fullscreenQrBitmap by remember(recordId) { mutableStateOf<Bitmap?>(null) }
     val isQrOnly = remember(resolvedType) {
         val scans = resolvedType?.effectiveSupportedScans.orEmpty()
@@ -199,7 +201,7 @@ fun ViewDocumentRoute(
     val exportImages = remember(record, extraExportImages) {
         record?.let(LegacyDocumentTypeMapper::exportImagePairs).orEmpty() + extraExportImages
     }
-    var showExportOptionsDialog by remember(recordId) { mutableStateOf(false) }
+    var showExportOptionsDialog by remember(recordId) { mutableStateOf(initialShowExport) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
 
     if (showExportOptionsDialog && record != null) {

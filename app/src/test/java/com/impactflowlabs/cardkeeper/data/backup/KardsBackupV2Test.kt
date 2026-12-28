@@ -410,4 +410,19 @@ class KardsBackupV2Test {
             )
         }
     }
+
+    @Test
+    fun `backup round trip preserves the pinned flag`() {
+        val archive = KardsBackupV2Codec.encode(
+            records = listOf(globalCard.copy(isPinned = true), usLicense),
+            selectedPackIds = setOf("global", "us"),
+            passphrase = "correct horse battery staple",
+            iterations = 1_000
+        )
+
+        val decoded = KardsBackupV2Codec.decodeInMemory(archive, "correct horse battery staple")
+
+        assertThat(decoded.payload.regions["global"]?.single()?.isPinned).isTrue()
+        assertThat(decoded.payload.regions["us"]?.single()?.isPinned).isFalse()
+    }
 }

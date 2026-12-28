@@ -41,6 +41,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,8 +53,10 @@ import com.impactflowlabs.cardkeeper.ui.common.AddItemSheet
 import com.impactflowlabs.cardkeeper.ui.common.EmptyTabState
 import com.impactflowlabs.cardkeeper.ui.common.ExpiringSoonBanner
 import com.impactflowlabs.cardkeeper.ui.viewmodel.HomeViewModel
+import com.impactflowlabs.cardkeeper.ui.viewmodel.PIN_LIMIT_MESSAGE
 import kards.shared.generated.resources.Res
 import kards.shared.generated.resources.ic_app_logo_1
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.painterResource
 
@@ -64,6 +67,9 @@ fun HomeScreen(
     navigateToSettings: () -> Unit = {},
     navigateToDocumentEntry: (qualifiedTypeId: String) -> Unit = {},
     navigateToDocumentView: (recordId: String) -> Unit = {},
+    navigateToDocumentBarcode: (recordId: String) -> Unit = {},
+    navigateToDocumentExport: (recordId: String) -> Unit = {},
+    onCopyPrimaryNumber: (record: DocumentRecord, number: PrimaryNumber) -> Unit = { _, _ -> },
     viewModel: HomeViewModel,
     initialTab: Int? = null,
     enabledPackIds: Set<String>? = null,
@@ -84,6 +90,8 @@ fun HomeScreen(
     var isBannerDismissed by remember(expiringSoonItems) { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableStateOf(initialTab ?: 0) }
     var showAddSheet by remember { mutableStateOf(false) }
+    var quickActionsRecordId by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(initialTab) {
         if (initialTab != null && initialTab >= 0) {
@@ -172,6 +180,12 @@ fun HomeScreen(
         }
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+            PinnedTripStrip(
+                documents = homeState.pinnedDocuments,
+                onDocumentClick = navigateToDocumentView,
+                onUnpin = { document -> viewModel.togglePin(document) },
+                modifier = Modifier.padding(top = 8.dp)
+            )
             PrimaryTabRow(selectedTabIndex = selectedTab) {
                 tabs.forEachIndexed { index, title ->
                     Tab(
@@ -305,10 +319,42 @@ fun HomeScreen(
                     documents = tabItems,
                     onDocumentClick = navigateToDocumentView,
                     packDocumentTypesById = packDocumentTypesById,
-                    packCountriesByPackId = packCountriesByPackId
+                    packCountriesByPackId = packCountriesByPackId,
+                    onQuickActions = { document -> quickActionsRecordId = document.id }
                 )
             }
         }
+    }
+
+    val quickActionsRecord = quickActionsRecordId?.let { id ->
+        dynamicDocuments.firstOrNull { it.id == id }
+    }
+    if (quickActionsRecord != null) {
+        DocumentQuickActionsSheet(
+            record = quickActionsRecord,
+            docType = packDocumentTypesById[quickActionsRecord.qualifiedTypeId],
+            localeTag = localeTag,
+            onCopyNumber = { number ->
+                quickActionsRecordId = null
+                onCopyPrimaryNumber(quickActionsRecord, number)
+            },
+            onShowBarcode = {
+                quickActionsRecordId = null
+                navigateToDocumentBarcode(quickActionsRecord.id)
+            },
+            onExportPdf = {
+                quickActionsRecordId = null
+                navigateToDocumentExport(quickActionsRecord.id)
+            },
+            onTogglePin = {
+                val pinned = viewModel.togglePin(quickActionsRecord)
+                quickActionsRecordId = null
+                if (!pinned) {
+                    scope.launch { snackbarHostState.showSnackbar(PIN_LIMIT_MESSAGE) }
+                }
+            },
+            onDismiss = { quickActionsRecordId = null }
+        )
     }
 
     if (showAddSheet) {
@@ -330,7 +376,8 @@ private fun DynamicDocumentList(
     documents: List<DocumentRecord>,
     onDocumentClick: (String) -> Unit,
     packDocumentTypesById: Map<String, ResolvedDocumentType>,
-    packCountriesByPackId: Map<String, String>
+    packCountriesByPackId: Map<String, String>,
+    onQuickActions: (DocumentRecord) -> Unit
 ) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -341,7 +388,8 @@ private fun DynamicDocumentList(
                 record = doc,
                 onClick = onDocumentClick,
                 packDocumentTypesById = packDocumentTypesById,
-                packCountriesByPackId = packCountriesByPackId
+                packCountriesByPackId = packCountriesByPackId,
+                onQuickActions = onQuickActions
             )
         }
     }
