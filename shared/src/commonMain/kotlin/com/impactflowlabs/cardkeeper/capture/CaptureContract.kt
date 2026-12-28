@@ -5,6 +5,7 @@ const val CAPTURE_ENGINE_AADHAAR_SECURE_QR = "aadhaar_secure_qr"
 const val CAPTURE_ENGINE_AAMVA_PDF417 = "aamva_pdf417"
 const val CAPTURE_ENGINE_ICAO_MRZ = "icao_mrz"
 const val CAPTURE_ENGINE_BARCODE_PASSTHROUGH = "barcode_passthrough"
+const val CAPTURE_ENGINE_NFC_EMV = "nfc_emv"
 
 /**
  * Input payload passed to a [CaptureEngine] or [DocumentCaptureRouter].

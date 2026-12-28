@@ -94,7 +94,10 @@ class BundledRegionPacksTest {
         }
 
         assertThat(registry.failures).isEmpty()
-        val cvv = registry.getDocumentType("global:credit_card")!!.definition.fields.first { it.key == "cvv" }
+        val creditCard = registry.getDocumentType("global:credit_card")!!.definition
+        assertThat(creditCard.supportedScans).contains("nfc")
+        assertThat(creditCard.captureModes).contains("nfc_emv")
+        val cvv = creditCard.fields.first { it.key == "cvv" }
         assertThat(cvv.sensitive).isTrue()
         assertThat(cvv.maskPattern).isNotNull()
         assertThat(cvv.maskPattern!!.contains('#')).isFalse()

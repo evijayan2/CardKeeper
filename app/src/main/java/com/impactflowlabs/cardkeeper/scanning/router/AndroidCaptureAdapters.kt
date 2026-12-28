@@ -9,6 +9,7 @@ import com.impactflowlabs.cardkeeper.capture.CaptureRequest
 import com.impactflowlabs.cardkeeper.capture.CaptureResult
 import com.impactflowlabs.cardkeeper.capture.DocumentCaptureRouter
 import com.impactflowlabs.cardkeeper.capture.IcaoMrzCaptureEngine
+import com.impactflowlabs.cardkeeper.capture.NfcEmvCaptureEngine
 import com.impactflowlabs.cardkeeper.scanning.AadharQrScanner
 
 /**
@@ -71,7 +72,8 @@ fun createDefaultDocumentCaptureRouter(context: Context): DocumentCaptureRouter 
             AadhaarSecureQrCaptureEngine(AadharQrScanner(context.applicationContext)),
             AamvaPdf417CaptureEngine(),
             IcaoMrzCaptureEngine(),
-            BarcodePassthroughEngine()
+            BarcodePassthroughEngine(),
+            NfcEmvCaptureEngine()
         )
     )
 }

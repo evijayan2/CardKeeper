@@ -5,12 +5,14 @@
   "displayName": "Credit Card",
   "cardColorToken": "midnight_blue",
   "captureModes": [
+    "nfc_emv",
     "mlkit_text",
     "photo",
     "manual"
   ],
   "supportedScans": [
-    "photo"
+    "photo",
+    "nfc"
   ],
   "fields": [
     {

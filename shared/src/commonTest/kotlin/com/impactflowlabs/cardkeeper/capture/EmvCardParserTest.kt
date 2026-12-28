@@ -1,0 +1,174 @@
+package com.impactflowlabs.cardkeeper.capture
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class EmvCardParserTest {
+
+    // Synthetic test PAN that passes Luhn (standard Stripe/Visa test card number).
+    private val syntheticVisaPan = "4242424242424242"
+
+    @Test
+    fun parseBerTlvHandlesConstructedMultiByteTagsAndTruncatedInput() {
+        // 77 (constructed) -> 5A 08 <4242...> + 5F24 03 281231
+        val tlvHex = "770F5A0842424242424242425F2403281231"
+        val nodes = EmvTlvParser.parse(EmvTlvParser.hexToBytes(tlvHex)!!)
+        assertEquals(1, nodes.size)
+        assertTrue(nodes.first().isConstructed)
+        assertEquals("77", nodes.first().tag)
+        assertEquals("5A", EmvTlvParser.findFirst(nodes, "5A")?.tag)
+        assertEquals("281231", EmvTlvParser.bytesToHex(EmvTlvParser.findFirst(nodes, "5F24")!!.value))
+
+        // Truncated length must not throw.
+        val truncated = EmvTlvParser.hexToBytes("5A084242")!!
+        assertTrue(EmvTlvParser.parse(truncated).isEmpty())
+    }
+
+    @Test
+    fun parsePdolAndBuildCommandDataPopulatesExpectedLengths() {
+        val pdolBytes = EmvTlvParser.hexToBytes("9F66049F02069F3704")!!
+        val entries = EmvTlvParser.parsePdol(pdolBytes)
+        assertEquals(3, entries.size)
+        assertEquals(EmvDolEntry("9F66", 4), entries[0])
+        assertEquals(EmvDolEntry("9F02", 6), entries[1])
+        assertEquals(EmvDolEntry("9F37", 4), entries[2])
+
+        val un = byteArrayOf(0x01, 0x02, 0x03, 0x04)
+        val built = EmvTlvParser.buildPdolData(entries, un)
+        assertEquals(14, built.size)
+        // Amount (9F02) must stay zero.
+        assertTrue(built.copyOfRange(4, 10).all { it == 0.toByte() })
+        // Unpredictable number (9F37) placed at end.
+        assertEquals("01020304", EmvTlvParser.bytesToHex(built.copyOfRange(10, 14)))
+    }
+
+    @Test
+    fun parseAflFiltersInvalidEntriesAndCapsRange() {
+        // Entry 1: SFI 1 (0x08), records 1..2, 0 offline
+        // Entry 2: Invalid SFI 0 (0x00)
+        // Entry 3: SFI 2 (0x10), records 1..30 (should cap to 16 records: 1..16)
+        val afl = EmvTlvParser.hexToBytes("080102000001020010011E00")!!
+        val entries = EmvTlvParser.parseAfl(afl)
+        assertEquals(2, entries.size)
+        assertEquals(EmvAflEntry(1, 1, 2, 0), entries[0])
+        assertEquals(EmvAflEntry(2, 1, 16, 0), entries[1])
+    }
+
+    @Test
+    fun parseResponsesExtractsPanExpiryHolderAndSchemeFromTrack2AndTlv() {
+        // 57: Track 2 with syntheticVisaPan + D + 2908 + service code + padding
+        // 5F20: "DOE/JANE" -> "JANE DOE"
+        val tlvHex = "70" +
+            "20" +
+            "570F4242424242424242D29082010000000F" +
+            "5F2008444F452F4A414E45"
+        val bytes = EmvTlvParser.hexToBytes(tlvHex)!!
+        val parsed = EmvCardParser.parseResponses(listOf(bytes), selectedAidHex = "A0000000031010")
+        assertEquals(syntheticVisaPan, parsed.cardNumber)
+        assertEquals("08/29", parsed.expiryDate)
+        assertEquals("JANE DOE", parsed.cardholderName)
+        assertEquals("Visa", parsed.cardScheme)
+    }
+
+    @Test
+    fun parseResponsesRejectsInvalidLuhnAndFiltersPlaceholderNames() {
+        // Invalid Luhn PAN (all 4s -> fails Luhn)
+        val invalidPanBytes = EmvTlvParser.hexToBytes("5A084444444444444444")!!
+        val parsed = EmvCardParser.parseResponses(listOf(invalidPanBytes))
+        assertNull(parsed.cardNumber)
+
+        // Placeholder and slash-only cardholder names must return null.
+        assertNull(EmvCardParser.parseCardholderName("/".encodeToByteArray()))
+        assertNull(EmvCardParser.parseCardholderName("CARDHOLDER".encodeToByteArray()))
+        assertNull(EmvCardParser.parseCardholderName("  VALUED MEMBER  ".encodeToByteArray()))
+        assertNull(EmvCardParser.parseExpiryTag5F24(EmvTlvParser.hexToBytes("291301")!!))
+    }
+
+    @Test
+    fun mergeNfcFieldsOverwritesNonBlankAndNeverOverwritesWithBlankOrPlaceholder() {
+        val existing = mapOf(
+            "card_number" to "4111111111111111",
+            "expiry_date" to "01/27",
+            "cardholder_name" to "OCR NAME",
+            "cvv" to "712",
+            "issuer" to "Chase Bank",
+            "customer_service_number" to "800-555-0199"
+        )
+        val nfc = mapOf(
+            "card_number" to syntheticVisaPan, // valid non-blank -> overwrite
+            "expiry_date" to "   ",             // blank -> DO NOT overwrite
+            "cardholder_name" to "CARDHOLDER",  // placeholder -> DO NOT overwrite
+            "card_scheme" to "Visa",            // new non-blank -> add
+            "issuer" to null                    // null -> DO NOT overwrite
+        )
+
+        val result = EmvCardParser.mergeNfcFields(existing, nfc)
+        assertEquals(syntheticVisaPan, result.merged["card_number"])
+        assertEquals("01/27", result.merged["expiry_date"])
+        assertEquals("OCR NAME", result.merged["cardholder_name"])
+        assertEquals("Visa", result.merged["card_scheme"])
+        assertEquals("712", result.merged["cvv"])
+        assertEquals("Chase Bank", result.merged["issuer"])
+        assertEquals("800-555-0199", result.merged["customer_service_number"])
+        assertEquals(setOf("card_number", "card_scheme"), result.updatedKeys)
+        assertEquals(1, result.replacedCount)
+        assertEquals(1, result.addedCount)
+    }
+
+    @Test
+    fun mergeNfcFieldsIgnoresInvalidPanAndIdenticalValues() {
+        val existing = mapOf(
+            "card_number" to syntheticVisaPan,
+            "expiry_date" to "08/29"
+        )
+        val result = EmvCardParser.mergeNfcFields(
+            existing = existing,
+            nfcFields = mapOf(
+                "card_number" to "1234567890123456", // invalid Luhn
+                "expiry_date" to "08/29"             // unchanged
+            )
+        )
+        assertEquals(syntheticVisaPan, result.merged["card_number"])
+        assertEquals("08/29", result.merged["expiry_date"])
+        assertEquals(0, result.totalUpdated)
+        assertEquals(0, result.replacedCount)
+        assertEquals(0, result.addedCount)
+    }
+
+    @Test
+    fun resolveSchemeFromAidAndPanFallback() {
+        assertEquals("Visa", EmvCardParser.resolveSchemeFromAid("A0000000031010"))
+        assertEquals("Mastercard", EmvCardParser.resolveSchemeFromAid("A0000000041010"))
+        assertEquals("Amex", EmvCardParser.resolveSchemeFromAid("A00000002501"))
+        assertEquals("RuPay", EmvCardParser.resolveSchemeFromAid("A0000005241010"))
+        assertEquals("Discover", EmvCardParser.resolveSchemeFromAid("A0000001523010"))
+        assertEquals("JCB", EmvCardParser.resolveSchemeFromAid("A0000000651010"))
+        assertEquals("UnionPay", EmvCardParser.resolveSchemeFromAid("A0000003330101"))
+
+        assertEquals("Visa", EmvCardParser.resolveSchemeFromPan(syntheticVisaPan))
+        assertEquals("Mastercard", EmvCardParser.resolveSchemeFromPan("5555555555554444"))
+        assertEquals("Amex", EmvCardParser.resolveSchemeFromPan("378282246310005"))
+    }
+
+    @Test
+    fun captureEngineExtractsNormalizedFields() {
+        val engine = NfcEmvCaptureEngine()
+        val payloadHex = "5A084242424242424242,5F2403281231"
+        val res = engine.extract(
+            CaptureRequest(
+                preferredEngine = CAPTURE_ENGINE_NFC_EMV,
+                rawPayload = payloadHex,
+                barcodeFormat = "A0000000031010"
+            )
+        )
+        assertTrue(res.isSuccess)
+        assertEquals(CAPTURE_ENGINE_NFC_EMV, res.engine)
+        assertEquals(syntheticVisaPan, res.fields["card_number"])
+        assertEquals("12/28", res.fields["expiry_date"])
+        assertEquals("Visa", res.fields["card_scheme"])
+        assertFalse(res.fields.containsKey("cvv"))
+    }
+}
