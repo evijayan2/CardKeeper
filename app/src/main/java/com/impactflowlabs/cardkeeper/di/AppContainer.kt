@@ -40,6 +40,7 @@ interface AppContainer {
     val backupManager: com.impactflowlabs.cardkeeper.data.backup.AndroidBackupManager
     val vaultWriteLock: com.impactflowlabs.cardkeeper.util.VaultWriteLock
     val billingRepository: com.impactflowlabs.cardkeeper.billing.BillingRepository
+    val entitlementManager: com.impactflowlabs.cardkeeper.monetization.EntitlementManager
 }
 
 class DefaultAppContainer(private val context: Context) : AppContainer {
@@ -126,18 +127,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
 
     override val searchRepository: SearchRepository by lazy {
-        SearchRepository(
-                financialRepository,
-                identityRepository,
-                passportRepository,
-                greenCardRepository,
-                aadharCardRepository,
-                rewardCardRepository,
-                giftCardRepository,
-                panCardRepository,
-                customCardRepository,
-                documentRecordRepository
-        )
+        SearchRepository(documentRecordRepository)
     }
 
     override val userPreferencesRepository: com.impactflowlabs.cardkeeper.data.repository.UserPreferencesRepository by lazy {
@@ -176,7 +166,9 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             panCardRepository = panCardRepository,
             rewardCardRepository = rewardCardRepository,
             customCardRepository = customCardRepository,
+            organizationRepository = organizationRepository,
             documentRecordRepository = documentRecordRepository,
+            expiryIndexStore = com.impactflowlabs.cardkeeper.worker.ExpiryIndexStore(context),
             migrationMutex = vaultWriteLock.migrationMutex()
         )
     }
@@ -195,6 +187,14 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                     com.impactflowlabs.cardkeeper.billing.EntitlementCrypto.CACHE_DOMAIN
                 )
             }
+        )
+    }
+
+    // KARDS-304: lazy and shares the verified BillingRepository Pro flag.
+    override val entitlementManager: com.impactflowlabs.cardkeeper.monetization.EntitlementManager by lazy {
+        com.impactflowlabs.cardkeeper.monetization.EntitlementManager(
+            billingRepository = billingRepository,
+            documentRecordRepository = documentRecordRepository
         )
     }
 }

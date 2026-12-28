@@ -15,6 +15,7 @@ import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.pack.RegionPackPreferences
 import com.impactflowlabs.cardkeeper.pipeline.CURRENT_SCHEMA_VERSION
 import com.impactflowlabs.cardkeeper.util.PdfExportSecurityConfig
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import java.io.File
 
@@ -28,7 +29,7 @@ import java.io.File
 class Wave2GoldenRegressionTest {
 
     @Test
-    fun `end-to-end export, disable India, blocked import, re-enable, and deduplicated restore`() {
+    fun `end-to-end export, disable India, blocked import, re-enable, and deduplicated restore`() = runBlocking {
         val localDb = mutableListOf(
             DocumentRecord(
                 id = "uuid-us-dl",
@@ -60,11 +61,11 @@ class Wave2GoldenRegressionTest {
             }
         }
         val purger = object : PackDisablePurger {
-            override fun purgeRecordsAndImages(packId: String) {
+            override suspend fun purgeRecordsAndImages(packId: String) {
                 localDb.removeAll { it.packId == packId }
             }
-            override fun cancelExpiryReminders(packId: String) {}
-            override fun resetPackHealth(packId: String) {}
+            override suspend fun cancelExpiryReminders(packId: String) {}
+            override suspend fun resetPackHealth(packId: String) {}
         }
         val manager = RegionPackManager(prefs, purger) { packId -> localDb.filter { it.packId == packId } }
 

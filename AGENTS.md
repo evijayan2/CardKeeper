@@ -150,13 +150,18 @@ CI=true ./gradlew :app:assembleRelease
 For OCR / pipeline changes (`Wave 1+`), additionally verify:
 - Golden-image regression suite achieves **≥95%** combined accuracy.
 - **Zero** false positives where the card's last 4 digits are accepted as CVV.
-- Release-minified APK passes on-device CameraX scan smoke tests.
+- Release-minified APK passes CameraX scan smoke tests on an emulator.
+
+### 6.3 Emulator UI Testing
+- **Use an Android emulator (AVD) for UI testing.** Do not use a physical device for automated UI checks unless the user explicitly asks for it.
+- Pick an AVD from `emulator -list-avds`, install the debug APK on it, and target that emulator with `adb -s <emulator-serial> ...` (for example `emulator-5554`). Leave any connected physical device untouched.
+- Stop the emulator when UI testing is complete.
 
 ---
 
 ## 7. Agent Working Guidelines & PR Standards
 
-1. **Always Use CodeGraph First:** When `.codegraph/` exists at the repo root, always query CodeGraph first (`codegraph_explore` MCP tool or `codegraph explore "<symbols or question>"` in the shell) before using grep, file search, or reading multiple files to locate or understand code.
+1. **Always Use CodeGraph First:** When `.codegraph/` exists at the repo root, use CodeGraph for all code search and navigation (`codegraph_explore` MCP tool or `codegraph explore "<symbols or question>"` in the shell). Do **not** use `grep`, `rg`, or `sed` to search or inspect source code when CodeGraph is available. Use plain file reads only for non-code files (for example Gradle, JSON, Markdown) or when CodeGraph reports no coverage.
 2. **Read Before Editing:** Inspect `:shared` and existing CameraX/ML Kit analyzers before creating new files. Follow JUnit 5 (`org.junit.jupiter.api.Test`), MockK, and Google Truth conventions in all new unit tests—do **not** introduce JUnit 4 tests in `src/test/`.
 3. **Small, Ticket-Scoped Changes:** Keep each PR scoped to a single ticket (e.g., `feat/KARDS-101-pipeline-schema`, `feat/KARDS-105-pipeline-interpreter`). Include the ticket ID in commit messages and PR titles.
 4. **Defensive Parsing:** Treat all external JSON (region packs, community templates, imported files) as untrusted input. Validate `schemaVersion`, required fields, regex compilation, and SHA-256 checksums before storing or executing.

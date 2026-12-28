@@ -3,9 +3,10 @@ package com.impactflowlabs.cardkeeper.worker
 import android.content.Context
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
+import com.impactflowlabs.cardkeeper.util.KardsJson
+import com.impactflowlabs.cardkeeper.util.formatDocumentTypeLabel
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -85,7 +86,6 @@ fun buildZeroPiiExpiryEntry(
     overrideDisplayLabel: String? = null
 ): ExpiryIndexEntry? {
     val expiryEpochMs = record.expiryEpochMs ?: return null
-    val json = Json { ignoreUnknownKeys = true }
     val snapshotLabel = record.schemaSnapshotJson
         ?.takeIf { it.isNotBlank() }
         ?.let { raw ->
@@ -100,18 +100,13 @@ fun buildZeroPiiExpiryEntry(
         }
         ?.trim()
         ?.takeIf { it.isNotEmpty() }
-    val slugLabel = record.qualifiedTypeId
-        .substringAfter(':')
-        .split('_')
-        .filter { it.isNotBlank() }
-        .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
-        .ifBlank { "Document" }
+    val slugLabel = formatDocumentTypeLabel(record.qualifiedTypeId, fallback = "Document")
     val safeLabel = overrideDisplayLabel?.trim()?.takeIf { it.isNotEmpty() }
         ?: snapshotLabel
         ?: slugLabel
     val customReminderDays = record.reminderDaysJson
         ?.takeIf { it.isNotBlank() }
-        ?.let { raw -> runCatching { json.decodeFromString<List<Int>>(raw) }.getOrNull() }
+        ?.let { raw -> runCatching { KardsJson.decodeFromString<List<Int>>(raw) }.getOrNull() }
         ?.takeIf { it.isNotEmpty() }
     return ExpiryIndexEntry(
         documentId = record.id,
@@ -129,12 +124,11 @@ fun buildZeroPiiExpiryEntry(
  */
 class ExpiryIndexStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    private val json = Json { ignoreUnknownKeys = true }
 
     fun getAll(): List<ExpiryIndexEntry> {
         val raw = prefs.getString(KEY_ENTRIES, null) ?: return emptyList()
         return try {
-            json.decodeFromString<List<ExpiryIndexEntry>>(raw)
+            KardsJson.decodeFromString<List<ExpiryIndexEntry>>(raw)
         } catch (_: Exception) {
             emptyList()
         }
@@ -163,7 +157,7 @@ class ExpiryIndexStore(context: Context) {
     }
 
     private fun save(entries: List<ExpiryIndexEntry>) {
-        prefs.edit().putString(KEY_ENTRIES, json.encodeToString(entries)).apply()
+        prefs.edit().putString(KEY_ENTRIES, KardsJson.encodeToString(entries)).apply()
     }
 
     companion object {

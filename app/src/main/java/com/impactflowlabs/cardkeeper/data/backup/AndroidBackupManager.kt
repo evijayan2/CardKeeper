@@ -2,10 +2,12 @@ package com.impactflowlabs.cardkeeper.data.backup
 
 import android.content.Context
 import android.net.Uri
+import com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentRecordConverter
 import com.impactflowlabs.cardkeeper.data.model.BackupData
 import com.impactflowlabs.cardkeeper.data.model.BackupPreferences
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
-import com.impactflowlabs.cardkeeper.data.model.OrganizationAssignment
+import com.impactflowlabs.cardkeeper.data.model.isStandaloneRecord
+import com.impactflowlabs.cardkeeper.data.repository.clearLegacyTables
 import com.impactflowlabs.cardkeeper.di.AppContainer
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences
@@ -104,7 +106,7 @@ internal fun decryptBackupArchiveBytes(rawBytes: ByteArray, password: String): B
     }
 
     val minSize = headerOffset + PasswordKdf.SALT_LENGTH_BYTES + PasswordKdf.IV_LENGTH_BYTES + 16
-    require(rawBytes.size >= minSize) { "Invalid backup file (too short)" }
+    if (rawBytes.size < minSize) throw BackupUserException(BackupUserFailure.FILE_TOO_SHORT)
 
     val saltEnd = headerOffset + PasswordKdf.SALT_LENGTH_BYTES
     val ivEnd = saltEnd + PasswordKdf.IV_LENGTH_BYTES
@@ -166,7 +168,11 @@ internal fun decodeV1ZipPayload(
                         }
                         val entryBytes = zipIn.readEntryBytesLimited(
                             maxBytes = minOf(maxEntryBytes, remainingTotal),
-                            label = if (isData) "Backup metadata entry" else "Backup image entry"
+                            tooLarge = if (isData) {
+                                BackupUserFailure.METADATA_TOO_LARGE
+                            } else {
+                                BackupUserFailure.IMAGE_ENTRY_TOO_LARGE
+                            }
                         )
                         totalBytes += entryBytes.size
                         if (isData) {
@@ -211,7 +217,7 @@ internal fun decodeV1ZipPayload(
     }
     val parsed = data ?: run {
         images.values.forEach { it.fill(0) }
-        throw IllegalArgumentException("Invalid Backup: Missing data.json")
+        throw BackupUserException(BackupUserFailure.MISSING_DATA_JSON)
     }
     return DecodedBackupV1(parsed, images)
 }
@@ -440,20 +446,24 @@ internal fun detectRegionalPackIds(
     if (data.aadharCards.isNotEmpty() || data.panCards.isNotEmpty()) {
         add("in")
     }
-    if (data.greenCards.isNotEmpty() || data.identityDocuments.isNotEmpty() || data.insuranceCards.isNotEmpty()) {
+    if (data.greenCards.isNotEmpty() || data.insuranceCards.isNotEmpty()) {
         add("us")
+    }
+    data.identityDocuments.forEach { doc ->
+        val packId = LegacyDocumentRecordConverter.packIdForIdentityDocument(doc)
+        if (packId != "global") add(packId)
     }
     data.documentRecords.forEach { record ->
         if (record.packId != "global") {
-            require(record.packId.isNotBlank() && record.packId in knownPackIds) {
-                "Backup contains an unknown region pack."
+            if (record.packId.isBlank() || record.packId !in knownPackIds) {
+                throw BackupUserException(BackupUserFailure.UNKNOWN_REGION_PACK)
             }
             add(record.packId)
         }
     }
 }.also { packs ->
     packs.forEach { pack ->
-        require(pack in knownPackIds) { "Backup contains an unknown region pack." }
+        if (pack !in knownPackIds) throw BackupUserException(BackupUserFailure.UNKNOWN_REGION_PACK)
     }
 }
 
@@ -545,16 +555,16 @@ class AndroidBackupManager(
                     val seenImageEntries = mutableSetOf<String>()
                     for (path in imagePaths) {
                         val file = resolveFile(path)
-                            ?: throw IllegalStateException("Unable to resolve an image for backup")
+                            ?: throw BackupUserException(BackupUserFailure.IMAGE_RESOLVE_FAILED)
                         if (!file.exists()) {
-                            throw IllegalStateException("An image file is missing from backup")
+                            throw BackupUserException(BackupUserFailure.IMAGE_MISSING)
                         }
                         val decryptedBytes = decryptImageFile(file)
-                            ?: throw IllegalStateException("Unable to decrypt an image for backup")
+                            ?: throw BackupUserException(BackupUserFailure.IMAGE_DECRYPT_FAILED)
                         try {
                             val entryName = "images/${file.name.removeSuffix(".enc")}.jpg"
                             if (!seenImageEntries.add(entryName)) {
-                                throw IllegalStateException("Duplicate image name in backup")
+                                throw BackupUserException(BackupUserFailure.DUPLICATE_IMAGE_NAME)
                             }
                             zipOut.putNextEntry(ZipEntry(entryName))
                             zipOut.write(decryptedBytes)
@@ -578,7 +588,7 @@ class AndroidBackupManager(
             try {
                 context.contentResolver.openOutputStream(outputUri)?.use { outputStream ->
                     outputStream.write(encryptedBytes)
-                } ?: return@withContext Result.failure(Exception("Cannot open output file stream"))
+                } ?: return@withContext Result.failure(BackupUserException(BackupUserFailure.OUTPUT_STREAM_UNAVAILABLE))
             } finally {
                 encryptedBytes.fill(0)
             }
@@ -590,7 +600,7 @@ class AndroidBackupManager(
 
     // Legacy mirrors are derived from legacy tables; never export them as standalone records.
     internal fun isStandaloneBackupRecord(record: DocumentRecord): Boolean =
-        !record.id.startsWith("legacy:")
+        record.isStandaloneRecord()
 
     /**
      * Exports `document_records` (including dynamic Region Pack records and multipage images)
@@ -637,7 +647,7 @@ class AndroidBackupManager(
             try {
                 context.contentResolver.openOutputStream(outputUri)?.use { outputStream ->
                     outputStream.write(encryptedBytes)
-                } ?: return@withContext Result.failure(Exception("Cannot open output file stream"))
+                } ?: return@withContext Result.failure(BackupUserException(BackupUserFailure.OUTPUT_STREAM_UNAVAILABLE))
             } finally {
                 encryptedBytes.fill(0)
             }
@@ -656,13 +666,13 @@ class AndroidBackupManager(
             // colliding entry names fail deterministically without decrypting anything.
             val entries = paths.map { path ->
                 val file = resolveFile(path)
-                    ?: throw IllegalStateException("Unable to resolve a document image for backup")
+                    ?: throw BackupUserException(BackupUserFailure.DOCUMENT_IMAGE_RESOLVE_FAILED)
                 if (!file.exists()) {
-                    throw IllegalStateException("A document image file is missing from backup")
+                    throw BackupUserException(BackupUserFailure.DOCUMENT_IMAGE_MISSING)
                 }
                 val entryName = "${file.name.removeSuffix(".enc")}.jpg"
                 if (entryName in result) {
-                    throw IllegalStateException("Duplicate document image name in backup")
+                    throw BackupUserException(BackupUserFailure.DUPLICATE_DOCUMENT_IMAGE_NAME)
                 }
                 // Reserve the entry name to detect collisions across distinct source files.
                 result[entryName] = ByteArray(0)
@@ -670,7 +680,7 @@ class AndroidBackupManager(
             }
             for ((file, entryName) in entries) {
                 val decrypted = decryptImageFile(file)
-                    ?: throw IllegalStateException("Unable to decrypt a document image for backup")
+                    ?: throw BackupUserException(BackupUserFailure.DOCUMENT_IMAGE_DECRYPT_FAILED)
                 result[entryName] = decrypted
             }
             return result
@@ -684,7 +694,9 @@ class AndroidBackupManager(
         try {
             val encryptedBytes = context.contentResolver.openInputStream(inputUri)?.use { inputStream ->
                 readLimitedBytes(inputStream, BackupLimits.MAX_ARCHIVE_BYTES)
-            } ?: return@withContext Result.failure(Exception("Cannot open file stream"))
+            } ?: return@withContext Result.failure(
+                BackupUserException(BackupUserFailure.INPUT_STREAM_UNAVAILABLE)
+            )
 
             if (KardsBackupV2Codec.isV2(encryptedBytes)) {
                 return@withContext try {
@@ -697,15 +709,17 @@ class AndroidBackupManager(
             // Authenticate full AES-GCM tag via doFinal BEFORE parsing ZIP or mutating disk/DB.
             val plainZip = try {
                 decryptBackupArchiveBytes(encryptedBytes, password)
-            } catch (_: AEADBadTagException) {
-                return@withContext Result.failure(Exception("Incorrect backup password or corrupted backup file."))
+            } catch (e: AEADBadTagException) {
+                return@withContext Result.failure(
+                    BackupUserException(BackupUserFailure.INCORRECT_PASSWORD_OR_CORRUPT, e)
+                )
             } finally {
                 encryptedBytes.fill(0)
             }
 
             val decoded = try {
-                require(plainZip.size <= BackupLimits.MAX_TOTAL_UNCOMPRESSED_BYTES) {
-                    "Backup archive exceeds the maximum allowed size."
+                if (plainZip.size > BackupLimits.MAX_TOTAL_UNCOMPRESSED_BYTES) {
+                    throw BackupUserException(BackupUserFailure.ARCHIVE_TOO_LARGE)
                 }
                 decodeV1ZipPayload(plainZip, json)
             } finally {
@@ -731,8 +745,10 @@ class AndroidBackupManager(
     internal suspend fun importBackupV2(encryptedBytes: ByteArray, password: String): Result<Set<String>> {
         val decoded = try {
             KardsBackupV2Codec.decodeInMemory(encryptedBytes, password)
-        } catch (_: AEADBadTagException) {
-            return Result.failure(Exception("Incorrect backup password or corrupted backup file."))
+        } catch (e: AEADBadTagException) {
+            return Result.failure(
+                BackupUserException(BackupUserFailure.INCORRECT_PASSWORD_OR_CORRUPT, e)
+            )
         } catch (e: Exception) {
             return Result.failure(e)
         }
@@ -832,11 +848,10 @@ class AndroidBackupManager(
         val records = data.documentRecords
             .filterNot { it.id.startsWith("legacy:") }
             .onEach { record ->
-                require(record.packId in installedPackIds) {
-                    "Backup contains an unknown region pack."
+                if (record.packId !in installedPackIds) {
+                    throw BackupUserException(BackupUserFailure.UNKNOWN_REGION_PACK)
                 }
-                val parts = record.qualifiedTypeId.split(':')
-                require(parts.size == 2 && parts[0] == record.packId && parts[1].isNotBlank()) {
+                require(isValidRecordTypeForPack(record)) {
                     "Backup contains an invalid document type reference."
                 }
                 validateImportedRecordPayloads(record)
@@ -922,69 +937,29 @@ class AndroidBackupManager(
     }
 
     private suspend fun replaceLegacyTables(data: BackupData) {
-        // Aadhar
-        with(container.aadharCardRepository) {
-            allAadharCards.first().forEach { delete(it) }
-            data.aadharCards.forEach { insert(it) }
-        }
-        with(container.customCardRepository) {
-            getAllCustomCards().first().forEach { deleteCustomCard(it) }
-            data.customCards.forEach { insertCustomCard(it) }
-        }
-        // Financial
-        with(container.financialRepository) {
-            allAccounts.first().forEach { deleteAccount(it) }
-            data.financialAccounts.forEach { insertAccount(it) }
-        }
-        // Gift
-        with(container.giftCardRepository) {
-            getAllGiftCards().first().forEach { deleteGiftCard(it) }
-            data.giftCards.forEach { insertGiftCard(it) }
-        }
-        // Green
-        with(container.greenCardRepository) {
-            allGreenCards.first().forEach { delete(it) }
-            data.greenCards.forEach { insert(it) }
-        }
-        // Identity
-        with(container.identityRepository) {
-            allDocuments.first().forEach { deleteDocument(it) }
-            data.identityDocuments.forEach { insertDocument(it) }
-        }
-        // Insurance
-        with(container.insuranceCardRepository) {
-            allInsuranceCards.first().forEach { delete(it) }
-            data.insuranceCards.forEach { insert(it) }
-        }
-        // PAN
-        with(container.panCardRepository) {
-            allPanCards.first().forEach { delete(it) }
-            data.panCards.forEach { insert(it) }
-        }
-        // Passport
-        with(container.passportRepository) {
-            allPassports.first().forEach { delete(it) }
-            data.passports.forEach { insert(it) }
-        }
-        // Reward
-        with(container.rewardCardRepository) {
-            getAllRewardCards().first().forEach { deleteRewardCard(it) }
-            data.rewardCards.forEach { insertRewardCard(it) }
-        }
+        container.clearLegacyTables()
+        data.aadharCards.forEach { container.aadharCardRepository.insert(it) }
+        data.customCards.forEach { container.customCardRepository.insertCustomCard(it) }
+        data.financialAccounts.forEach { container.financialRepository.insertAccount(it) }
+        data.giftCards.forEach { container.giftCardRepository.insertGiftCard(it) }
+        data.greenCards.forEach { container.greenCardRepository.insert(it) }
+        data.identityDocuments.forEach { container.identityRepository.insertDocument(it) }
+        data.insuranceCards.forEach { container.insuranceCardRepository.insert(it) }
+        data.panCards.forEach { container.panCardRepository.insert(it) }
+        data.passports.forEach { container.passportRepository.insert(it) }
+        data.rewardCards.forEach { container.rewardCardRepository.insertRewardCard(it) }
     }
 
     private suspend fun restoreVaultState(data: BackupData) {
-        // Replace the unified document index before migration recreates legacy mirrors.
+        // Imported v1 backups are migrated to new-format DocumentRecords; no legacy rows are restored.
+        val records = migrateLegacyBackupToDocumentRecords(data)
         container.documentRecordRepository.observeAll().first().forEach { existing ->
             container.documentRecordRepository.deleteById(existing.id)
         }
         ExpiryIndexStore(context).clear()
-        replaceLegacyTables(data)
-        container.organizationRepository.replaceAssignments(validOrganizationAssignments(data))
-        // Keep the unified document_records index in sync with restored legacy rows so
-        // ViewDocumentRoute can resolve `legacy:<kind>:<id>` routes immediately.
-        container.legacyDocumentMigrationManager.performMigrationLocked()
-        data.documentRecords.forEach { record ->
+        replaceLegacyTables(BackupData(timestamp = data.timestamp))
+        container.organizationRepository.replaceAssignments(emptyList())
+        records.forEach { record ->
             container.documentRecordRepository.upsert(record)
             syncZeroPiiExpiryIndex(record)
         }
@@ -1012,24 +987,6 @@ class AndroidBackupManager(
                 }
                 throw e
             }
-        }
-    }
-
-    private fun validOrganizationAssignments(data: BackupData): List<OrganizationAssignment> {
-        val itemIdsByType: Map<String, Set<Int>> = mapOf(
-            "financial" to data.financialAccounts.mapTo(mutableSetOf()) { it.id },
-            "customcard" to data.customCards.mapTo(mutableSetOf()) { it.id },
-            "identity" to data.identityDocuments.mapTo(mutableSetOf()) { it.id },
-            "passport" to data.passports.mapTo(mutableSetOf()) { it.id },
-            "greencard" to data.greenCards.mapTo(mutableSetOf()) { it.id },
-            "aadhar" to data.aadharCards.mapTo(mutableSetOf()) { it.id },
-            "giftcard" to data.giftCards.mapTo(mutableSetOf()) { it.id },
-            "pancard" to data.panCards.mapTo(mutableSetOf()) { it.id },
-            "rewards" to data.rewardCards.mapTo(mutableSetOf()) { it.id },
-            "insurance" to data.insuranceCards.mapTo(mutableSetOf()) { it.id }
-        )
-        return data.organizationAssignments.filter { assignment ->
-            assignment.itemId > 0 && assignment.itemId in itemIdsByType[assignment.itemType].orEmpty()
         }
     }
 

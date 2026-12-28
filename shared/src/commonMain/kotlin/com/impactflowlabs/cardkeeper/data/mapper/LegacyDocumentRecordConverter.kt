@@ -4,6 +4,7 @@ import com.impactflowlabs.cardkeeper.data.entity.AadharCard
 import com.impactflowlabs.cardkeeper.data.entity.AccountType
 import com.impactflowlabs.cardkeeper.data.entity.CustomCard
 import com.impactflowlabs.cardkeeper.data.entity.CustomCardCategories
+import com.impactflowlabs.cardkeeper.data.entity.DocumentType
 import com.impactflowlabs.cardkeeper.data.entity.FinancialAccount
 import com.impactflowlabs.cardkeeper.data.entity.GiftCard
 import com.impactflowlabs.cardkeeper.data.entity.GreenCard
@@ -48,6 +49,11 @@ object LegacyDocumentRecordConverter {
                 "linked_phone_number" to account.linkedPhoneNumber,
                 "customer_service_number" to account.lostCardContactNumber,
                 "bank_web_url" to account.bankWebUrl,
+                "pin_hint" to account.pinHint,
+                "bank_brand_color" to account.bankBrandColor?.toString(),
+                "statement_date" to account.statementDate?.toString(),
+                "color_theme" to account.colorTheme?.toString(),
+                "legacy_account_type" to account.type.name,
                 "notes" to account.notes
             )
         )
@@ -62,6 +68,7 @@ object LegacyDocumentRecordConverter {
             barcodeFormat = account.barcodeFormat?.toString(),
             frontImageRef = account.frontImagePath,
             backImageRef = account.backImagePath,
+            extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(listOfNotNull(account.logoImagePath)),
             createdAt = timestampMs,
             updatedAt = timestampMs
         )
@@ -86,7 +93,11 @@ object LegacyDocumentRecordConverter {
                 "reference_id" to card.referenceId,
                 "enrollment_number" to card.enrollmentNumber,
                 "mobile" to card.mobile,
-                "email" to card.email
+                "email" to card.email,
+                "photo_base64" to card.photoBase64,
+                "qr_timestamp" to card.timestamp,
+                "digital_signature" to card.digitalSignature,
+                "certificate_id" to card.certificateId
             )
         ),
         barcodePayload = card.qrData,
@@ -187,36 +198,92 @@ object LegacyDocumentRecordConverter {
         )
     }
 
-    fun fromIdentityDocument(doc: IdentityDocument, timestampMs: Long): DocumentRecord = DocumentRecord(
-        id = "legacy:identity:${doc.id}",
-        qualifiedTypeId = "us:drivers_license",
-        packId = "us",
-        category = "identity",
-        displayTitle = doc.holderName.ifBlank { doc.type.name.replace('_', ' ') },
-        fieldsJson = DocumentRecord.encodeFields(
-            mapOf(
-                "doc_number" to doc.docNumber,
-                "holder_name" to doc.holderName,
-                "country" to doc.country,
-                "state" to doc.state,
-                "address" to doc.address,
-                "dob" to doc.dob,
-                "issue_date" to doc.issueDate,
-                "expiry_date" to doc.expiryDate,
-                "issuing_authority" to doc.issuingAuthority,
-                "sex" to doc.sex,
-                "eye_color" to doc.eyeColor,
-                "height" to doc.height,
-                "license_class" to doc.licenseClass,
-                "restrictions" to doc.restrictions,
-                "endorsements" to doc.endorsements
-            )
-        ),
-        frontImageRef = doc.frontImagePath,
-        backImageRef = doc.backImagePath,
-        createdAt = timestampMs,
-        updatedAt = timestampMs
-    )
+    fun packIdForIdentityDocument(doc: IdentityDocument): String {
+        val country = doc.country.trim().uppercase()
+        val isIndia = country in setOf("IN", "IND", "INDIA")
+        return when (doc.type) {
+            DocumentType.PASSPORT -> "global"
+            DocumentType.GREEN_CARD, DocumentType.SSN -> "us"
+            DocumentType.AADHAR, DocumentType.PAN, DocumentType.VOTER_ID -> "in"
+            DocumentType.DRIVER_LICENSE, DocumentType.OTHER -> if (isIndia) "in" else "us"
+        }
+    }
+
+    fun fromIdentityDocument(doc: IdentityDocument, timestampMs: Long): DocumentRecord {
+        val country = doc.country.trim().uppercase()
+        val isIndia = country in setOf("IN", "IND", "INDIA")
+        val packId = packIdForIdentityDocument(doc)
+        val (typeId, category) = when (doc.type) {
+            DocumentType.PASSPORT -> "passport" to "travel"
+            DocumentType.GREEN_CARD -> "green_card" to "travel"
+            DocumentType.AADHAR -> "aadhaar" to "identity"
+            DocumentType.PAN -> "pan" to "identity"
+            DocumentType.DRIVER_LICENSE ->
+                if (packId == "in") "driving_license" to "identity"
+                else "drivers_license" to "identity"
+            DocumentType.SSN -> "ssn" to "identity"
+            DocumentType.VOTER_ID -> "voter_id" to "identity"
+            DocumentType.OTHER ->
+                if (packId == "in") "driving_license" to "identity"
+                else "drivers_license" to "identity"
+        }
+        val nameParts = doc.holderName.trim().split(Regex("\\s+"), limit = 2)
+        val fields = buildMap<String, String?> {
+            put("doc_number", doc.docNumber)
+            put("holder_name", doc.holderName)
+            put("country", doc.country)
+            put("state", doc.state)
+            put("address", doc.address)
+            put("dob", doc.dob)
+            put("issue_date", doc.issueDate)
+            put("expiry_date", doc.expiryDate)
+            put("issuing_authority", doc.issuingAuthority)
+            put("sex", doc.sex)
+            put("eye_color", doc.eyeColor)
+            put("height", doc.height)
+            put("license_class", doc.licenseClass)
+            put("restrictions", doc.restrictions)
+            put("endorsements", doc.endorsements)
+            put("metadata", doc.metadata)
+            put("legacy_document_type", doc.type.name)
+            when (doc.type) {
+                DocumentType.PASSPORT -> {
+                    put("passport_number", doc.docNumber)
+                    put("country_code", doc.country)
+                    put("date_of_issue", doc.issueDate)
+                    put("date_of_expiry", doc.expiryDate)
+                    put("authority", doc.issuingAuthority)
+                }
+                DocumentType.GREEN_CARD -> put("uscis_number", doc.docNumber)
+                DocumentType.AADHAR -> put("masked_aadhaar_number", doc.docNumber)
+                DocumentType.PAN -> put("pan_number", doc.docNumber)
+                DocumentType.DRIVER_LICENSE -> if (isIndia) put("dl_number", doc.docNumber)
+                DocumentType.SSN -> {
+                    put("ssn_number", doc.docNumber)
+                    put("date_of_issue", doc.issueDate)
+                    put("firstname", nameParts.getOrNull(0))
+                    put("lastname", nameParts.getOrNull(1))
+                }
+                DocumentType.VOTER_ID -> {
+                    put("epic_number", doc.docNumber)
+                    put("gender", doc.sex)
+                }
+                DocumentType.OTHER -> Unit
+            }
+        }
+        return DocumentRecord(
+            id = "legacy:identity:${doc.id}",
+            qualifiedTypeId = "$packId:$typeId",
+            packId = packId,
+            category = category,
+            displayTitle = doc.holderName.ifBlank { doc.type.name.replace('_', ' ') },
+            fieldsJson = DocumentRecord.encodeFields(fields),
+            frontImageRef = doc.frontImagePath,
+            backImageRef = doc.backImagePath,
+            createdAt = timestampMs,
+            updatedAt = timestampMs
+        )
+    }
 
     fun fromInsuranceCard(card: InsuranceCard, timestampMs: Long): DocumentRecord = DocumentRecord(
         id = "legacy:insurance:${card.id}",
@@ -235,6 +302,8 @@ object LegacyDocumentRecordConverter {
                 "expiry_date" to card.expiryDate,
                 "website" to card.website,
                 "customer_service_number" to card.customerServiceNumber,
+                "insurance_type" to card.type.name,
+                "color_theme" to card.colorTheme?.toString(),
                 "notes" to card.notes
             )
         ),
@@ -255,6 +324,8 @@ object LegacyDocumentRecordConverter {
                 "provider_name" to card.providerName,
                 "card_number" to card.cardNumber,
                 "pin" to card.pin,
+                "barcode_value" to card.barcode,
+                "qr_code" to card.qrCode,
                 "notes" to card.notes
             )
         ),
@@ -263,6 +334,7 @@ object LegacyDocumentRecordConverter {
             ?: if (card.barcode.isNullOrBlank() && !card.qrCode.isNullOrBlank()) QR_CODE_FORMAT else null,
         frontImageRef = card.frontImagePath,
         backImageRef = card.backImagePath,
+        extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(listOfNotNull(card.logoImagePath)),
         createdAt = timestampMs,
         updatedAt = timestampMs
     )
@@ -278,6 +350,7 @@ object LegacyDocumentRecordConverter {
                 "name" to card.name,
                 "barcode_value" to card.barcode,
                 "linked_phone_number" to card.linkedPhoneNumber,
+                "legacy_account_type" to card.type.name,
                 "notes" to card.notes
             )
         ),
@@ -285,6 +358,7 @@ object LegacyDocumentRecordConverter {
         barcodeFormat = card.barcodeFormat?.toString(),
         frontImageRef = card.frontImagePath,
         backImageRef = card.backImagePath,
+        extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(listOfNotNull(card.logoImagePath)),
         createdAt = timestampMs,
         updatedAt = timestampMs
     )
@@ -303,6 +377,8 @@ object LegacyDocumentRecordConverter {
                 "name" to card.name,
                 "expiry_date" to card.expiryDate,
                 "contact_number" to card.contactNumber,
+                "barcode_value" to card.barcode,
+                "qr_code" to card.qrCode,
                 "notes" to card.notes
             )
         ),
@@ -311,7 +387,9 @@ object LegacyDocumentRecordConverter {
             ?: if (card.barcode.isNullOrBlank() && !card.qrCode.isNullOrBlank()) QR_CODE_FORMAT else null,
         frontImageRef = card.frontImagePath,
         backImageRef = card.backImagePath,
-        extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(card.extraImagePaths),
+        extraImageRefsJson = DocumentRecord.encodeExtraImageRefs(
+            listOfNotNull(card.logoImagePath) + card.extraImagePaths
+        ),
         createdAt = timestampMs,
         updatedAt = timestampMs
     )

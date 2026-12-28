@@ -2,6 +2,7 @@ package com.impactflowlabs.cardkeeper.util
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import com.impactflowlabs.cardkeeper.BuildConfig
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
 import com.google.zxing.common.BitMatrix
@@ -26,7 +27,9 @@ object QrCodeUtils {
             }
             bitmap
         } catch (e: Exception) {
-            e.printStackTrace()
+            if (BuildConfig.DEBUG) {
+                android.util.Log.w("QrCodeUtils", "QR generation failed: ${e.javaClass.simpleName}")
+            }
             null
         }
     }

@@ -9,152 +9,78 @@ import org.junit.jupiter.api.Test
 class AddItemSheetTest {
 
     @Test
-    fun `addSheetGroups returns the 6 expected groups in order`() {
+    fun `addSheetGroups always includes a dynamic custom card tile`() {
         val groups = addSheetGroups()
+
+        assertThat(groups.map { it.title }).containsExactly("Custom Card").inOrder()
+        val items = groups.single().items
+        assertThat(items).hasSize(1)
+        assertThat(items.single().qualifiedTypeId).isEqualTo("custom:card")
+        assertThat(items.single().label).isEqualTo("Custom Card")
+    }
+
+    @Test
+    fun `addSheetGroups groups schema-driven pack types by category with custom card last`() {
+        val packTypes = listOf(
+            resolvedType("in", "aadhaar", "identity", "Aadhaar Card"),
+            resolvedType("global", "credit_card", "finance", "Credit Card"),
+            resolvedType("global", "passport", "travel", "Passport"),
+            resolvedType("us", "health_insurance", "finance", "Health Insurance"),
+            resolvedType("global", "gift_card", "rewards", "Gift Card")
+        )
+
+        val groups = addSheetGroups(packDocumentTypes = packTypes)
+
         assertThat(groups.map { it.title }).containsExactly(
             "Finance",
             "Identity",
             "Travel",
-            "Health & Insurance",
             "Gift & Rewards",
             "Custom Card"
         ).inOrder()
-    }
-
-    @Test
-    fun `addSheetGroups covers all 11 category and type mappings with unique types and non-empty labels`() {
-        val allItems = addSheetGroups().flatMap { it.items }
-
-        assertThat(allItems).hasSize(11)
-        assertThat(allItems.map { it.type }).containsNoDuplicates()
+        val allItems = groups.flatMap { it.items }
+        assertThat(allItems).hasSize(6)
+        assertThat(allItems.map { it.qualifiedTypeId }).containsNoDuplicates()
         allItems.forEach { item ->
             assertThat(item.label.trim()).isNotEmpty()
             assertThat(item.icon).isNotEqualTo(Icons.Filled.Face)
         }
-
-        val mappings = allItems.map { it.category to it.type }
-        assertThat(mappings).containsExactly(
-            0 to "CREDIT_CARD",
-            0 to "BANK_ACCOUNT",
-            1 to "DRIVER_LICENSE",
-            2 to "PASSPORT",
-            4 to "GREEN_CARD",
-            5 to "AADHAR",
-            7 to "PAN",
-            8 to "INSURANCE",
-            3 to "REWARDS_CARD",
-            6 to "GIFT_CARD",
-            9 to "CUSTOM_CARD"
-        )
+        assertThat(groups.first { it.title == "Finance" }.items.map { it.qualifiedTypeId })
+            .containsExactly("global:credit_card", "us:health_insurance")
+        assertThat(allItems.last().qualifiedTypeId).isEqualTo("custom:card")
     }
 
     @Test
-    fun `addSheetGroups covers all 10 form categories 0 through 9`() {
-        val categories = addSheetGroups()
-            .flatMap { it.items }
-            .map { it.category }
-            .toSet()
-
-        assertThat(categories).containsExactlyElementsIn((0..9).toSet())
-    }
-
-    @Test
-    fun `addSheetGroups with global only hides regional items and empty groups`() {
-        val groups = addSheetGroups(setOf("global"))
-        assertThat(groups.map { it.title }).containsExactly(
-            "Finance",
-            "Travel",
-            "Gift & Rewards",
-            "Custom Card"
-        ).inOrder()
-        assertThat(groups.flatMap { it.items }.map { it.type }).containsExactly(
-            "CREDIT_CARD",
-            "BANK_ACCOUNT",
-            "PASSPORT",
-            "REWARDS_CARD",
-            "GIFT_CARD",
-            "CUSTOM_CARD"
-        )
-    }
-
-    @Test
-    fun `addSheetGroups with emptySet still enforces global pack`() {
-        val types = addSheetGroups(emptySet()).flatMap { it.items }.map { it.type }
-        assertThat(types).containsExactly(
-            "CREDIT_CARD",
-            "BANK_ACCOUNT",
-            "PASSPORT",
-            "REWARDS_CARD",
-            "GIFT_CARD",
-            "CUSTOM_CARD"
-        )
-    }
-
-    @Test
-    fun `addSheetGroups with india pack includes driver license aadhaar and pan only`() {
-        val groups = addSheetGroups(setOf("global", "in"))
-        assertThat(groups.map { it.title }).doesNotContain("Health & Insurance")
-        assertThat(groups.flatMap { it.items }.map { it.type }).containsExactly(
-            "CREDIT_CARD",
-            "BANK_ACCOUNT",
-            "DRIVER_LICENSE",
-            "PASSPORT",
-            "AADHAR",
-            "PAN",
-            "REWARDS_CARD",
-            "GIFT_CARD",
-            "CUSTOM_CARD"
-        )
-    }
-
-    @Test
-    fun `addSheetGroups with us pack includes driver license green card and insurance`() {
-        val groups = addSheetGroups(setOf("global", "us"))
-        assertThat(groups.map { it.title }).contains("Health & Insurance")
-        assertThat(groups.flatMap { it.items }.map { it.type }).containsExactly(
-            "CREDIT_CARD",
-            "BANK_ACCOUNT",
-            "DRIVER_LICENSE",
-            "PASSPORT",
-            "GREEN_CARD",
-            "INSURANCE",
-            "REWARDS_CARD",
-            "GIFT_CARD",
-            "CUSTOM_CARD"
-        )
-    }
-
-    @Test
-    fun `addSheetGroups appends non-legacy region pack types without duplicating legacy tiles`() {
+    fun `addSheetGroups hides disabled region pack types and enforces global`() {
         val packTypes = listOf(
             resolvedType("global", "credit_card", "finance", "Credit Card"),
-            resolvedType("in", "driving_license", "identity", "Driving License"),
+            resolvedType("in", "aadhaar", "identity", "Aadhaar Card"),
             resolvedType("us", "ssn", "identity", "Social Security Number"),
-            resolvedType("us", "global_entry", "travel", "Global Entry"),
-            resolvedType("us", "wholesale_club", "rewards", "Wholesale Club"),
             resolvedType("de", "personalausweis", "identity", "Personalausweis")
         )
 
-        val usGroups = addSheetGroups(setOf("global", "us"), packDocumentTypes = packTypes)
-        val identityItems = usGroups.first { it.title == "Identity" }.items
-        assertThat(identityItems.map { it.label }).containsExactly(
-            "Driver License",
-            "Social Security Number"
+        val globalOnly = addSheetGroups(setOf("global"), packDocumentTypes = packTypes)
+        assertThat(globalOnly.flatMap { it.items }.map { it.qualifiedTypeId })
+            .containsExactly("global:credit_card", "custom:card").inOrder()
+
+        val emptyPackSelection = addSheetGroups(emptySet(), packDocumentTypes = packTypes)
+        assertThat(emptyPackSelection.flatMap { it.items }.map { it.qualifiedTypeId })
+            .containsExactly("global:credit_card", "custom:card").inOrder()
+
+        val usEnabled = addSheetGroups(setOf("global", "us"), packDocumentTypes = packTypes)
+        assertThat(usEnabled.flatMap { it.items }.map { it.qualifiedTypeId })
+            .containsExactly("global:credit_card", "us:ssn", "custom:card").inOrder()
+    }
+
+    @Test
+    fun `addSheetGroups deduplicates repeated qualified type ids`() {
+        val creditCard = resolvedType("global", "credit_card", "finance", "Credit Card")
+        val groups = addSheetGroups(
+            packDocumentTypes = listOf(creditCard, creditCard)
         )
-        assertThat(identityItems.first { it.label == "Social Security Number" }.qualifiedTypeId)
-            .isEqualTo("us:ssn")
 
-        val travelItems = usGroups.first { it.title == "Travel" }.items
-        assertThat(travelItems.map { it.qualifiedTypeId }).contains("us:global_entry")
-
-        val rewardsItems = usGroups.first { it.title == "Gift & Rewards" }.items
-        assertThat(rewardsItems.map { it.qualifiedTypeId }).contains("us:wholesale_club")
-
-        // Disabled packs and duplicate legacy types must stay hidden
-        val allTypes = usGroups.flatMap { it.items }.mapNotNull { it.qualifiedTypeId }
-        assertThat(allTypes).doesNotContain("global:credit_card")
-        assertThat(allTypes).doesNotContain("in:driving_license")
-        assertThat(allTypes).doesNotContain("de:personalausweis")
+        assertThat(groups.flatMap { it.items }.map { it.qualifiedTypeId })
+            .containsExactly("global:credit_card", "custom:card").inOrder()
     }
 
     private fun resolvedType(

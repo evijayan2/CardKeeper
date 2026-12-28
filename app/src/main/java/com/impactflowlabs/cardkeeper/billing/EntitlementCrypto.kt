@@ -24,6 +24,10 @@ object EntitlementCrypto {
     private const val GCM_TAG_BITS = 128
     private const val GCM_IV_BYTES = 12
     private const val GCM_TAG_BYTES = GCM_TAG_BITS / 8
+    private const val AES_KEY_BYTES = 32
+
+    // SecureRandom is thread-safe; reuse one instance instead of allocating per seal().
+    private val secureRandom = SecureRandom()
 
     /**
      * Derives a 256-bit cache key from [vmk]: `HMAC-SHA256(key = vmk, data = domain)`.
@@ -41,7 +45,8 @@ object EntitlementCrypto {
      * or `null` when encryption fails.
      */
     fun seal(plaintext: ByteArray, key: ByteArray): String? = try {
-        val iv = ByteArray(GCM_IV_BYTES).also { SecureRandom().nextBytes(it) }
+        require(key.size == AES_KEY_BYTES) { "AES-256 key must be 32 bytes" }
+        val iv = ByteArray(GCM_IV_BYTES).also { secureRandom.nextBytes(it) }
         val cipher = Cipher.getInstance(CIPHER_TRANSFORMATION)
         cipher.init(
             Cipher.ENCRYPT_MODE,
@@ -58,6 +63,7 @@ object EntitlementCrypto {
      * tampered with, or sealed under a different key.
      */
     fun open(sealedBase64: String, key: ByteArray): ByteArray? = try {
+        require(key.size == AES_KEY_BYTES) { "AES-256 key must be 32 bytes" }
         val blob = Base64.getDecoder().decode(sealedBase64)
         if (blob.size <= GCM_IV_BYTES + GCM_TAG_BYTES) {
             null

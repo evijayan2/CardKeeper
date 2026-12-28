@@ -2,14 +2,22 @@ package com.impactflowlabs.cardkeeper.ui.document
 
 import com.google.common.truth.Truth.assertThat
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+import com.impactflowlabs.cardkeeper.monetization.EntitlementPolicy
+import com.impactflowlabs.cardkeeper.monetization.FeatureGate
+import com.impactflowlabs.cardkeeper.monetization.SaveOutcome
 import com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition
 import com.impactflowlabs.cardkeeper.pack.DocumentTypeDefinition
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.util.VaultWriteLock
+import com.impactflowlabs.cardkeeper.util.deleteUnreferencedImages
+import com.impactflowlabs.cardkeeper.util.isExpiryDateFieldKey
 import com.impactflowlabs.cardkeeper.util.purgeRecordImages
+import com.impactflowlabs.cardkeeper.util.referencedImageKeys
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -37,6 +45,75 @@ class DynamicDocumentWiringTest {
             effectiveSupportedScans = definition.supportedScans,
             isDegraded = false
         )
+    }
+
+    private class ToggleCardGate(initialCanAdd: Boolean) : FeatureGate {
+        var canAdd = initialCanAdd
+        override val isPro: StateFlow<Boolean> = MutableStateFlow(false)
+        override suspend fun canAddCard(): Boolean = canAdd
+        override fun canEnableRegionPack(currentEnabledPackIds: Set<String>, packId: String): Boolean =
+            EntitlementPolicy.canEnableRegionPack(false, currentEnabledPackIds, packId)
+        override fun canUseSelectivePdfExport(): Boolean = false
+        override fun canExportRegions(selectedPackIds: Set<String>): Boolean = selectedPackIds.size <= 1
+        override fun canCreateCustomTemplate(currentTemplateCount: Int): Boolean = currentTemplateCount < 3
+        override fun canUseFamilyProfiles(existingProfileCount: Int): Boolean = existingProfileCount < 1
+    }
+
+    @Test
+    fun `standalone dynamic save gate blocks new records and always allows edits`() = runBlocking {
+        val gate = ToggleCardGate(initialCanAdd = false)
+        var saves = 0
+
+        val blocked = saveDynamicDocumentGated(isNewRecord = true, featureGate = gate) { saves++ }
+        assertThat(blocked).isEqualTo(SaveOutcome.PRO_REQUIRED)
+        assertThat(saves).isEqualTo(0)
+
+        gate.canAdd = true
+        val saved = saveDynamicDocumentGated(isNewRecord = true, featureGate = gate) { saves++ }
+        assertThat(saved).isEqualTo(SaveOutcome.SAVED)
+        assertThat(saves).isEqualTo(1)
+
+        gate.canAdd = false
+        val edited = saveDynamicDocumentGated(isNewRecord = false, featureGate = gate) { saves++ }
+        assertThat(edited).isEqualTo(SaveOutcome.SAVED)
+        assertThat(saves).isEqualTo(2)
+    }
+
+    @Test
+    fun `resolveSavedDynamicCategory normalizes new custom cards and preserves missing edit category`() {
+        val existingRewards = DocumentRecord(
+            id = "doc:custom-1",
+            qualifiedTypeId = "custom:card",
+            packId = "global",
+            category = "rewards",
+            displayTitle = "Custom Card",
+            fieldsJson = "{}",
+            createdAt = 1L,
+            updatedAt = 1L
+        )
+
+        assertThat(resolveSavedDynamicCategory("custom:card", "finance", emptyMap(), null))
+            .isEqualTo("finance")
+        assertThat(resolveSavedDynamicCategory("custom:card", "finance", mapOf("category" to "Identity"), null))
+            .isEqualTo("identity")
+        assertThat(resolveSavedDynamicCategory("custom:card", "finance", emptyMap(), existingRewards))
+            .isEqualTo("rewards")
+        assertThat(
+            resolveSavedDynamicCategory(
+                "custom:card",
+                "finance",
+                mapOf("category" to "Travel"),
+                existingRewards
+            )
+        ).isEqualTo("travel")
+        assertThat(
+            resolveSavedDynamicCategory(
+                "global:credit_card",
+                "finance",
+                mapOf("category" to "Identity"),
+                null
+            )
+        ).isEqualTo("finance")
     }
 
     @Test
@@ -90,7 +167,7 @@ class DynamicDocumentWiringTest {
                     isDegraded = false
                 )
                 definition.fields
-                    .filter { it.inputType == "date" && isExpiryFieldKey(it.key) }
+                    .filter { it.inputType == "date" && isExpiryDateFieldKey(it.key) }
                     .forEach { field ->
                         expiryFields.add("${resolved.qualifiedTypeId}:${field.key}")
                         val epoch = extractExpiryEpochMs(resolved, mapOf(field.key to "2030-05-15"))
@@ -392,6 +469,50 @@ class DynamicDocumentWiringTest {
             assertThat(back.exists()).isFalse()
             assertThat(extra1.exists()).isFalse()
             assertThat(extra2.exists()).isFalse()
+            assertThat(shared.exists()).isTrue()
+            assertThat(nested.exists()).isTrue()
+            assertThat(outside.exists()).isTrue()
+        } finally {
+            tempDir.deleteRecursively()
+            outsideDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `deleteUnreferencedImages deletes only owned unreferenced files and counts them`() {
+        val tempDir = File(System.getProperty("java.io.tmpdir"), "delete-unreferenced-${System.nanoTime()}").apply { mkdirs() }
+        val outsideDir = File(System.getProperty("java.io.tmpdir"), "delete-unreferenced-outside-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            val orphan = File(tempDir, "orphan.enc").apply { writeBytes(byteArrayOf(1)) }
+            val shared = File(tempDir, "shared.enc").apply { writeBytes(byteArrayOf(2)) }
+            val nested = File(tempDir, "nested/extra.enc").apply {
+                parentFile?.mkdirs()
+                writeBytes(byteArrayOf(3))
+            }
+            val outside = File(outsideDir, "outside.enc").apply { writeBytes(byteArrayOf(4)) }
+            val remaining = listOf(
+                DocumentRecord(
+                    id = "doc:2",
+                    qualifiedTypeId = "global:passport",
+                    packId = "global",
+                    category = "travel",
+                    displayTitle = "Passport",
+                    fieldsJson = "{}",
+                    frontImageRef = shared.absolutePath,
+                    createdAt = 1L,
+                    updatedAt = 1L
+                )
+            )
+            val referenced = referencedImageKeys(remaining, tempDir)
+
+            val deletedCount = deleteUnreferencedImages(
+                listOf(orphan.absolutePath, shared.absolutePath, nested.absolutePath, outside.absolutePath),
+                tempDir,
+                referenced
+            )
+
+            assertThat(deletedCount).isEqualTo(1)
+            assertThat(orphan.exists()).isFalse()
             assertThat(shared.exists()).isTrue()
             assertThat(nested.exists()).isTrue()
             assertThat(outside.exists()).isTrue()

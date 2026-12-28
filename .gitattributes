@@ -1,2 +1,4 @@
 # Keep bundled region pack JSONs on LF so detached SHA-256 checksums match across Windows and Linux CI.
 app/src/main/assets/packs/**/*.json text eol=lf
+# Keep shell scripts on LF so the emulator UI test runner works in Linux CI and Unix shells.
+scripts/*.sh text eol=lf

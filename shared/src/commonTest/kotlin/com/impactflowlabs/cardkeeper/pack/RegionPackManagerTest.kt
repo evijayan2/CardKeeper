@@ -1,6 +1,11 @@
 package com.impactflowlabs.cardkeeper.pack
 
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+import com.impactflowlabs.cardkeeper.monetization.EntitlementPolicy
+import com.impactflowlabs.cardkeeper.monetization.FeatureGate
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -18,13 +23,27 @@ class RegionPackManagerTest {
         }
     }
 
+    private class FakeFeatureGate(initialPro: Boolean) : FeatureGate {
+        private val proFlow = MutableStateFlow(initialPro)
+        override val isPro: StateFlow<Boolean> = proFlow
+        override suspend fun canAddCard(): Boolean = true
+        override fun canEnableRegionPack(currentEnabledPackIds: Set<String>, packId: String): Boolean =
+            EntitlementPolicy.canEnableRegionPack(proFlow.value, currentEnabledPackIds, packId)
+        override fun canUseSelectivePdfExport(): Boolean = proFlow.value
+        override fun canExportRegions(selectedPackIds: Set<String>): Boolean =
+            proFlow.value || selectedPackIds.size <= 1
+        override fun canCreateCustomTemplate(currentTemplateCount: Int): Boolean = proFlow.value
+        override fun canUseFamilyProfiles(existingProfileCount: Int): Boolean = proFlow.value
+        fun setPro(value: Boolean) { proFlow.value = value }
+    }
+
     private class FakePurger : PackDisablePurger {
         val purgedRecords = mutableListOf<String>()
         val canceledReminders = mutableListOf<String>()
         val resetHealth = mutableListOf<String>()
-        override fun purgeRecordsAndImages(packId: String) { purgedRecords.add(packId) }
-        override fun cancelExpiryReminders(packId: String) { canceledReminders.add(packId) }
-        override fun resetPackHealth(packId: String) { resetHealth.add(packId) }
+        override suspend fun purgeRecordsAndImages(packId: String) { purgedRecords.add(packId) }
+        override suspend fun cancelExpiryReminders(packId: String) { canceledReminders.add(packId) }
+        override suspend fun resetPackHealth(packId: String) { resetHealth.add(packId) }
     }
 
     private fun sampleRecord(id: String, packId: String, typeId: String) = DocumentRecord(
@@ -48,7 +67,7 @@ class RegionPackManagerTest {
     }
 
     @Test
-    fun `global pack cannot be disabled and empty pack disables immediately`() {
+    fun `global pack cannot be disabled and empty pack disables immediately`() = runTest {
         val prefs = FakePreferences(setOf("global", "in", "us"))
         val purger = FakePurger()
         val manager = RegionPackManager(prefs, purger) { emptyList() }
@@ -62,7 +81,7 @@ class RegionPackManagerTest {
     }
 
     @Test
-    fun `non-empty pack requires confirmation and respects backup and biometric guards`() {
+    fun `non-empty pack requires confirmation and respects backup and biometric guards`() = runTest {
         val prefs = FakePreferences(setOf("global", "in"))
         val purger = FakePurger()
         val indiaDocs = listOf(
@@ -94,5 +113,51 @@ class RegionPackManagerTest {
         assertEquals(listOf("in"), purger.purgedRecords)
         assertEquals(listOf("in"), purger.canceledReminders)
         assertEquals(listOf("in"), purger.resetHealth)
+    }
+
+    @Test
+    fun `free user can enable global plus one regional pack and second enable requires Pro`() {
+        val prefs = FakePreferences(setOf("global"))
+        val gate = FakeFeatureGate(initialPro = false)
+        val manager = RegionPackManager(
+            preferences = prefs,
+            purger = FakePurger(),
+            featureGate = gate,
+            recordsByPackProvider = { emptyList() }
+        )
+
+        assertEquals(EnablePackResult.ENABLED, manager.enablePack("in"))
+        assertTrue("in" in manager.enabledPackIds())
+
+        assertEquals(EnablePackResult.PRO_REQUIRED, manager.enablePack("us"))
+        assertFalse("us" in manager.enabledPackIds())
+
+        gate.setPro(true)
+        assertEquals(EnablePackResult.ENABLED, manager.enablePack("us"))
+        assertTrue("us" in manager.enabledPackIds())
+    }
+
+    @Test
+    fun `grandfathered multi-pack user keeps enabled packs and cannot add a third while free`() {
+        val prefs = FakePreferences(setOf("global", "in", "us"))
+        val gate = FakeFeatureGate(initialPro = false)
+        val manager = RegionPackManager(
+            preferences = prefs,
+            purger = FakePurger(),
+            featureGate = gate,
+            recordsByPackProvider = { emptyList() }
+        )
+
+        // Already enabled packs stay enabled and re-enabling is a no-op success.
+        assertEquals(EnablePackResult.ENABLED, manager.enablePack("us"))
+        assertEquals(setOf("global", "in", "us"), manager.enabledPackIds())
+
+        // Adding another region pack is blocked while Free; existing documents are untouched.
+        assertEquals(EnablePackResult.PRO_REQUIRED, manager.enablePack("de"))
+        assertEquals(setOf("global", "in", "us"), manager.enabledPackIds())
+
+        gate.setPro(true)
+        assertEquals(EnablePackResult.ENABLED, manager.enablePack("de"))
+        assertEquals(setOf("global", "in", "us", "de"), manager.enabledPackIds())
     }
 }

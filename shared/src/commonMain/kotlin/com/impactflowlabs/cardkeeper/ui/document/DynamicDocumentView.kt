@@ -76,6 +76,9 @@ private fun formatExtraFieldLabel(key: String): String =
         .filter { it.isNotBlank() }
         .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
 
+/** Migrated payloads kept for lossless storage but not shown as a field in the detail view. */
+private val HIDDEN_PRESERVED_EXTRA_KEYS = setOf("photo_base64")
+
 /**
  * Schema-driven Compose detail renderer honoring `displayOrder`, `cardFaceSlot`,
  * `maskPattern`, `quickCopy`, `cardColorToken`, pack/record region badge,
@@ -103,7 +106,9 @@ fun DynamicDocumentDetailView(
     val declaredKeys = remember(docType) { docType.definition.fields.map { it.key }.toSet() }
     val extraFields = remember(declaredKeys, fieldValues) {
         fieldValues.entries
-            .filter { (key, value) -> key !in declaredKeys && value.isNotBlank() }
+            .filter { (key, value) ->
+                key !in declaredKeys && key !in HIDDEN_PRESERVED_EXTRA_KEYS && value.isNotBlank()
+            }
             .sortedBy { it.key }
             .map { (key, value) ->
                 val sensitive = isSensitiveExtraFieldKey(key)

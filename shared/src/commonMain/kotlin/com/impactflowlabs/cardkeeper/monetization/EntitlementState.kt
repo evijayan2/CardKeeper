@@ -22,3 +22,14 @@ data class EntitlementState(
     val isBusy: Boolean = false,
     val message: String? = null
 )
+
+/**
+ * Price/availability line shared by Settings and the Pro paywall (KARDS-304). Shows the
+ * cached Play price when known, otherwise why buying is unavailable right now.
+ */
+fun EntitlementState.priceLine(): String = when {
+    priceText != null -> "$priceText · one-time purchase"
+    storeAvailable == false -> "Store unavailable"
+    storeAvailable == null -> "Checking Google Play…"
+    else -> "Price unavailable right now"
+}
