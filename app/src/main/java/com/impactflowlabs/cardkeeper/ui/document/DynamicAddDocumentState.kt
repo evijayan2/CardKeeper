@@ -39,4 +39,6 @@ internal class DynamicAddCaptureState(existingRecord: DocumentRecord?) {
     var activeScanField by mutableStateOf<DocumentFieldDefinition?>(null)
     var activeBarcodeFieldKey by mutableStateOf<String?>(null)
     var documentScanner by mutableStateOf<GmsDocumentScanner?>(null)
+    var showNfcScanDialog by mutableStateOf(false)
+    var showNfcDisabledDialog by mutableStateOf(false)
 }

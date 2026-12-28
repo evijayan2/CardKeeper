@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -30,6 +31,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -88,10 +91,15 @@ fun DynamicDocumentForm(
     onOrganizationFolderChange: (String) -> Unit = {},
     organizationTags: String = "",
     onOrganizationTagsChange: (String) -> Unit = {},
-    onScanField: ((DocumentFieldDefinition) -> Unit)? = null
+    onScanField: ((DocumentFieldDefinition) -> Unit)? = null,
+    onScanNfc: (() -> Unit)? = null,
+    nfcSupported: Boolean = true
 ) {
     val platformContext = LocalPlatformContext.current
     val orderedFields = remember(docType) { docType.orderedFields() }
+    val supportsNfc = remember(docType) {
+        docType.definition.supportedScans.any { it.equals("nfc", ignoreCase = true) }
+    }
     val regionTag = remember(docType.countryCode, docType.packId) {
         resolveRegionTag(docType.countryCode.ifBlank { docType.packId })
     }
@@ -141,6 +149,38 @@ fun DynamicDocumentForm(
                     onScanBack = { if (!isScanning) onScanBack() },
                     showBack = docType.definition.hasBackSide
                 )
+
+                if (supportsNfc && onScanNfc != null) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { if (!isScanning) onScanNfc() },
+                            enabled = nfcSupported && !isScanning,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .sizeIn(minHeight = 48.dp)
+                                .testTag("nfc_scan_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Nfc,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Tap Card (NFC)")
+                        }
+                        if (!nfcSupported) {
+                            Text(
+                                text = "NFC not supported on this device",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("nfc_unsupported_hint")
+                            )
+                        }
+                    }
+                }
 
                 if (isScanning) {
                     Row(

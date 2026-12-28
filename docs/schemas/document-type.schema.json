@@ -74,7 +74,8 @@
           "barcode_passthrough",
           "icao_mrz",
           "aadhaar_secure_qr",
-          "aamva_pdf417"
+          "aamva_pdf417",
+          "nfc_emv"
         ]
       },
       "minItems": 1,
@@ -92,7 +93,8 @@
           "photo",
           "qr",
           "barcode",
-          "pdf417"
+          "pdf417",
+          "nfc"
         ]
       },
       "minItems": 1,
