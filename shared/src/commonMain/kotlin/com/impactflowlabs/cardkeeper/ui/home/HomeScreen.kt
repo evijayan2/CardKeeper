@@ -66,6 +66,7 @@ fun HomeScreen(
     navigateToSearch: () -> Unit = {},
     navigateToSettings: () -> Unit = {},
     navigateToDocumentEntry: (qualifiedTypeId: String) -> Unit = {},
+    navigateToScanDocument: () -> Unit = {},
     navigateToDocumentView: (recordId: String) -> Unit = {},
     navigateToDocumentBarcode: (recordId: String) -> Unit = {},
     navigateToDocumentExport: (recordId: String) -> Unit = {},
@@ -360,6 +361,10 @@ fun HomeScreen(
     if (showAddSheet) {
         AddItemSheet(
             onDismiss = { showAddSheet = false },
+            onScanDocument = {
+                showAddSheet = false
+                navigateToScanDocument()
+            },
             onSelectItem = { item ->
                 showAddSheet = false
                 navigateToDocumentEntry(item.qualifiedTypeId)

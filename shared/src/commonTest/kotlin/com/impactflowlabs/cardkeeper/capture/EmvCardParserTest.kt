@@ -83,6 +83,10 @@ class EmvCardParserTest {
         // Placeholder and slash-only cardholder names must return null.
         assertNull(EmvCardParser.parseCardholderName("/".encodeToByteArray()))
         assertNull(EmvCardParser.parseCardholderName("CARDHOLDER".encodeToByteArray()))
+        assertNull(EmvCardParser.parseCardholderName("CARDHOLDER/VISA".encodeToByteArray()))
+        assertNull(EmvCardParser.parseCardholderName("VISA/CARDHOLDER".encodeToByteArray()))
+        assertNull(EmvCardParser.parseCardholderName("VISA CARDHOLDER".encodeToByteArray()))
+        assertNull(EmvCardParser.parseCardholderName("CARD HOLDER/VISA".encodeToByteArray()))
         assertNull(EmvCardParser.parseCardholderName("  VALUED MEMBER  ".encodeToByteArray()))
         assertNull(EmvCardParser.parseExpiryTag5F24(EmvTlvParser.hexToBytes("291301")!!))
     }
@@ -136,6 +140,26 @@ class EmvCardParserTest {
         assertEquals(0, result.totalUpdated)
         assertEquals(0, result.replacedCount)
         assertEquals(0, result.addedCount)
+    }
+
+    @Test
+    fun parseResponsesFallsBackToTrack1Tag56WhenTag5F20Missing() {
+        val track1 = "B${syntheticVisaPan}^DOE/JANE   ^2908201000000".encodeToByteArray()
+        val tag56 = byteArrayOf(0x56, track1.size.toByte()) + track1
+        val parsed = EmvCardParser.parseResponses(listOf(tag56), selectedAidHex = "A0000000041010")
+        assertEquals("JANE DOE", parsed.cardholderName)
+
+        // Malformed, empty, slash-only, and placeholder Track 1 names must return null.
+        assertNull(EmvCardParser.parseTrack1CardholderName("B${syntheticVisaPan}".encodeToByteArray()))
+        assertNull(EmvCardParser.parseTrack1CardholderName("B${syntheticVisaPan}^DOE/JANE".encodeToByteArray()))
+        assertNull(EmvCardParser.parseTrack1CardholderName("B${syntheticVisaPan}^^2908201".encodeToByteArray()))
+        assertNull(EmvCardParser.parseTrack1CardholderName("B${syntheticVisaPan}^  /  ^2908201".encodeToByteArray()))
+        assertNull(EmvCardParser.parseTrack1CardholderName("B${syntheticVisaPan}^CARDHOLDER/VISA^2908201".encodeToByteArray()))
+
+        // Valid 5F20 takes precedence over Track 1 tag 56.
+        val tag5F20 = EmvTlvParser.hexToBytes("5F2009534D4954482F4A4F45")!! // "SMITH/JOE"
+        val withBoth = EmvCardParser.parseResponses(listOf(tag5F20, tag56))
+        assertEquals("JOE SMITH", withBoth.cardholderName)
     }
 
     @Test

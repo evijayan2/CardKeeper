@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 object CardKeeperDestinations {
     const val HOME_ROUTE = "home?tab={tab}"
     const val ADD_DOCUMENT_ROUTE =
-            "add_document?qualifiedTypeId={qualifiedTypeId}&recordId={recordId}"
+            "add_document?qualifiedTypeId={qualifiedTypeId}&recordId={recordId}&autoScan={autoScan}"
     const val VIEW_DOCUMENT_ROUTE =
         "view_document/{recordId}?showBarcode={showBarcode}&showExport={showExport}"
     const val SEARCH_ROUTE = "search"
@@ -90,6 +90,11 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         navigateToDocumentEntry = { qualifiedTypeId ->
                             navController.navigate(
                                 "add_document?qualifiedTypeId=${android.net.Uri.encode(qualifiedTypeId)}"
+                            )
+                        },
+                        navigateToScanDocument = {
+                            navController.navigate(
+                                "add_document?qualifiedTypeId=${android.net.Uri.encode("global:credit_card")}&autoScan=true"
                             )
                         },
                         navigateToDocumentView = { recordId ->
@@ -184,14 +189,20 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         type = NavType.StringType
                         defaultValue = ""
                         nullable = true
+                    },
+                    navArgument("autoScan") {
+                        type = NavType.BoolType
+                        defaultValue = false
                     }
                 )
             ) { backStackEntry ->
                 val qualifiedTypeId = backStackEntry.arguments?.getString("qualifiedTypeId").orEmpty()
                 val recordId = backStackEntry.arguments?.getString("recordId")?.takeIf { it.isNotBlank() }
+                val autoScan = backStackEntry.arguments?.getBoolean("autoScan") == true
                 com.impactflowlabs.cardkeeper.ui.document.DynamicAddDocumentRoute(
                     qualifiedTypeId = qualifiedTypeId,
                     recordId = recordId,
+                    autoScan = autoScan,
                     navigateBack = { savedTab ->
                         if (savedTab != null) {
                             navController.navigate("home?tab=$savedTab") {

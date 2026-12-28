@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +20,9 @@ import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -123,13 +127,14 @@ private fun ResolvedDocumentType.toDynamicAddSheetItem(
 }
 
 /**
- * ModalBottomSheet opened from the Home `+` FAB and empty-state CTAs.
- * Lists schema-driven pack document types plus a Custom Card entry.
+ * 2-step ModalBottomSheet opened from the Home `+` FAB and empty-state CTAs.
+ * Surfaces a primary "Scan Document" CTA and grouped 2-column category sections.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddItemSheet(
     onDismiss: () -> Unit,
+    onScanDocument: () -> Unit,
     onSelectItem: (AddSheetItem) -> Unit,
     modifier: Modifier = Modifier,
     enabledPackIds: Set<String>? = null,
@@ -151,6 +156,29 @@ fun AddItemSheet(
                 .padding(horizontal = 16.dp)
                 .padding(top = 8.dp, bottom = 24.dp)
         ) {
+            Button(
+                onClick = onScanDocument,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .sizeIn(minHeight = 48.dp),
+                shape = RoundedCornerShape(9999.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.secondary,
+                    contentColor = MaterialTheme.colorScheme.onSecondary
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.QrCodeScanner,
+                    contentDescription = "Scan Document",
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Scan Document",
+                    style = MaterialTheme.typography.titleSmall
+                )
+            }
+
             addSheetGroups(enabledPackIds, packDocumentTypes, localeTag).forEach { group ->
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(

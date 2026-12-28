@@ -24,12 +24,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +69,7 @@ import java.util.Locale
 fun DynamicAddDocumentRoute(
     qualifiedTypeId: String,
     recordId: String? = null,
+    autoScan: Boolean = false,
     navigateBack: (savedTabIndex: Int?) -> Unit,
     onRequestProUpgrade: (ProTrigger) -> Unit = {}
 ) {
@@ -173,6 +176,14 @@ fun DynamicAddDocumentRoute(
         imageDirectory = imageDirectory,
         state = state
     )
+
+    var hasAutoLaunchedScan by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(autoScan, docType, recordId) {
+        if (autoScan && recordId.isNullOrBlank() && docType != null && !hasAutoLaunchedScan) {
+            hasAutoLaunchedScan = true
+            capture.launchScan(DynamicCaptureTarget.FRONT)
+        }
+    }
 
     val cleanupSessionImages: () -> Unit = {
         val paths = state.sessionCreatedImages

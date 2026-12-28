@@ -38,8 +38,8 @@ data class NfcMergeResult(
 
 /**
  * Pure Kotlin parser and merge helper for EMV contactless payment cards.
- * - Extracts PAN (`5A` / Track 2 `57`), expiry (`5F24` / Track 2 `57`), cardholder (`5F20`),
- *   and scheme (from AID or BIN range).
+ * - Extracts PAN (`5A` / Track 2 `57`), expiry (`5F24` / Track 2 `57`), cardholder (`5F20` /
+ *   Track 1 `56`), and scheme (from AID or BIN range).
  * - Filters out blank or placeholder EMV cardholder names.
  * - Enforces overwrite-on-read for valid non-blank NFC fields while never overwriting with blank.
  */
@@ -47,6 +47,10 @@ object EmvCardParser {
     private val PLACEHOLDER_NAMES = setOf(
         "CARDHOLDER",
         "CARD HOLDER",
+        "VISA CARDHOLDER",
+        "CARDHOLDER VISA",
+        "VISA CARD HOLDER",
+        "CARD HOLDER VISA",
         "VALUED MEMBER",
         "VALUED CUSTOMER",
         "PREFERRED CUSTOMER",
@@ -91,6 +95,8 @@ object EmvCardParser {
 
         val holder = EmvTlvParser.findFirst(allNodes, "5F20")?.value
             ?.let(::parseCardholderName)
+            ?: EmvTlvParser.findFirst(allNodes, "56")?.value
+                ?.let(::parseTrack1CardholderName)
 
         val appLabel = EmvTlvParser.findFirst(allNodes, "50")?.value
             ?.let(::decodeAsciiClean)
@@ -199,6 +205,23 @@ object EmvCardParser {
      */
     internal fun parseCardholderName(bytes: ByteArray): String? {
         val raw = decodeAsciiClean(bytes) ?: return null
+        return normalizeCardholderName(raw)
+    }
+
+    /**
+     * Extracts the cardholder name from EMV Tag `56` (Track 1 Data:
+     * `B<PAN>^<NAME>^<EXP><SVC>...`), reusing [normalizeCardholderName].
+     */
+    internal fun parseTrack1CardholderName(bytes: ByteArray): String? {
+        val raw = decodeAsciiClean(bytes) ?: return null
+        val firstCaret = raw.indexOf('^')
+        if (firstCaret < 0) return null
+        val secondCaret = raw.indexOf('^', startIndex = firstCaret + 1)
+        if (secondCaret <= firstCaret + 1) return null
+        return normalizeCardholderName(raw.substring(firstCaret + 1, secondCaret))
+    }
+
+    private fun normalizeCardholderName(raw: String): String? {
         val slashTrimmed = raw.trim('/', ' ')
         if (slashTrimmed.isEmpty()) return null
         val normalized = if (slashTrimmed.contains('/')) {
