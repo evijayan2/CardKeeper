@@ -1,92 +1,108 @@
 package com.impactflowlabs.cardkeeper.data.repository
 
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.google.common.truth.Truth.assertThat
+import com.impactflowlabs.cardkeeper.SqlDelightDatabase
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.ui.search.matchesCategoryFilter
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 
+/** KARDS-308 end-to-end FTS5 search checks against an in-memory SQLite database. */
 class SearchRepositoryDynamicTest {
 
-    private fun buildRepository(docs: List<DocumentRecord>): SearchRepository = SearchRepository(
-        documentRecordRepository = mockk {
-            every { observeAll() } returns flowOf(docs)
-        }
+    private fun newDatabase(): Pair<SqlDelightDatabase, DocumentRecordRepository> {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        SqlDelightDatabase.Schema.create(driver)
+        val database = SqlDelightDatabase(driver)
+        return database to DocumentRecordRepository(database.documentRecordQueries, driver)
+    }
+
+    private fun record(
+        id: String,
+        title: String,
+        typeId: String = "global:credit_card",
+        category: String = "finance",
+        fieldsJson: String = "{}",
+        folderName: String? = null,
+        tagsJson: String? = null,
+        profileId: String = "self"
+    ) = DocumentRecord(
+        id = id,
+        profileId = profileId,
+        qualifiedTypeId = typeId,
+        packId = typeId.substringBefore(':'),
+        category = category,
+        displayTitle = title,
+        fieldsJson = fieldsJson,
+        folderName = folderName,
+        tagsJson = tagsJson,
+        createdAt = 1L,
+        updatedAt = 2L
     )
 
     @Test
-    fun `search matches dynamic metadata and decoded tags, skips legacy mirrors, and avoids sensitive fieldsJson`() = runTest {
-        val dynamic = DocumentRecord(
+    fun `search matches metadata, tags, issuer and type text but never sensitive values`() = runTest {
+        val dynamic = record(
             id = "doc:voter-42",
-            qualifiedTypeId = "in:voter_id",
-            packId = "in",
+            title = "Voter ID (Mumbai)",
+            typeId = "in:voter_id",
             category = "identity",
-            displayTitle = "Voter ID (Mumbai)",
             fieldsJson = """{"epic_number":"SECRETXYZ999"}""",
             folderName = "Elections",
-            tagsJson = """["civic"]""",
-            createdAt = 1L,
-            updatedAt = 2L
+            tagsJson = """["civic"]"""
         )
-        val legacyMirror = DocumentRecord(
+        val legacyMirror = record(
             id = "legacy:pan:7",
-            qualifiedTypeId = "in:pan",
-            packId = "in",
-            category = "identity",
-            displayTitle = "Legacy Mirror Mumbai",
-            fieldsJson = "{}",
-            createdAt = 1L,
-            updatedAt = 2L
+            title = "Legacy Mirror Mumbai",
+            typeId = "in:pan",
+            category = "identity"
         )
-        val repo = buildRepository(listOf(dynamic, legacyMirror))
+        val creditCard = record(
+            id = "doc:card-1",
+            title = "Travel Card",
+            fieldsJson = """{"issuer":"Chase","card_number":"4111111111111111"}"""
+        )
+        val repo = SearchRepository(newDatabase().second.apply {
+            upsert(dynamic)
+            upsert(legacyMirror)
+            upsert(creditCard)
+        })
 
         val byTitle = repo.search("Mumbai").first()
-        assertThat(byTitle).hasSize(1)
-        assertThat(byTitle.single().recordId).isEqualTo("doc:voter-42")
+        assertThat(byTitle.map { it.recordId }).containsExactly("doc:voter-42")
         assertThat(byTitle.single().category).isEqualTo("identity")
         assertThat(matchesCategoryFilter(byTitle.single(), "Identity")).isTrue()
         assertThat(matchesCategoryFilter(byTitle.single(), "Finance")).isFalse()
 
-        val byTag = repo.search("civic").first()
-        assertThat(byTag.map { it.recordId }).containsExactly("doc:voter-42")
+        assertThat(repo.search("civic").first().map { it.recordId }).containsExactly("doc:voter-42")
+        assertThat(repo.search("elections").first().map { it.recordId }).containsExactly("doc:voter-42")
+        assertThat(repo.search("aadhar").first()).isEmpty()
+        assertThat(repo.search("chase").first().map { it.recordId }).containsExactly("doc:card-1")
 
-        val byTypeAlias = repo.search("aadhar").first()
-        assertThat(byTypeAlias).isEmpty()
-
-        val byRawJsonSyntax = repo.search("[\"civic\"]").first()
-        assertThat(byRawJsonSyntax).isEmpty()
-
-        val bySensitiveValue = repo.search("SECRETXYZ999").first()
-        assertThat(bySensitiveValue).isEmpty()
+        assertThat(repo.search("SECRETXYZ999").first()).isEmpty()
+        assertThat(repo.search("4111111111111111").first()).isEmpty()
     }
 
     @Test
-    fun `search finds migrated records by type synonyms and normalized type names`() = runTest {
-        val aadhaar = DocumentRecord(
+    fun `search finds type synonyms and normalized type names`() = runTest {
+        val aadhaar = record(
             id = "migrated:aadhaar:4",
-            qualifiedTypeId = "in:aadhaar",
-            packId = "in",
-            category = "identity",
-            displayTitle = "Asha",
-            fieldsJson = "{}",
-            createdAt = 1L,
-            updatedAt = 1L
+            title = "Asha",
+            typeId = "in:aadhaar",
+            category = "identity"
         )
-        val globalEntry = DocumentRecord(
+        val globalEntry = record(
             id = "doc:ge-1",
-            qualifiedTypeId = "us:global_entry",
-            packId = "us",
-            category = "travel",
-            displayTitle = "Global Entry",
-            fieldsJson = "{}",
-            createdAt = 1L,
-            updatedAt = 1L
+            title = "Global Entry",
+            typeId = "us:global_entry",
+            category = "travel"
         )
-        val repo = buildRepository(listOf(aadhaar, globalEntry))
+        val repo = SearchRepository(newDatabase().second.apply {
+            upsert(aadhaar)
+            upsert(globalEntry)
+        })
 
         assertThat(repo.search("aadhar").first().map { it.recordId })
             .containsExactly("migrated:aadhaar:4")
@@ -94,5 +110,55 @@ class SearchRepositoryDynamicTest {
             .containsExactly("doc:ge-1")
         assertThat(repo.search("travel").first().map { it.recordId })
             .containsExactly("doc:ge-1")
+        assertThat(repo.search("gc").first()).isEmpty()
+    }
+
+    @Test
+    fun `search follows record updates and deletes`() = runTest {
+        val (database, recordRepository) = newDatabase()
+        val repo = SearchRepository(recordRepository)
+        val original = record(id = "doc:1", title = "Old Title")
+        recordRepository.upsert(original)
+
+        assertThat(repo.search("old").first().map { it.recordId }).containsExactly("doc:1")
+
+        recordRepository.upsert(original.copy(displayTitle = "New Title", updatedAt = 3L))
+
+        assertThat(repo.search("old").first()).isEmpty()
+        assertThat(repo.search("new").first().map { it.recordId }).containsExactly("doc:1")
+
+        recordRepository.deleteById("doc:1")
+
+        assertThat(repo.search("new").first()).isEmpty()
+        database.documentRecordQueries.countAll().executeAsOne().let { assertThat(it).isEqualTo(0L) }
+    }
+
+    @Test
+    fun `deleting a pack removes its records from the search index`() = runTest {
+        val (database, recordRepository) = newDatabase()
+        val repo = SearchRepository(recordRepository)
+        recordRepository.upsert(
+            record(
+                id = "doc:us-1",
+                title = "Golden State License",
+                typeId = "us:drivers_license",
+                category = "identity"
+            )
+        )
+        recordRepository.upsert(record(id = "doc:in-1", title = "Aadhaar", typeId = "in:aadhaar", category = "identity"))
+
+        recordRepository.deleteAllByPackId("us")
+
+        assertThat(repo.search("golden").first()).isEmpty()
+        assertThat(repo.search("aadhaar").first().map { it.recordId }).containsExactly("doc:in-1")
+        assertThat(database.documentRecordQueries.countByPackId("us").executeAsOne()).isEqualTo(0L)
+    }
+
+    @Test
+    fun `buildFtsMatchQuery quotes tokens and rejects empty input`() {
+        assertThat(buildFtsMatchQuery("  Chase   Bank ")).isEqualTo("\"chase\"* \"bank\"*")
+        assertThat(buildFtsMatchQuery("\" OR 1=1 --")).isEqualTo("\"or\"* \"1\"* \"1\"*")
+        assertThat(buildFtsMatchQuery("   ")).isNull()
+        assertThat(buildFtsMatchQuery("[]()!")).isNull()
     }
 }

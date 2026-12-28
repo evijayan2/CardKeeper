@@ -2,54 +2,48 @@ package com.impactflowlabs.cardkeeper.data.repository
 
 import com.impactflowlabs.cardkeeper.data.model.SearchResult
 import com.impactflowlabs.cardkeeper.data.model.isStandaloneRecord
-import com.impactflowlabs.cardkeeper.util.KardsJson
 import com.impactflowlabs.cardkeeper.util.formatDocumentTypeLabel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.decodeFromString
 
-private fun parseSearchTags(tagsJson: String?): List<String> {
-    val raw = tagsJson?.takeIf { it.isNotBlank() } ?: return emptyList()
-    return runCatching { KardsJson.decodeFromString<List<String>>(raw) }
-        .getOrDefault(emptyList())
+/** Maximum number of tokens accepted from one search box value. */
+private const val MAX_FTS_TOKENS = 10
+private const val MAX_FTS_TOKEN_LENGTH = 64
+
+/**
+ * Converts free-text input into a safe FTS5 prefix query. Returns `null` when the query has
+ * no usable token, so callers never pass raw user text to MATCH.
+ */
+fun buildFtsMatchQuery(rawQuery: String): String? {
+    val tokens = rawQuery
+        .lowercase()
+        .split(Regex("[^\\p{L}\\p{N}]+"))
+        .asSequence()
+        .map { it.take(MAX_FTS_TOKEN_LENGTH) }
         .filter { it.isNotBlank() }
+        .take(MAX_FTS_TOKENS)
+        .toList()
+    if (tokens.isEmpty()) return null
+    return tokens.joinToString(" ") { token -> "\"$token\"*" }
 }
 
 /**
- * Searches standalone new-format `document_records` by metadata only (title, type id,
- * category, pack, folder, and decoded tags). Field values are never inspected.
+ * Searches standalone new-format `document_records` through the KARDS-308 zero-PII FTS5
+ * index. Only title, issuer, category, profile, folder, tags, and type text are indexed;
+ * sensitive field values are never stored in the index.
  */
 class SearchRepository(
     private val documentRecordRepository: DocumentRecordRepository
 ) {
     fun search(query: String): Flow<List<SearchResult>> {
-        val lowerQuery = query.lowercase().trim()
-        if (lowerQuery.isBlank()) return documentRecordRepository.observeAll().map { emptyList() }
-        return documentRecordRepository.observeAll().map { records ->
+        val ftsQuery = buildFtsMatchQuery(query) ?: return flowOf(emptyList())
+        return documentRecordRepository.searchFts(ftsQuery).map { records ->
             records
                 .filter { it.isStandaloneRecord() }
-                .filter { matchesDynamicQuery(it, lowerQuery) }
                 .map { it.toSearchResult() }
                 .sortedBy { it.title }
         }
-    }
-
-    private fun matchesDynamicQuery(record: com.impactflowlabs.cardkeeper.data.model.DocumentRecord, lowerQuery: String): Boolean {
-        val normalizedType = record.qualifiedTypeId
-            .lowercase()
-            .replace(':', ' ')
-            .replace('_', ' ')
-        val normalizedQuery = lowerQuery.replace('_', ' ')
-        val typeMatches = normalizedType.contains(normalizedQuery) ||
-            (lowerQuery.contains("aadhar") && normalizedType.contains("aadhaar")) ||
-            (lowerQuery == "gc" && normalizedType.contains("green card"))
-        return record.displayTitle.lowercase().contains(lowerQuery) ||
-            record.qualifiedTypeId.lowercase().contains(lowerQuery) ||
-            typeMatches ||
-            record.category.lowercase().contains(lowerQuery) ||
-            record.packId.lowercase().contains(lowerQuery) ||
-            record.folderName?.lowercase()?.contains(lowerQuery) == true ||
-            parseSearchTags(record.tagsJson).any { it.lowercase().contains(lowerQuery) }
     }
 
     private fun com.impactflowlabs.cardkeeper.data.model.DocumentRecord.toSearchResult(): SearchResult {

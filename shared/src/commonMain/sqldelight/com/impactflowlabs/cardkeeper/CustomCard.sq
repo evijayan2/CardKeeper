@@ -61,9 +61,3 @@ WHERE id = ?;
 
 deleteCustomCard:
 DELETE FROM custom_cards WHERE id = ?;
-
-searchCustomCards:
-SELECT * FROM custom_cards
-WHERE title LIKE '%' || :query || '%'
-OR category LIKE '%' || :query || '%'
-OR cardNumber LIKE '%' || :query || '%';

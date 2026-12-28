@@ -1,0 +1,31 @@
+CREATE VIRTUAL TABLE IF NOT EXISTS document_search_fts USING fts5(
+    documentId UNINDEXED,
+    displayTitle,
+    issuer,
+    category,
+    profileName,
+    folderName,
+    tags,
+    typeText,
+    tokenize = 'unicode61'
+);
+
+INSERT INTO document_search_fts(documentId, displayTitle, issuer, category, profileName, folderName, tags, typeText)
+SELECT
+    id,
+    displayTitle,
+    COALESCE(
+        NULLIF(json_extract(fieldsJson, '$.issuer'), ''),
+        NULLIF(json_extract(fieldsJson, '$.bank_name'), ''),
+        NULLIF(json_extract(fieldsJson, '$.provider_name'), ''),
+        NULLIF(json_extract(fieldsJson, '$.institution_name'), ''),
+        ''
+    ),
+    category,
+    profileId,
+    COALESCE(folderName, ''),
+    COALESCE(tagsJson, ''),
+    replace(replace(qualifiedTypeId, ':', ' '), '_', ' ')
+        || CASE WHEN lower(qualifiedTypeId) LIKE '%aadhaar%' THEN ' aadhar' ELSE '' END
+        || CASE WHEN lower(qualifiedTypeId) LIKE '%green_card%' THEN ' gc' ELSE '' END
+FROM document_records;
