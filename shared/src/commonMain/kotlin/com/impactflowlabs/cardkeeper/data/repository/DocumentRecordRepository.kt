@@ -19,6 +19,17 @@ import kotlinx.serialization.decodeFromString
 /** Non-sensitive field keys whose value is copied into the FTS `issuer` column. */
 private val SEARCH_ISSUER_KEYS = listOf("issuer", "bank_name", "provider_name", "institution_name")
 
+private const val FTS_SEARCH_SQL =
+    "SELECT r.id, r.qualifiedTypeId, r.category, r.displayTitle, r.folderName, r.frontImageRef " +
+        "FROM (" +
+        "SELECT documentId FROM document_search_fts " +
+        "WHERE document_search_fts MATCH ? AND documentId NOT LIKE 'legacy:%' " +
+        "ORDER BY rank LIMIT 50" +
+        ") f " +
+        "JOIN document_records r ON r.id = f.documentId"
+
+private val FTS_SEARCH_QUERY_ID = FTS_SEARCH_SQL.hashCode()
+
 private fun parseSearchTags(tagsJson: String?): List<String> {
     val raw = tagsJson?.takeIf { it.isNotBlank() } ?: return emptyList()
     return runCatching { KardsJson.decodeFromString<List<String>>(raw) }
@@ -115,16 +126,12 @@ class DocumentRecordRepository(
             return@flow
         }
         val matches = activeDriver.executeQuery(
-            identifier = null,
-            sql = "SELECT r.id, r.qualifiedTypeId, r.category, r.displayTitle, r.folderName, " +
-                "r.frontImageRef FROM document_search_fts f " +
-                "JOIN document_records r ON r.id = f.documentId " +
-                "WHERE document_search_fts MATCH ? AND r.id NOT LIKE 'legacy:%' " +
-                "ORDER BY f.rank LIMIT 50",
+            identifier = FTS_SEARCH_QUERY_ID,
+            sql = FTS_SEARCH_SQL,
             mapper = { cursor ->
-                val matches = mutableListOf<DocumentSearchMatch>()
+                val rows = mutableListOf<DocumentSearchMatch>()
                 while (cursor.next().value) {
-                    matches.add(
+                    rows.add(
                         DocumentSearchMatch(
                             id = cursor.getString(0).orEmpty(),
                             qualifiedTypeId = cursor.getString(1).orEmpty(),
@@ -135,12 +142,13 @@ class DocumentRecordRepository(
                         )
                     )
                 }
-                QueryResult.Value(matches)
+                QueryResult.Value(rows)
             },
             parameters = 1,
             binders = { bindString(0, ftsQuery) }
         ).value
-        emit(matches.sortedBy { it.displayTitle })
+        matches.sortBy { it.displayTitle }
+        emit(matches)
     }.flowOn(Dispatchers.Default)
 
     fun countAll(): Long = queries.countAll().executeAsOne()
@@ -172,6 +180,7 @@ class DocumentRecordRepository(
     private fun indexForSearch(record: DocumentRecord) {
         val activeDriver = driver ?: return
         deleteSearchIndexForId(record.id)
+        if (record.id.startsWith("legacy:")) return
         val fields = runCatching { record.fieldsMap() }.getOrDefault(emptyMap())
         val issuer = SEARCH_ISSUER_KEYS.firstNotNullOfOrNull { key ->
             fields[key]?.takeIf { it.isNotBlank() }
