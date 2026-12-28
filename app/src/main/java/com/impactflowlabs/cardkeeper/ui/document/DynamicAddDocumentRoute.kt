@@ -1,6 +1,11 @@
 package com.impactflowlabs.cardkeeper.ui.document
 
+import android.Manifest
 import android.app.Activity
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.impactflowlabs.cardkeeper.BuildConfig
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -30,12 +35,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.capture.EmvCardParser
 import com.impactflowlabs.cardkeeper.data.entity.CustomCardCategories
 import com.impactflowlabs.cardkeeper.monetization.FeatureGate
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
 import com.impactflowlabs.cardkeeper.monetization.SaveOutcome
 import com.impactflowlabs.cardkeeper.pack.loadBundledPackRegistry
+import com.impactflowlabs.cardkeeper.scanning.nfc.NfcHardwareStatus
+import com.impactflowlabs.cardkeeper.scanning.nfc.NfcReadResult
+import com.impactflowlabs.cardkeeper.scanning.nfc.hasNfcPermission
+import com.impactflowlabs.cardkeeper.scanning.nfc.resolveNfcHardwareStatus
 import com.impactflowlabs.cardkeeper.ui.common.parseOrganizationTagsInput
 import com.impactflowlabs.cardkeeper.util.appCardImagesDirectory
 import kotlinx.coroutines.Dispatchers
@@ -109,6 +122,35 @@ fun DynamicAddDocumentRoute(
     val docType = loadedState.docType
     val imageDirectory = remember(context) { appCardImagesDirectory(context) }
     val state = remember(existingRecord?.id) { DynamicAddCaptureState(existingRecord) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var nfcStatus by remember(context) { mutableStateOf(resolveNfcHardwareStatus(context)) }
+    val nfcPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            nfcStatus = resolveNfcHardwareStatus(context)
+            when (nfcStatus) {
+                NfcHardwareStatus.ENABLED -> state.showNfcScanDialog = true
+                NfcHardwareStatus.DISABLED -> state.showNfcDisabledDialog = true
+                NfcHardwareStatus.UNSUPPORTED -> scope.launch {
+                    snackbarHostState.showSnackbar("NFC not supported on this device.")
+                }
+            }
+        } else {
+            scope.launch {
+                snackbarHostState.showSnackbar("NFC permission is required to scan cards.")
+            }
+        }
+    }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                nfcStatus = resolveNfcHardwareStatus(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var organizationFolder by remember(existingRecord?.id) {
         mutableStateOf(existingRecord?.folderName.orEmpty())
     }
@@ -284,6 +326,28 @@ fun DynamicAddDocumentRoute(
                     organizationTags = organizationTagsText,
                     onOrganizationTagsChange = { organizationTagsText = it },
                     onScanField = { field -> state.activeScanField = field },
+                    onScanNfc = {
+                        if (!hasNfcPermission(context)) {
+                            try {
+                                nfcPermissionLauncher.launch(Manifest.permission.NFC)
+                            } catch (e: Exception) {
+                                if (BuildConfig.DEBUG) {
+                                    Log.w(DYNAMIC_ADD_TAG, "NFC permission launch failed: ${e.javaClass.simpleName}")
+                                }
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("NFC permission is required to scan cards.")
+                                }
+                            }
+                        } else {
+                            nfcStatus = resolveNfcHardwareStatus(context)
+                            when (nfcStatus) {
+                                NfcHardwareStatus.ENABLED -> state.showNfcScanDialog = true
+                                NfcHardwareStatus.DISABLED -> state.showNfcDisabledDialog = true
+                                NfcHardwareStatus.UNSUPPORTED -> Unit
+                            }
+                        }
+                    },
+                    nfcSupported = nfcStatus != NfcHardwareStatus.UNSUPPORTED,
                     modifier = Modifier.padding(padding)
                 )
             }
@@ -291,5 +355,43 @@ fun DynamicAddDocumentRoute(
 
         DynamicScanFieldOverlay(state, docType, localeTag, snackbarHostState, scope)
         DynamicCameraOverlay(state, capture)
+        if (state.showNfcScanDialog) {
+            NfcCardScanDialog(
+                activity = activity,
+                onResult = { result ->
+                    state.showNfcScanDialog = false
+                    when (result) {
+                        is NfcReadResult.Success -> {
+                            val merge = EmvCardParser.mergeNfcFields(
+                                existing = state.fieldValues,
+                                nfcFields = result.data.toFieldMap()
+                            )
+                            state.fieldValues = merge.merged
+                            state.validationErrors = state.validationErrors - merge.updatedKeys
+                            val hasCvvField = docType?.definition?.fields?.any { it.key == "cvv" } == true
+                            val needsCvvReminder = hasCvvField && merge.merged["cvv"].isNullOrBlank()
+                            val message = formatNfcMergeMessage(merge, needsCvvReminder)
+                            scope.launch { snackbarHostState.showSnackbar(message) }
+                        }
+                        is NfcReadResult.Failure -> {
+                            val message = nfcFailureMessage(result.reason)
+                            scope.launch { snackbarHostState.showSnackbar(message) }
+                        }
+                    }
+                },
+                onDismiss = { state.showNfcScanDialog = false }
+            )
+        }
+        if (state.showNfcDisabledDialog) {
+            NfcDisabledDialog(
+                context = context,
+                onSettingsLaunchFailed = {
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Could not open NFC settings. Enable NFC manually.")
+                    }
+                },
+                onDismiss = { state.showNfcDisabledDialog = false }
+            )
+        }
     }
 }

@@ -49,6 +49,24 @@ internal fun resolveBarcodeScanMode(scanAction: String?): BarcodeScanMode = when
 }
 
 /**
+ * Formats a zero-PII snackbar summary after merging NFC-read fields into form state.
+ * Never includes actual field values.
+ */
+internal fun formatNfcMergeMessage(
+    result: com.impactflowlabs.cardkeeper.capture.NfcMergeResult,
+    needsCvvReminder: Boolean
+): String {
+    val base = when {
+        result.totalUpdated == 0 -> "NFC values already match the form."
+        result.replacedCount > 0 ->
+            "Updated ${result.totalUpdated} field(s) from NFC (${result.replacedCount} replaced)."
+
+        else -> "Filled ${result.addedCount} field(s) from NFC."
+    }
+    return if (needsCvvReminder) "$base Add CVV manually or scan back photo." else base
+}
+
+/**
  * Generically validates a field-level scanned barcode payload against any `validate` (`rule = "regex"`)
  * steps declared for [fieldKey] in [docType]'s extraction pipeline. Returns `true` when no regex
  * validator is declared (passthrough fields). Never logs raw scanned values.
