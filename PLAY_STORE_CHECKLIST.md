@@ -37,6 +37,23 @@
 - [ ] Data safety questionnaire
 - [ ] Permission access reasons and reviewer instructions
 
+## Kards Pro billing & pricing (`kards_pro_lifetime`)
+
+> Complete these steps in Play Console once a bundle declaring `com.android.vending.BILLING` is uploaded to the Internal or Beta testing track. Do **not** create a second SKU for the launch promo, and do **not** advertise deferred Wave 3.1 features (custom templates or Family Profiles) in Pro or Founding Supporter copy.
+
+- [ ] Create and activate the one-time in-app product with product ID **`kards_pro_lifetime`** (must match `KARDS_PRO_SKU` in code)
+- [ ] Configure per-country PPP regular pricing on `kards_pro_lifetime`:
+  - **US / EU / UK:** `$9.99–$12.99 USD` equivalent
+  - **India:** `₹299–₹499 INR`
+  - Verify other regions follow proportional purchasing-power tiers in Play Console
+- [ ] Configure the 30-day **Founding Supporter** launch promo as a **temporary price change on `kards_pro_lifetime`** (not a second SKU):
+  - **US / EU / UK:** `$6.99 USD` equivalent for 30 days, then revert to the regular price
+  - **India:** `₹199 INR` for 30 days, then revert to the regular price
+  - Record promo start date, scheduled revert date, and owner in the release notes
+- [ ] Add license-tester Gmail accounts in Play Console (**Setup → License testing**) and set license response to `RESPOND_NORMALLY`
+- [ ] Confirm `kards_pro_lifetime` resolves cleanly with live localized pricing on the Internal/Beta testing track (and verify offline fallback shows unavailable state with Buy disabled and Restore enabled)
+- [ ] Verify Pro store copy lists only live Wave 3 entitlements: unlimited saved cards (Free = 10), multiple region packs (Free = `global` + 1), selective PDF export, and multi-region selective `.kards` export
+
 ## Data safety
 
 Manually verify declarations against the actual installed app and SDK dependencies:
@@ -44,6 +61,7 @@ Manually verify declarations against the actual installed app and SDK dependenci
 - [ ] Confirm sensitive fields are not uploaded
 - [ ] Declare camera and photo collection accurately
 - [ ] Declare app-local data and encrypted backup export behavior
+- [ ] Declare Google Play Billing purchase processing (purchases processed by Google Play; no card numbers handled by Kards)
 - [ ] Declare network asset requests and network providers
 - [ ] Confirm no analytics or advertising SDKs
 - [ ] Describe data retention and deletion behavior

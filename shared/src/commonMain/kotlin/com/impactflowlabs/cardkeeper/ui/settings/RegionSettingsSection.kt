@@ -1,5 +1,6 @@
 package com.impactflowlabs.cardkeeper.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -31,6 +34,7 @@ import com.impactflowlabs.cardkeeper.util.formatDocumentTypeLabel
 
 /**
  * Region Packs settings list with immutable `global` pack and regional toggles.
+ * When [onPreviewPack] is supplied, tapping an inactive regional pack's label opens its preview.
  */
 @Composable
 fun RegionSettingsSection(
@@ -39,6 +43,7 @@ fun RegionSettingsSection(
     localeTag: String = "en",
     suggestedPackId: String? = null,
     onTogglePack: (packId: String, enable: Boolean) -> Unit,
+    onPreviewPack: ((packId: String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -50,9 +55,13 @@ fun RegionSettingsSection(
         packs.forEach { pack ->
             val isGlobal = pack.packId == "global"
             val isEnabled = isGlobal || pack.packId in enabledPackIds
+            val canPreview = !isGlobal && !isEnabled && onPreviewPack != null
             val subtitle = when {
                 isGlobal -> "Always enabled"
+                pack.packId == suggestedPackId && !isEnabled && canPreview ->
+                    "Suggested for your device · Tap to preview"
                 pack.packId == suggestedPackId && !isEnabled -> "Suggested for your device"
+                canPreview -> "Version ${pack.version} · Tap to preview"
                 else -> "Version ${pack.version}"
             }
             Row(
@@ -60,7 +69,22 @@ fun RegionSettingsSection(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .then(
+                            if (canPreview) {
+                                Modifier.clickable(
+                                    role = Role.Button,
+                                    onClickLabel = "Preview ${pack.localizedDisplayName(localeTag)}"
+                                ) { onPreviewPack?.invoke(pack.packId) }
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .padding(end = 12.dp, top = 4.dp, bottom = 4.dp)
+                ) {
                     Text(
                         text = pack.localizedDisplayName(localeTag),
                         style = MaterialTheme.typography.bodyLarge

@@ -63,8 +63,11 @@ import com.impactflowlabs.cardkeeper.pack.PackHealthTracker
 import com.impactflowlabs.cardkeeper.pack.PackIndexEntry
 import com.impactflowlabs.cardkeeper.pack.RegionPackManager
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
+import com.impactflowlabs.cardkeeper.pack.RegionPackPreview
 import com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences
 import com.impactflowlabs.cardkeeper.pack.buildLayoutChangeIssueUrl
+import com.impactflowlabs.cardkeeper.pack.buildRegionPackPreview
+import com.impactflowlabs.cardkeeper.pack.loadBundledPackRegistry
 import com.impactflowlabs.cardkeeper.util.RegionDeviceHelper
 import com.impactflowlabs.cardkeeper.util.appCardImagesDirectory
 import com.impactflowlabs.cardkeeper.util.findFragmentActivity
@@ -188,8 +191,57 @@ fun RegionPacksRoute(
     var enabledPackIdsOverride by remember(manager) { mutableStateOf<Set<String>?>(null) }
     val enabledPackIds = enabledPackIdsOverride ?: screenData.enabledPackIds
     var pendingDisable by remember { mutableStateOf<DisablePackDecision.RequiresConfirmation?>(null) }
+    var previewingPack by remember { mutableStateOf<PackIndexEntry?>(null) }
     var isPackHealthExpanded by remember { mutableStateOf(false) }
     var expandedHealthRegions by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    val previewState by produceState<RegionPackPreviewState>(
+        initialValue = RegionPackPreviewState(),
+        previewingPack,
+        context,
+        localeTag
+    ) {
+        val pack = previewingPack ?: run {
+            value = RegionPackPreviewState()
+            return@produceState
+        }
+        value = RegionPackPreviewState(isLoading = true)
+        value = withContext(Dispatchers.IO) {
+            val registry = loadBundledPackRegistry(context, setOf(pack.packId))
+            RegionPackPreviewState(
+                isLoading = false,
+                preview = buildRegionPackPreview(pack, registry, localeTag)
+            )
+        }
+    }
+
+    val enablePackWithGate: (String) -> Unit = { packId ->
+        scope.launch {
+            when (withContext(Dispatchers.IO) { manager.enablePack(packId) }) {
+                EnablePackResult.ENABLED -> {
+                    enabledPackIdsOverride = withContext(Dispatchers.IO) { manager.enabledPackIds() }
+                }
+                EnablePackResult.PRO_REQUIRED -> {
+                    onRequestProUpgrade(ProTrigger.SECOND_REGION_PACK)
+                }
+            }
+        }
+    }
+
+    previewingPack?.let { pack ->
+        RegionPackPreviewSheet(
+            title = pack.localizedDisplayName(localeTag),
+            version = pack.version,
+            countryCode = pack.countryCode,
+            preview = previewState.preview,
+            isLoading = previewState.isLoading,
+            onEnable = {
+                previewingPack = null
+                enablePackWithGate(pack.packId)
+            },
+            onDismiss = { previewingPack = null }
+        )
+    }
 
     pendingDisable?.let { decision ->
         val displayName = packs.firstOrNull { it.packId == decision.packId }?.localizedDisplayName(localeTag)
@@ -274,17 +326,10 @@ fun RegionPacksRoute(
                     localeTag = localeTag,
                     suggestedPackId = suggestedPackId,
                     onTogglePack = { packId, enable ->
-                        scope.launch {
-                            if (enable) {
-                                when (withContext(Dispatchers.IO) { manager.enablePack(packId) }) {
-                                    EnablePackResult.ENABLED -> {
-                                        enabledPackIdsOverride = withContext(Dispatchers.IO) { manager.enabledPackIds() }
-                                    }
-                                    EnablePackResult.PRO_REQUIRED -> {
-                                        onRequestProUpgrade(ProTrigger.SECOND_REGION_PACK)
-                                    }
-                                }
-                            } else {
+                        if (enable) {
+                            enablePackWithGate(packId)
+                        } else {
+                            scope.launch {
                                 val decision = withContext(Dispatchers.IO) { manager.requestDisable(packId) }
                                 when (decision) {
                                     DisablePackDecision.BlockedGlobalPack -> Unit
@@ -297,6 +342,11 @@ fun RegionPacksRoute(
                                     }
                                 }
                             }
+                        }
+                    },
+                    onPreviewPack = { packId ->
+                        previewingPack = packs.firstOrNull {
+                            it.packId == packId && it.packId != "global" && it.packId !in enabledPackIds
                         }
                     },
                     modifier = Modifier.padding(16.dp)
@@ -516,3 +566,8 @@ private fun confirmDestructiveDisableWithBiometrics(
         .build()
     prompt.authenticate(info)
 }
+
+private data class RegionPackPreviewState(
+    val isLoading: Boolean = false,
+    val preview: RegionPackPreview? = null
+)
