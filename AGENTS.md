@@ -157,6 +157,11 @@ For OCR / pipeline changes (`Wave 1+`), additionally verify:
 - **Use an Android emulator (AVD) for UI testing.** Do not use a physical device for automated UI checks unless the user explicitly asks for it.
 - The script picks a running emulator (or boots an AVD via `-Avd NAME`), enforces emulator-only execution, builds and installs the debug/test APKs, runs the suite, and stops any emulator it started.
 
+### 6.4 Play Store Release Notes (`whatsnew-en-US`)
+- Keep `distribution/whatsnew/whatsnew-en-US` updated with user-facing highlights before tagging a release or wrapping a release PR (`release.yml` publishes it verbatim when non-empty, falling back to the generated changelog only if blank).
+- Stay strictly at **≤ 500 characters** (Google Play's hard limit); match `play-store-assets/play-store-listing.md` and never advertise deferred/unshipped features or internal implementation details (migrations, refactors, R8 rules).
+- `beta-release.yml` auto-generates beta notes from commits (capped at 500 characters); GitHub Release bodies always receive the full changelog in both workflows.
+
 ---
 
 ## 7. Agent Working Guidelines & PR Standards
