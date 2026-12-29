@@ -269,8 +269,22 @@ run_tests() {
     if [ -n "$LOGCAT_PATTERN" ]; then
         "$ADB" -s "$SERIAL" logcat -c >/dev/null 2>&1 || true
     fi
+    set -- am instrument -w -r -e class "$CLASSES"
+    if [ -n "${SEARCH_BENCH_MAX_MS:-}" ]; then
+        case "$SEARCH_BENCH_MAX_MS" in
+            *[!0-9]*) die "SEARCH_BENCH_MAX_MS must be a positive integer." ;;
+        esac
+        set -- "$@" -e searchBenchMaxMs "$SEARCH_BENCH_MAX_MS"
+    fi
+    if [ -n "${SEARCH_BENCH_MIN_PASS_COUNT:-}" ]; then
+        case "$SEARCH_BENCH_MIN_PASS_COUNT" in
+            *[!0-9]*) die "SEARCH_BENCH_MIN_PASS_COUNT must be a positive integer." ;;
+        esac
+        set -- "$@" -e searchBenchMinPassCount "$SEARCH_BENCH_MIN_PASS_COUNT"
+    fi
+    set -- "$@" "$RUNNER_COMPONENT"
     set +e
-    "$ADB" -s "$SERIAL" shell am instrument -w -r -e class "$CLASSES" "$RUNNER_COMPONENT" >"$raw" 2>&1
+    "$ADB" -s "$SERIAL" shell "$@" >"$raw" 2>&1
     status=$?
     set -e
     tr -d '\r' <"$raw" >"$out"

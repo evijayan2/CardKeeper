@@ -70,6 +70,7 @@ jobs:
         env:
           UI_TEST_SKIP_BUILD: '1'
           UI_TEST_EXPECTED_COUNT: '34'
+          SEARCH_BENCH_MAX_MS: '50'
         with:
           api-level: 36
           target: google_apis
