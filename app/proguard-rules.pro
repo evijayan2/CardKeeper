@@ -26,10 +26,12 @@
 -keep class com.impactflowlabs.cardkeeper.pipeline.PipelineStep { *; }
 -keepnames class com.impactflowlabs.cardkeeper.pipeline.PipelineStep$* { *; }
 
-# Keep domain/backup serializers.
+# Keep domain/backup/billing serializers.
 -keepnames class com.impactflowlabs.cardkeeper.data.model.DocumentRecord { *; }
 -keepnames class com.impactflowlabs.cardkeeper.data.backup.BackupEnvelopeHeader { *; }
 -keepnames class com.impactflowlabs.cardkeeper.data.backup.BackupV2Payload { *; }
+-keepnames class com.impactflowlabs.cardkeeper.billing.CachedEntitlement { *; }
+-keepnames class com.impactflowlabs.cardkeeper.billing.EntitlementCache { *; }
 -keepnames class com.impactflowlabs.cardkeeper.pack.PackIndex { *; }
 -keepnames class com.impactflowlabs.cardkeeper.pack.RegionPackManifest { *; }
 

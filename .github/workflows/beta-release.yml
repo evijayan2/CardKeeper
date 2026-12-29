@@ -109,10 +109,26 @@ jobs:
             temp_changelog.txt | grep -Ev '^[[:space:]]*-?[[:space:]]*$' | head -n 20)
           rm -f temp_changelog.txt
           if [ -z "$CLEAN_NOTES" ]; then
-            CLEAN_NOTES="Release ${{ steps.release_meta.outputs.tag }}:\nBug fixes and performance improvements."
+            CLEAN_NOTES="Release ${{ steps.release_meta.outputs.tag }}: Bug fixes and performance improvements."
           fi
+          CLEAN_NOTES=$(printf '%s\n' "$CLEAN_NOTES" | python3 -c '
+          import sys
+          LIMIT = 500
+          text = sys.stdin.read().strip()
+          if len(text) <= LIMIT:
+              print(text)
+          else:
+              lines, total = [], 0
+              for line in text.splitlines():
+                  added = len(line) + (1 if lines else 0)
+                  if total + added > LIMIT:
+                      break
+                  lines.append(line)
+                  total += added
+              print("\n".join(lines) if lines else text[: LIMIT - 3].rstrip() + "...")
+          ')
           printf '%s\n' "$CLEAN_NOTES" > distribution/whatsnew/whatsnew-en-US
-          echo "Generated whatsnew-en-US:"
+          echo "Generated whatsnew-en-US (${#CLEAN_NOTES} chars):"
           cat distribution/whatsnew/whatsnew-en-US
 
       - name: Upload to Google Play beta track

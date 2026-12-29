@@ -3,6 +3,7 @@ package com.impactflowlabs.cardkeeper.data.repository
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import com.google.common.truth.Truth.assertThat
 import com.impactflowlabs.cardkeeper.SqlDelightDatabase
@@ -135,15 +136,21 @@ class DocumentSearchFtsInstrumentedTest {
         val search = SearchRepository(recordRepository)
         repeat(20) { search.search("card").first() }
 
+        val args = InstrumentationRegistry.getArguments()
+        val maxLatencyMs = args.getString("searchBenchMaxMs")?.toLongOrNull()?.takeIf { it > 0 } ?: 10L
+        val minPassCount = args.getString("searchBenchMinPassCount")?.toIntOrNull()?.takeIf { it in 1..50 } ?: 45
+        val maxLatencyNs = maxLatencyMs * 1_000_000L
+
         val samples = (1..50).map { measureNanoTime { search.search("card").first() } }
         val sorted = samples.sorted()
         val median = sorted[sorted.size / 2]
         println(
             "KARDS-308 SQLCipher prefix search: median=${median / 1_000}us " +
-                "p95=${sorted[(sorted.size * 95) / 100] / 1_000}us max=${sorted.last() / 1_000}us"
+                "p95=${sorted[(sorted.size * 95) / 100] / 1_000}us max=${sorted.last() / 1_000}us " +
+                "(budget=${maxLatencyMs}ms, minPass=$minPassCount/50)"
         )
 
-        assertThat(median).isLessThan(10_000_000)
-        assertThat(samples.count { it < 10_000_000 }).isAtLeast(45)
+        assertThat(median).isLessThan(maxLatencyNs)
+        assertThat(samples.count { it < maxLatencyNs }).isAtLeast(minPassCount)
     }
 }

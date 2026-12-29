@@ -35,47 +35,53 @@ Offline encrypted vault for cards, IDs, passports & insurance. Zero cloud.
 ## Full Description (max 4,000 characters)
 
 ```text
-Kards is a calm, offline-first digital vault for the cards and documents you rely on every day — credit and debit cards, bank accounts, government IDs, passports, insurance cards, and rewards cards — stored strictly on your device with hardware-backed encryption.
+Kards is a calm, offline-first digital vault for credit/debit cards, bank accounts, IDs, passports, insurance, and rewards cards — stored strictly on your device with hardware-backed encryption.
 
-No accounts. No cloud servers. No ads. No tracking. Your sensitive records never leave your phone.
+No accounts. No cloud servers. No ads. No tracking. Your records never leave your phone.
 
 BUILT FOR PRIVACY
-• Hardware-backed encryption: Your vault database is encrypted at rest with SQLCipher (AES-256) using keys protected by the Android Keystore.
-• Biometric & credential lock: Unlock with fingerprint, face, or device PIN/pattern, with configurable auto-lock timeouts (immediately on background, 1, 5, or 15 minutes).
-• Masked by default: Card numbers, CVVs, account numbers, and ID identifiers stay hidden until you explicitly tap Reveal or Copy — and automatically re-mask when you leave the screen.
-• Screen protection: Prevents screenshots and recent-apps previews from exposing vault contents.
-• Zero-account design: Use every core feature offline without signing up or sharing an email address.
+• Hardware-backed encryption: SQLCipher (AES-256) with keys protected by the Android Keystore.
+• Biometric & credential lock: Fingerprint, face, or device PIN/pattern with auto-lock timeouts (immediately, 1, 5, or 15 min).
+• Masked by default: Sensitive numbers and CVVs stay hidden until you tap Reveal or Copy, and re-mask when you leave.
+• Screen protection: Blocks screenshots and recent-apps previews.
+• Zero-account design: Use core features offline without signing up or sharing an email.
 
-ORGANIZED IN 4 CLEAR CATEGORIES
-• Finance — Credit cards, debit cards, and bank accounts (routing, SWIFT, IFSC, wire details, and card expiry tracking).
-• Identity — Driver licenses, US Green Cards, Aadhaar cards, PAN cards, voter IDs, and Health & Insurance cards (medical, dental, and vision).
-• Travel — Passports (with multi-page visa and stamp photo attachments) and travel records, ready even with zero signal.
-• Rewards — Loyalty cards, gift cards, library cards, and custom card types with barcode and QR storage.
+4 CLEAR CATEGORIES
+• Finance — Credit/debit cards and bank accounts (routing, SWIFT, IFSC, wire details, expiry tracking).
+• Identity — Driver licenses, US Green Cards, Aadhaar, PAN, voter IDs, and Health/Insurance cards.
+• Travel — Passports (with multi-page visa/stamp attachments) and travel records, ready offline.
+• Rewards — Loyalty, gift, and library cards with barcode and QR storage.
 
 FAST ON-DEVICE SCANNING
-• Credit & debit card OCR: Quickly capture card details right on your device.
-• Passport & Green Card MRZ scanner: Read Machine Readable Zones accurately without uploading photos.
-• Barcode & QR scanning: Scan PDF417 barcodes on driver licenses, secure Aadhaar QR codes, and retail loyalty barcodes.
-• Gallery fallback: Import photos directly from your device whenever camera access is unavailable or inconvenient.
+• Card OCR: Capture credit/debit card details on your device.
+• MRZ scanner: Read Passport and Green Card MRZs without uploading photos.
+• Barcode & QR: Scan driver license PDF417 barcodes, secure Aadhaar QRs, and retail barcodes.
+• Gallery fallback: Import photos directly from your device.
 
-STAY AHEAD OF EXPIRATIONS
-• Built-in Expirations & Renewals dashboard highlights expired, expiring soon (within 30 days), and upcoming renewals.
-• Customizable local reminders (default 30, 7, and 1 day before expiry) so passports, IDs, and cards never catch you off guard.
-
-INSTANT SEARCH & REGION FILTERING
-• Search across cardholders, issuers, document types, and categories in one tap.
-• Filter by region pack (such as US or India), folder, or tag to keep multi-country documents effortless to navigate.
+EXPIRATIONS & SEARCH
+• Expirations & Renewals dashboard highlights expired, expiring soon, and upcoming renewals.
+• Local reminders (default 30, 7, and 1 day before expiry).
+• Zero-PII search across cardholders, issuers, types, folders, and tags — sensitive numbers are never indexed.
 
 ENCRYPTED BACKUP & RESTORE
-• Export your vault and document images into a password-protected AES-256-GCM encrypted backup archive whenever you choose.
-• Restore smoothly onto a new phone — you hold the password and full control of your files. (Android system cloud backup is disabled to protect your data.)
+• Export vault data and images into a password-protected AES-256-GCM encrypted backup archive.
+• Restore smoothly onto a new phone — you hold the password. (Android system backup is disabled.)
 
-CUSTOMIZABLE & CLEAN
-• First-class Light, Dark, and System Default themes.
-• Multi-photo viewer with smooth swipe and zoom for front, back, and passport visa pages.
-• Flexible date formats and custom card types for anything else you want to keep safe.
+FREE FOREVER VS. OPTIONAL KARDS PRO (ONE-TIME)
+Security, SQLCipher encryption, biometric lock, offline storage, clipboard auto-clear, full-item password-protected PDF export, single-region offboarding backups, and all restores are free forever.
+Optional Kards Pro (one-time Google Play purchase, no subscription) adds:
+• Unlimited saved cards (Free = 10; existing users with more keep full access)
+• Multiple concurrent region packs (Free = Global + 1)
+• Up to 10 pinned Active Trip cards (Free = 4)
+• Selective PDF image/page export
+• Multi-region selective .kards backup export
 
-Note on network access: Kards works offline for all vault storage, scanning, and reminders. Optional network access is used solely to fetch static UI/region assets (such as issuer logos or certificates) and never uploads your stored cards or document contents.
+CLEAN & FLEXIBLE
+• Light, Dark, and System Default themes.
+• Multi-photo viewer with swipe and zoom for front, back, and passport visa pages.
+• Locale-aware date formats.
+
+Network note: All vault storage, scanning, and reminders work offline. Optional network access is used only for static UI/verification assets (e.g., issuer logos/certs) and Google Play Billing verification — never to upload vault contents.
 
 Support: hello@impactflowlabs.com
 Privacy Policy: https://www.impactflowlabs.com/kards/privacy-policy
@@ -84,17 +90,17 @@ Terms of Use: https://www.impactflowlabs.com/kards/terms
 
 ---
 
-## Release Notes / What's New (`v1.0.9` — max 500 characters)
+## Release Notes / What's New (`v2.0.1-beta` / Wave 3 — max 500 characters)
 
 ```text
-• Smoother photo viewer with swipe and previous/next controls scoped to each document
-• Passport exports now include stored visa and stamping pages
-• Region Pack improvements for multi-country IDs and filters
-• Declarative on-device OCR scanning enhancements and UI polish
-• Security, auto-lock, and stability improvements
+• Faster, zero-PII offline search across titles, issuers, folders, and tags
+• Pinned Active Trip deck and 1-tap card quick actions (copy, barcode, encrypted PDF)
+• Preview-before-you-pay Region Pack catalog for Global, US, and India packs
+• Optional EMV contactless NFC card reading (100% on-device)
+• Optional Kards Pro one-time unlock via Google Play (no subscription); all core security and restores remain free
 ```
 
-*(Check your final `v1.0.9` git diff before publishing and tweak bullets as needed.)*
+*(Check your final `v2.0.x` git diff before publishing and tweak bullets as needed.)*
 
 ---
 
@@ -105,6 +111,7 @@ Terms of Use: https://www.impactflowlabs.com/kards/terms
 | **App Category** | Productivity *(secondary suggestion: Finance or Tools)* |
 | **Tags** | `Tools`, `Barcode scanner`, `Privacy & security`, `Productivity` *(optional 5th: `Loyalty program` if listed)* |
 | **Contains Ads** | No |
+| **In-App Purchases** | Yes — `kards_pro_lifetime` (optional one-time unlock; no subscription) |
 | **Support Email** | `hello@impactflowlabs.com` |
 | **Privacy Policy** | `https://www.impactflowlabs.com/kards/privacy-policy` |
 | **Terms URL** | `https://www.impactflowlabs.com/kards/terms` |
