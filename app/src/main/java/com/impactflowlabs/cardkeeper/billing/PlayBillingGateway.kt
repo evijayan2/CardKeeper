@@ -16,6 +16,7 @@ import com.android.billingclient.api.QueryPurchasesParams
 import com.android.billingclient.api.acknowledgePurchase
 import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
+import com.impactflowlabs.cardkeeper.BuildConfig
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +59,9 @@ class PlayBillingGateway(context: Context) : BillingGateway {
                     )
                 )
             } else {
+                if (BuildConfig.DEBUG) {
+                    Log.w(TAG, "onPurchasesUpdated code=${billingResult.responseCode}")
+                }
                 listener(BillingGatewayResult.Failure(billingFailureReasonFor(billingResult.responseCode)))
             }
         }
@@ -96,8 +100,14 @@ class PlayBillingGateway(context: Context) : BillingGateway {
                     BillingFailureReason.ITEM_UNAVAILABLE
                 )
             cachedProductDetails[sku] = details
-            val price = details.oneTimePurchaseOfferDetails?.formattedPrice
-                ?: details.oneTimePurchaseOfferDetailsList?.firstOrNull()?.formattedPrice
+            val selectedOffer = details.oneTimePurchaseOfferDetailsList
+                ?.minByOrNull { it.priceAmountMicros }
+                ?: details.oneTimePurchaseOfferDetails
+            val price = selectedOffer?.formattedPrice
+            if (BuildConfig.DEBUG) {
+                val offerCount = details.oneTimePurchaseOfferDetailsList?.size ?: 0
+                Log.d(TAG, "queryProduct offers=$offerCount hasLegacy=${details.oneTimePurchaseOfferDetails != null}")
+            }
             BillingGatewayResult.Success(BillingProduct(productId = sku, formattedPrice = price))
         }
 
@@ -147,14 +157,17 @@ class PlayBillingGateway(context: Context) : BillingGateway {
         val details = cachedProductDetails[sku]
             ?: return@withContext BillingGatewayResult.Failure(BillingFailureReason.ITEM_UNAVAILABLE)
 
+        val selectedOffer = details.oneTimePurchaseOfferDetailsList
+            ?.minByOrNull { it.priceAmountMicros }
+            ?: details.oneTimePurchaseOfferDetails
+        val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
+            .setProductDetails(details)
+            .apply {
+                selectedOffer?.offerToken?.takeIf { it.isNotBlank() }?.let(::setOfferToken)
+            }
+            .build()
         val params = BillingFlowParams.newBuilder()
-            .setProductDetailsParamsList(
-                listOf(
-                    BillingFlowParams.ProductDetailsParams.newBuilder()
-                        .setProductDetails(details)
-                        .build()
-                )
-            )
+            .setProductDetailsParamsList(listOf(productParams))
             .build()
 
         // The Play purchase sheet is an external activity: skip the auto-lock once on return.
@@ -172,6 +185,9 @@ class PlayBillingGateway(context: Context) : BillingGateway {
         if (responseCode == BillingClient.BillingResponseCode.OK) {
             BillingGatewayResult.Success(Unit)
         } else {
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "launchBillingFlow code=$responseCode")
+            }
             // The sheet never opened, so do not skip auto-lock on the next resume.
             app?.isExternalActionActive = previousExternalAction
             BillingGatewayResult.Failure(billingFailureReasonFor(responseCode))

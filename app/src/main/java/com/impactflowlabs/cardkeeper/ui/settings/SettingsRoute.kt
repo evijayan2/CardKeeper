@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,6 +57,9 @@ fun SettingsRoute(
     val app = context.applicationContext as CardKeeperApplication
     val billingRepository = remember(app) { app.container.billingRepository }
     val proState by billingRepository.state.collectAsState()
+    LaunchedEffect(billingRepository) {
+        billingRepository.reconcile()
+    }
     val isProUser by viewModel.isPro.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
     var exportRegionsReloadTick by remember { mutableIntStateOf(0) }

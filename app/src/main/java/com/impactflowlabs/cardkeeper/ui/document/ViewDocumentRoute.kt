@@ -6,6 +6,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -73,11 +75,13 @@ import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.pack.loadBundledPackRegistry
 import com.impactflowlabs.cardkeeper.pipeline.CURRENT_SCHEMA_VERSION
 import com.impactflowlabs.cardkeeper.ui.export.ExportOptionsDialog
+import com.impactflowlabs.cardkeeper.ui.export.PdfExportRequest
 import com.impactflowlabs.cardkeeper.ui.home.buildDocumentDetailTitle
 import com.impactflowlabs.cardkeeper.ui.export.ExportableImage
 import com.impactflowlabs.cardkeeper.ui.item.generateBarcodeBitmap
 import com.impactflowlabs.cardkeeper.ui.item.resolveBarcodeFormat
 import com.impactflowlabs.cardkeeper.util.BiometricAuthHelper
+import com.impactflowlabs.cardkeeper.util.ExportLocationProvider
 import com.impactflowlabs.cardkeeper.util.ItemShareUtils
 import com.impactflowlabs.cardkeeper.util.PdfExportSecurityConfig
 import com.impactflowlabs.cardkeeper.util.SecureClipboardHelper
@@ -220,6 +224,31 @@ fun ViewDocumentRoute(
     }
     var showExportOptionsDialog by remember(recordId) { mutableStateOf(initialShowExport) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
+    // Wait for runtime location permission before opening BiometricPrompt so dialogs do not collide.
+    var pendingPdfExport by remember { mutableStateOf<Pair<String, PdfExportRequest>?>(null) }
+    val launchPdfExport: (String, PdfExportRequest) -> Unit = { title, request ->
+        val securityConfig = if (request.passwordProtect) {
+            PdfExportSecurityConfig(userPassword = request.userPassword)
+        } else {
+            null
+        }
+        ItemShareUtils.shareSelectedImagesAsPdf(
+            context = context,
+            itemTitle = title,
+            selectedImages = request.selectedImages,
+            securityConfig = securityConfig,
+            includeLocation = request.includeLocation
+        )
+    }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        val pending = pendingPdfExport
+        pendingPdfExport = null
+        if (pending != null) {
+            launchPdfExport(pending.first, pending.second)
+        }
+    }
 
     if (showExportOptionsDialog && record != null) {
         val exportableImages = remember(exportImages) {
@@ -238,18 +267,12 @@ fun ViewDocumentRoute(
             },
             onConfirmExport = { request ->
                 showExportOptionsDialog = false
-                val securityConfig = if (request.passwordProtect) {
-                    PdfExportSecurityConfig(userPassword = request.userPassword)
+                if (request.includeLocation && !ExportLocationProvider.hasLocationPermission(context)) {
+                    pendingPdfExport = record.displayTitle to request
+                    locationPermissionLauncher.launch(ExportLocationProvider.LOCATION_PERMISSIONS)
                 } else {
-                    null
+                    launchPdfExport(record.displayTitle, request)
                 }
-                ItemShareUtils.shareSelectedImagesAsPdf(
-                    context = context,
-                    itemTitle = record.displayTitle,
-                    selectedImages = request.selectedImages,
-                    securityConfig = securityConfig,
-                    includeLocation = request.includeLocation
-                )
             }
         )
     }

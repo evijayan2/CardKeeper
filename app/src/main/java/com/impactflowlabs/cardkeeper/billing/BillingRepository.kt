@@ -172,11 +172,14 @@ class BillingRepository(
             awaitingPurchaseUpdateAt = 0L
             when (result) {
                 is BillingGatewayResult.Failure -> {
-                    if (result.reason == BillingFailureReason.STORE_UNAVAILABLE) {
-                        storeAvailable = false
-                        buyReady = false
+                    // Play returns BILLING_UNAVAILABLE (3) from ProxyBillingActivity when a
+                    // checkout payment method is declined (e.g. "Test card, always declines").
+                    // The store just opened and responded, so keep buy enabled for retry.
+                    message = if (result.reason == BillingFailureReason.STORE_UNAVAILABLE) {
+                        failureMessage(BillingFailureReason.BILLING_ERROR)
+                    } else {
+                        failureMessage(result.reason)
                     }
-                    message = failureMessage(result.reason)
                     publish()
                 }
                 is BillingGatewayResult.Success -> {

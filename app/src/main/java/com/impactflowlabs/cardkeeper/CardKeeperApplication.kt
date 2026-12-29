@@ -52,7 +52,11 @@ class CardKeeperApplication : Application(), SingletonImageLoader.Factory, Confi
                 add(EncryptedImageDecoder.Factory(context))
             }
             .diskCachePolicy(coil3.request.CachePolicy.DISABLED) // Disable disk cache for security
-            .logger(DebugLogger())
+            .apply {
+                if (BuildConfig.DEBUG) {
+                    logger(DebugLogger())
+                }
+            }
             .build()
     }
 }

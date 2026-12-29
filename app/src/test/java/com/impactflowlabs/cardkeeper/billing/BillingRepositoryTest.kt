@@ -467,7 +467,7 @@ class BillingRepositoryTest {
     }
 
     @Test
-    fun `store unavailable purchase update disables buy and reports the reason`() = runTest {
+    fun `declined billing unavailable purchase update keeps buy enabled for retry`() = runTest {
         val gateway = FakeBillingGateway()
         val repo = newRepository(gateway, FakeCacheStore())
         repo.reconcile()
@@ -478,10 +478,10 @@ class BillingRepositoryTest {
         )
         advanceUntilIdle()
 
-        assertThat(repo.state.value.storeAvailable).isFalse()
-        assertThat(repo.state.value.canBuy).isFalse()
+        assertThat(repo.state.value.storeAvailable).isTrue()
+        assertThat(repo.state.value.canBuy).isTrue()
         assertThat(repo.state.value.message)
-            .isEqualTo("Google Play Store is unavailable on this device.")
+            .isEqualTo("Purchase could not be completed. Try again.")
     }
 
     @Test

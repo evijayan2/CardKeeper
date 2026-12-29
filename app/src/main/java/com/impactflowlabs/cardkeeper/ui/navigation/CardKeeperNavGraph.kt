@@ -256,6 +256,7 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
             val staleMessage = remember(trigger) { proState.message }
             LaunchedEffect(trigger) {
                 if (staleMessage != null) billingRepository.clearMessageIf(staleMessage)
+                billingRepository.reconcile()
             }
             com.impactflowlabs.cardkeeper.ui.monetization.ProUpgradeBottomSheet(
                 trigger = trigger,
