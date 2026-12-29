@@ -77,7 +77,7 @@ internal fun KardsProSection(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            if (proState.storeAvailable == false && proState.priceText != null) {
+            if (proState.storeAvailable == false && proState.priceText != null && proState.message == null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Store unavailable. Buying is disabled until Google Play is reachable.",
