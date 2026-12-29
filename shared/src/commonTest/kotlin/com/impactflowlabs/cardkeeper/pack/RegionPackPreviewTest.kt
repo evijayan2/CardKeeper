@@ -177,6 +177,33 @@ class RegionPackPreviewTest {
         assertEquals("NFC", formatPreviewModeLabel("nfc_emv"))
         assertEquals("QR", formatPreviewModeLabel("aadhaar_secure_qr"))
         assertEquals("MRZ", formatPreviewModeLabel("icao_mrz"))
+        assertEquals("OCR", formatPreviewModeLabel("mlkit_text"))
+        assertEquals("Barcode", formatPreviewModeLabel("barcode_passthrough"))
         assertEquals("Custom Mode", formatPreviewModeLabel("custom_mode"))
+    }
+
+    @Test
+    fun `modeSummary maps real bundled engine slugs without raw names`() {
+        val card = DocumentTypePreview(
+            qualifiedTypeId = "global:credit_card",
+            displayName = "Credit Card",
+            category = "finance",
+            captureModes = listOf("nfc_emv", "mlkit_text", "photo", "manual"),
+            supportedScans = listOf("photo", "nfc"),
+            fields = emptyList(),
+            isDegraded = false
+        )
+        assertEquals("Photo · NFC · OCR · Manual", card.modeSummary())
+
+        val rewards = DocumentTypePreview(
+            qualifiedTypeId = "global:rewards_card",
+            displayName = "Rewards Card",
+            category = "rewards",
+            captureModes = listOf("barcode_passthrough", "mlkit_text", "photo", "manual"),
+            supportedScans = listOf("photo", "barcode", "qr"),
+            fields = emptyList(),
+            isDegraded = false
+        )
+        assertEquals("Photo · Barcode · QR · OCR · Manual", rewards.modeSummary())
     }
 }

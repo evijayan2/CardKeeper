@@ -276,6 +276,12 @@ def validateDocument = { String docCtx, Map doc, Set<String> seenTypeIds, List<S
         }
     }
 
+    if (doc.searchAliases != null) {
+        if (!(doc.searchAliases instanceof List) || doc.searchAliases.any { !it?.toString()?.trim() }) {
+            errors << "${docCtx}: searchAliases must be an array of non-empty strings"
+        }
+    }
+
     def fieldKeys = [] as Set
     if (!(doc.fields instanceof List) || doc.fields.isEmpty()) {
         errors << "${docCtx}: requires non-empty 'fields' array"
@@ -311,6 +317,9 @@ def validateDocument = { String docCtx, Map doc, Set<String> seenTypeIds, List<S
                 if (!(scanAction in allowedFieldScanActions)) {
                     errors << "${fCtx}: invalid scanAction '${scanAction}' for '${key}'. Allowed: ${allowedFieldScanActions}"
                 }
+            }
+            if (field.searchIssuer == true && field.sensitive == true) {
+                errors << "${fCtx}: sensitive field '${key}' cannot be a searchIssuer"
             }
         }
     }

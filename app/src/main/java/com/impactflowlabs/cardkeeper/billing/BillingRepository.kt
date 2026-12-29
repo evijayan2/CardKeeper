@@ -5,6 +5,7 @@ import com.impactflowlabs.cardkeeper.monetization.EntitlementState
 import com.impactflowlabs.cardkeeper.monetization.KARDS_PRO_SKU
 import com.impactflowlabs.cardkeeper.util.KardsJson
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -39,7 +40,8 @@ class BillingRepository(
     private val now: () -> Long = System::currentTimeMillis,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val json: Json = KardsJson,
-    private val debugForcePro: Boolean = false
+    private val debugForcePro: Boolean = false,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     private val _state = MutableStateFlow(EntitlementState(isPro = debugForcePro))
     val state: StateFlow<EntitlementState> = _state.asStateFlow()
@@ -55,6 +57,7 @@ class BillingRepository(
     private var storeAvailable: Boolean? = null
     private var buyReady = false
     private var busy = false
+    private var awaitingPurchaseUpdateAt = 0L
     private var message: String? = null
     private var lastReconcileFinishedAt = 0L
 
@@ -70,8 +73,9 @@ class BillingRepository(
      */
     suspend fun reconcile() {
         mutex.withLock {
+            val clearedStuckPurchase = clearStuckPurchaseBusyLocked()
             val elapsed = now() - lastReconcileFinishedAt
-            if (lastReconcileFinishedAt != 0L && elapsed >= 0L && elapsed < RECONCILE_THROTTLE_MS) {
+            if (!clearedStuckPurchase && lastReconcileFinishedAt != 0L && elapsed >= 0L && elapsed < RECONCILE_THROTTLE_MS) {
                 return
             }
             val synced = runSyncLocked(userInitiated = false)
@@ -84,6 +88,7 @@ class BillingRepository(
     /** User-triggered "Restore Purchases": ignores the throttle and reports the outcome. */
     suspend fun restorePurchases() {
         mutex.withLock {
+            awaitingPurchaseUpdateAt = 0L
             val synced = runSyncLocked(userInitiated = true)
             lastReconcileFinishedAt = if (synced) now() else 0L
         }
@@ -106,8 +111,13 @@ class BillingRepository(
     suspend fun startPurchase(activity: Activity) {
         val allowed = mutex.withLock {
             ensureLoadedLocked()
+            if (awaitingPurchaseUpdateAt != 0L && isPurchaseUpdateTimedOutLocked()) {
+                clearStuckPurchaseBusyLocked()
+                publish()
+            }
             if (!_state.value.canBuy) return@withLock false
             busy = true
+            awaitingPurchaseUpdateAt = 0L
             message = null
             publish()
             true
@@ -115,9 +125,10 @@ class BillingRepository(
         if (!allowed) return
 
         var launchFailure: BillingFailureReason? = null
+        var waitingForPurchaseUpdate = false
         try {
             when (val result = gateway.launchPurchase(activity, KARDS_PRO_SKU)) {
-                is BillingGatewayResult.Success -> Unit
+                is BillingGatewayResult.Success -> waitingForPurchaseUpdate = true
                 is BillingGatewayResult.Failure -> launchFailure = result.reason
             }
         } catch (e: CancellationException) {
@@ -128,14 +139,19 @@ class BillingRepository(
             // NonCancellable keeps busy from wedging if the caller is cancelled mid-launch.
             withContext(NonCancellable) {
                 mutex.withLock {
-                    busy = false
-                    val reason = launchFailure
-                    if (reason != null && reason != BillingFailureReason.ITEM_ALREADY_OWNED) {
-                        message = failureMessage(reason)
-                    }
-                    if (reason == BillingFailureReason.STORE_UNAVAILABLE) {
-                        storeAvailable = false
-                        buyReady = false
+                    if (waitingForPurchaseUpdate) {
+                        awaitingPurchaseUpdateAt = now()
+                    } else {
+                        busy = false
+                        awaitingPurchaseUpdateAt = 0L
+                        val reason = launchFailure
+                        if (reason != null && reason != BillingFailureReason.ITEM_ALREADY_OWNED) {
+                            message = failureMessage(reason)
+                        }
+                        if (reason == BillingFailureReason.STORE_UNAVAILABLE) {
+                            storeAvailable = false
+                            buyReady = false
+                        }
                     }
                     publish()
                 }
@@ -151,6 +167,9 @@ class BillingRepository(
     private suspend fun handlePurchaseUpdate(result: BillingGatewayResult<List<BillingPurchase>>) {
         mutex.withLock {
             ensureLoadedLocked()
+            // The Play sheet closed: clear the busy state kept from startPurchase.
+            busy = false
+            awaitingPurchaseUpdateAt = 0L
             when (result) {
                 is BillingGatewayResult.Failure -> {
                     if (result.reason == BillingFailureReason.STORE_UNAVAILABLE) {
@@ -203,11 +222,13 @@ class BillingRepository(
             } else {
                 // Confirmed active-purchase list without Kards Pro: revoke cached entitlement.
                 val hadPending = cache.pendingSku == KARDS_PRO_SKU
+                var persisted = true
                 if (hadEntitlement || hadPending) {
                     cache = cache.copy(entitlement = null, pendingSku = null)
-                    persistLocked()
+                    persisted = persistLocked()
                 }
                 when {
+                    !persisted -> message = PERSIST_FAILED_MESSAGE
                     userInitiated && hadEntitlement ->
                         message = "No active Pro purchase was found for this account."
                     userInitiated -> message = "No purchases to restore."
@@ -221,8 +242,10 @@ class BillingRepository(
                     val price = productResult.value.formattedPrice?.trim()?.takeIf { it.isNotEmpty() }
                     if (price != null && price != cache.priceText) {
                         cache = cache.copy(priceText = price)
-                        persistLocked()
+                        if (!persistLocked() && message == null) message = PERSIST_FAILED_MESSAGE
                     }
+                    publish()
+                    return true
                 }
                 is BillingGatewayResult.Failure -> {
                     buyReady = false
@@ -232,10 +255,11 @@ class BillingRepository(
                     if (userInitiated && message == null) {
                         message = failureMessage(productResult.reason)
                     }
+                    publish()
+                    // Do not throttle retries when Play answered purchases but product details failed.
+                    return false
                 }
             }
-            publish()
-            return true
         } finally {
             if (userInitiated) {
                 busy = false
@@ -267,15 +291,28 @@ class BillingRepository(
                     ),
                     pendingSku = null
                 )
-                persistLocked()
+                val persisted = persistLocked()
                 if (userInitiated) {
-                    message = if (wasPro) "Purchases restored." else "Kards Pro unlocked."
+                    message = when {
+                        !persisted -> PERSIST_FAILED_MESSAGE
+                        wasPro -> "Purchases restored."
+                        else -> "Kards Pro unlocked."
+                    }
+                } else if (!persisted) {
+                    message = PERSIST_FAILED_MESSAGE
                 }
             }
             GatewayPurchaseState.PENDING -> {
                 // PENDING (for example India UPI) never unlocks Pro.
                 cache = cache.copy(entitlement = null, pendingSku = KARDS_PRO_SKU)
-                persistLocked()
+                val persisted = persistLocked()
+                message = if (!persisted) {
+                    PERSIST_FAILED_MESSAGE
+                } else if (userInitiated) {
+                    PENDING_PURCHASE_MESSAGE
+                } else {
+                    message
+                }
             }
             GatewayPurchaseState.UNSPECIFIED -> {
                 if (userInitiated) {
@@ -285,42 +322,36 @@ class BillingRepository(
         }
     }
 
-    private fun ensureLoadedLocked() {
+    private suspend fun ensureLoadedLocked() {
         if (cacheLoaded) return
-        val blob = try {
-            cacheStore.read()
-        } catch (e: Exception) {
-            null
-        }
-        if (blob == null) {
-            cacheLoaded = true
-            cache = EntitlementCache()
-            return
-        }
-        val key = keyProvider()
-        if (key == null) {
-            // Vault locked: fail closed now, keep the blob for a later unlocked read.
-            cache = EntitlementCache()
-            publish()
-            return
-        }
-        val decoded = try {
-            EntitlementCacheCodec.decode(blob, key, json)
-        } finally {
-            key.fill(0)
-        }
-        cacheLoaded = true
-        if (decoded == null) {
-            // Corrupt or undecryptable cache: fail closed and drop the unreadable blob.
-            try {
-                cacheStore.delete()
-            } catch (_: Exception) {
-                // Nothing else to do; state remains non-Pro.
+        val result = withContext(ioDispatcher) {
+            val blob = try {
+                cacheStore.read()
+            } catch (e: Exception) {
+                null
             }
-            cache = EntitlementCache()
-        } else {
-            cache = sanitize(decoded)
+            if (blob == null) return@withContext CacheLoadResult(EntitlementCache(), loaded = true)
+            val key = keyProvider()
+                ?: return@withContext CacheLoadResult(EntitlementCache(), loaded = false)
+            val decoded = try {
+                EntitlementCacheCodec.decode(blob, key, json)
+            } finally {
+                key.fill(0)
+            }
+            if (decoded == null) {
+                // Corrupt or undecryptable cache: fail closed and drop the unreadable blob.
+                try {
+                    cacheStore.delete()
+                } catch (_: Exception) {
+                    // Nothing else to do; state remains non-Pro.
+                }
+                CacheLoadResult(EntitlementCache(), loaded = true)
+            } else {
+                CacheLoadResult(sanitize(decoded), loaded = true)
+            }
         }
+        cacheLoaded = result.loaded
+        cache = result.cache
         publish()
     }
 
@@ -336,14 +367,14 @@ class BillingRepository(
         return loaded.copy(entitlement = entitlement, pendingSku = pendingSku)
     }
 
-    private fun persistLocked(): Boolean {
-        val key = keyProvider() ?: return false
+    private suspend fun persistLocked(): Boolean = withContext(ioDispatcher) {
+        val key = keyProvider() ?: return@withContext false
         val blob = try {
             EntitlementCacheCodec.encode(cache, key, json)
         } finally {
             key.fill(0)
-        } ?: return false
-        return try {
+        } ?: return@withContext false
+        try {
             cacheStore.write(blob)
         } catch (e: Exception) {
             false
@@ -370,9 +401,36 @@ class BillingRepository(
         )
     }
 
+    private fun isPurchaseUpdateTimedOutLocked(): Boolean {
+        val elapsed = now() - awaitingPurchaseUpdateAt
+        return elapsed < 0L || elapsed >= PURCHASE_BUSY_TIMEOUT_MS
+    }
+
+    /** Clears busy when a previous launch never received onPurchasesUpdated. */
+    private fun clearStuckPurchaseBusyLocked(): Boolean {
+        if (awaitingPurchaseUpdateAt == 0L) return false
+        awaitingPurchaseUpdateAt = 0L
+        busy = false
+        publish()
+        return true
+    }
+
+    private data class CacheLoadResult(val cache: EntitlementCache, val loaded: Boolean)
+
     companion object {
         /** Minimum gap between silent reconcile attempts (onCreate + onResume double-fire). */
         const val RECONCILE_THROTTLE_MS: Long = 1_500L
+
+        /** Fallback timeout for clearing busy when a purchase callback never arrives. */
+        const val PURCHASE_BUSY_TIMEOUT_MS: Long = 30_000L
+
+        /** User-facing message when the encrypted offline cache cannot be written. */
+        const val PERSIST_FAILED_MESSAGE: String =
+            "Could not save Kards Pro status on this device. Try Restore Purchases."
+
+        /** User-facing message shown when Google Play reports a PENDING purchase (e.g., India UPI). */
+        const val PENDING_PURCHASE_MESSAGE: String =
+            "Payment pending — Pro will unlock automatically once Google Play confirms."
 
         internal fun failureMessage(reason: BillingFailureReason): String = when (reason) {
             BillingFailureReason.STORE_UNAVAILABLE ->

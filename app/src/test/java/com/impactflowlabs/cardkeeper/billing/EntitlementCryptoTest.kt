@@ -7,6 +7,9 @@ import com.impactflowlabs.cardkeeper.util.KeyManager
 import org.junit.jupiter.api.Test
 import java.security.SecureRandom
 import java.util.Base64
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 class EntitlementCryptoTest {
 
@@ -43,6 +46,12 @@ class EntitlementCryptoTest {
         val tampered = Base64.getEncoder().encodeToString(blob)
         assertThat(EntitlementCrypto.open(tampered, key)).isNull()
 
+        val wrongVersion = Base64.getDecoder().decode(sealed).also { it[0] = 99 }
+        assertThat(EntitlementCrypto.open(Base64.getEncoder().encodeToString(wrongVersion), key)).isNull()
+
+        val wrongAad = "other_domain".toByteArray(Charsets.UTF_8)
+        assertThat(EntitlementCrypto.open(sealed, key, aad = wrongAad)).isNull()
+
         assertThat(EntitlementCrypto.open("not-base64!!", key)).isNull()
         assertThat(EntitlementCrypto.open("", key)).isNull()
         assertThat(EntitlementCrypto.seal(plaintext, ByteArray(3))).isNull()
@@ -50,6 +59,32 @@ class EntitlementCryptoTest {
         assertThat(EntitlementCrypto.seal(plaintext, ByteArray(16))).isNull()
         assertThat(EntitlementCrypto.seal(plaintext, ByteArray(24))).isNull()
         assertThat(EntitlementCrypto.open(sealed, ByteArray(16))).isNull()
+    }
+
+    @Test
+    fun `open reads legacy v0 blobs without version byte or AAD including iv starting with 1`() {
+        val key = EntitlementCrypto.deriveKey(ByteArray(32) { 11 })
+        val plaintext = """{"entitlement":null,"priceText":"$4.99"}""".toByteArray(Charsets.UTF_8)
+
+        fun sealLegacyV0(firstIvByte: Byte): String {
+            val iv = ByteArray(12) { it.toByte() }.also { it[0] = firstIvByte }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+            return Base64.getEncoder().encodeToString(iv + cipher.doFinal(plaintext))
+        }
+
+        // Regular legacy IV and worst-case IV colliding with v1 version byte (0x01).
+        val legacyBlob = sealLegacyV0(0x42)
+        val collidingIvBlob = sealLegacyV0(0x01)
+        assertThat(EntitlementCrypto.open(legacyBlob, key)).isEqualTo(plaintext)
+        assertThat(EntitlementCrypto.open(collidingIvBlob, key)).isEqualTo(plaintext)
+
+        // Wrong key, tampered ciphertext, and custom AAD must still fail closed.
+        val wrongKey = EntitlementCrypto.deriveKey(ByteArray(32) { 12 })
+        assertThat(EntitlementCrypto.open(legacyBlob, wrongKey)).isNull()
+        val tampered = Base64.getDecoder().decode(legacyBlob).also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() }
+        assertThat(EntitlementCrypto.open(Base64.getEncoder().encodeToString(tampered), key)).isNull()
+        assertThat(EntitlementCrypto.open(legacyBlob, key, aad = "custom_domain".toByteArray())).isNull()
     }
 
     @Test

@@ -23,7 +23,8 @@
       "required": true,
       "displayOrder": 1,
       "cardFaceSlot": "primary",
-      "inputType": "text"
+      "inputType": "text",
+      "searchIssuer": true
     },
     {
       "key": "member_id",

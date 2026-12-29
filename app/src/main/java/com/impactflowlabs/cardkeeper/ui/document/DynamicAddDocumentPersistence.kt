@@ -79,6 +79,7 @@ internal fun buildDynamicRecordForSave(
         schemaSnapshotJson = schemaSnapshotJson,
         folderName = normalizedFolder,
         tagsJson = encodedTags,
+        isPinned = existingRecord?.isPinned ?: false,
         createdAt = existingRecord?.createdAt ?: now,
         updatedAt = now
     )

@@ -23,7 +23,7 @@ $ErrorActionPreference = 'Stop'
 
 $RootDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $RunnerComponent = 'com.impactflowlabs.cardkeeper.test/androidx.test.runner.AndroidJUnitRunner'
-$DefaultClasses = 'com.impactflowlabs.cardkeeper.ui.DynamicCardFlowsUiTest,com.impactflowlabs.cardkeeper.ui.StartupRetryUiTest,com.impactflowlabs.cardkeeper.ui.AppNavigationTest,com.impactflowlabs.cardkeeper.ui.ExportOptionsDialogTest,com.impactflowlabs.cardkeeper.ui.PinnedQuickActionsUiTest,com.impactflowlabs.cardkeeper.ui.monetization.ProUpgradeBottomSheetTest,com.impactflowlabs.cardkeeper.ui.SearchUiTest'
+$DefaultClasses = 'com.impactflowlabs.cardkeeper.ui.DynamicCardFlowsUiTest,com.impactflowlabs.cardkeeper.ui.StartupRetryUiTest,com.impactflowlabs.cardkeeper.ui.AppNavigationTest,com.impactflowlabs.cardkeeper.ui.ExportOptionsDialogTest,com.impactflowlabs.cardkeeper.ui.PinnedQuickActionsUiTest,com.impactflowlabs.cardkeeper.ui.monetization.ProTitleBadgeTest,com.impactflowlabs.cardkeeper.ui.monetization.ProUpgradeBottomSheetTest,com.impactflowlabs.cardkeeper.ui.SearchUiTest,com.impactflowlabs.cardkeeper.data.repository.DocumentSearchFtsInstrumentedTest,com.impactflowlabs.cardkeeper.billing.EntitlementCacheInstrumentedTest,com.impactflowlabs.cardkeeper.ui.NfcScanButtonUiTest,com.impactflowlabs.cardkeeper.ui.settings.RegionPackPreviewSheetTest'
 
 if ([string]::IsNullOrWhiteSpace($Classes)) {
     $Classes = $DefaultClasses

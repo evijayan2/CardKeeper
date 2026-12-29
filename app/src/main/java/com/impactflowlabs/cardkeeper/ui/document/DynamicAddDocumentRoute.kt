@@ -1,7 +1,6 @@
 package com.impactflowlabs.cardkeeper.ui.document
 
 import android.Manifest
-import android.app.Activity
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,6 +24,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -53,6 +53,7 @@ import com.impactflowlabs.cardkeeper.scanning.nfc.hasNfcPermission
 import com.impactflowlabs.cardkeeper.scanning.nfc.resolveNfcHardwareStatus
 import com.impactflowlabs.cardkeeper.ui.common.parseOrganizationTagsInput
 import com.impactflowlabs.cardkeeper.util.appCardImagesDirectory
+import com.impactflowlabs.cardkeeper.util.findFragmentActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,7 +75,7 @@ fun DynamicAddDocumentRoute(
     onRequestProUpgrade: (ProTrigger) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val activity = context as Activity
+    val activity = remember(context) { context.findFragmentActivity() }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val localeTag = remember { Locale.getDefault().toLanguageTag() }
@@ -83,6 +84,8 @@ fun DynamicAddDocumentRoute(
     }
     val repository = container?.documentRecordRepository
     val featureGate = remember(container) { container?.entitlementManager ?: FeatureGate.AllowAll }
+    val isPro by featureGate.isPro.collectAsState()
+    var pendingSaveAfterPro by rememberSaveable { mutableStateOf(false) }
     val packId = remember(qualifiedTypeId) { qualifiedTypeId.substringBefore(':', "") }
     // Load the existing record and its schema off the main thread in one pass so the form
     // never reads SQLCipher synchronously during composition.
@@ -247,12 +250,21 @@ fun DynamicAddDocumentRoute(
             )
             withContext(Dispatchers.Main.immediate) {
                 if (outcome == SaveOutcome.PRO_REQUIRED) {
+                    pendingSaveAfterPro = true
                     onRequestProUpgrade(ProTrigger.CARD_LIMIT)
                 } else {
+                    pendingSaveAfterPro = false
                     state.sessionCreatedImages = emptySet()
                     navigateBack(homeTabIndexForCategory(savedCategory))
                 }
             }
+        }
+    }
+
+    LaunchedEffect(isPro, pendingSaveAfterPro) {
+        if (isPro && pendingSaveAfterPro) {
+            pendingSaveAfterPro = false
+            onSave()
         }
     }
 
@@ -366,7 +378,7 @@ fun DynamicAddDocumentRoute(
                             }
                         }
                     },
-                    nfcSupported = nfcStatus != NfcHardwareStatus.UNSUPPORTED,
+                    nfcSupported = nfcStatus != NfcHardwareStatus.UNSUPPORTED && activity != null,
                     modifier = Modifier.padding(padding)
                 )
             }
@@ -374,7 +386,7 @@ fun DynamicAddDocumentRoute(
 
         DynamicScanFieldOverlay(state, docType, localeTag, snackbarHostState, scope)
         DynamicCameraOverlay(state, capture)
-        if (state.showNfcScanDialog) {
+        if (state.showNfcScanDialog && activity != null) {
             NfcCardScanDialog(
                 activity = activity,
                 onResult = { result ->

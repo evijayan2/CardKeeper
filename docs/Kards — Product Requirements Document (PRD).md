@@ -228,6 +228,7 @@ Mirrors **Travel Document Vault's** one-time-unlock approach to avoid subscripti
 | Password-Protected PDF Export (In-Memory AES) | Included | Included | Included |
 | Selective PDF Image/Page Export (ExportOptionsDialog) | — (Free exports full item PDF) | Included | Included |
 | Total Saved Cards (across all 4 categories) | **Up to 10 cards total** | **Unlimited** | Unlimited |
+| Pinned "Active Trip" Cards (Home deck) | **Up to 4 cards** | **Up to 10 cards** | Up to 10 cards |
 | Active Region Packs (global always included) | **1 Region Pack** | **Unlimited / Multi-Region** | Unlimited |
 | Custom Card Templates *(Wave 3.1)* | Up to 3 | Unlimited | Unlimited |
 | Additional / Downloadable Region Packs | — | Included | Included |
@@ -243,7 +244,7 @@ Mirrors **Travel Document Vault's** one-time-unlock approach to avoid subscripti
 * A simple 10-card total vault cap paired with a 1-region Free limit creates clear, honest Google Play Store messaging ("Store up to 10 cards in 1 region free. One-time Pro unlocks unlimited cards & all regions forever.") and drives natural conversion among expats, multi-nationals, power users, and family managers.  
 * **v1.0.7 Grandfathering:** Existing users upgrading from v1.0.7 with more than 10 saved cards retain full view, edit, export, and delete access to all existing cards; the 10-card Free cap gates only adding new cards while `totalCards >= 10`.  
 * **Custom Template OCR Progression (Wave 3.1 \-\> Wave 4):** Wave 3.1 ships the mobile Template Builder with Manual \+ Photo \+ Barcode/QR capture (while OCR regex pipelines work via imported `.kards-template.json`). Wave 3.1/4 adds **Tap-to-Fill OCR** and **No-Code Smart Presets** (*After Label*, *Fixed Digits*, *Date*, *Phone* compiling to ReDoS-safe Schema v2.1 JSON) in the **Free tier** (within the 3-template Free cap) to fuel high-quality community template sharing, while gating **Advanced Regex** in-app to **Pro**.
-* **Wave 3 Launch Scope (deferred features):** Wave 3 ships Play Billing, `EntitlementManager` (10-card cap, 1 active region pack, selective PDF export, multi-region selective `.kards` export — restore/import is never gated), Preview-Before-You-Pay catalog, Card-Face Quick Actions, Pinned "Active Trip" deck and zero-PII FTS5 search (`KARDS-303`, `304`, `306`, `307`, `308`, `309`). Custom card templates (`KARDS-301`, `KARDS-302`) and Family Profiles (`KARDS-305`, including `KARDS-305b`: Home renders from `document_records` — Option C) are deferred to **Wave 3.1** and are not advertised at launch.  
+* **Wave 3 Launch Scope (deferred features):** Wave 3 ships Play Billing, `EntitlementManager` (10-card cap, 4-pin Free / 10-pin Pro Active Trip cap, 1 active region pack, selective PDF export, multi-region selective `.kards` export — restore/import is never gated), Preview-Before-You-Pay catalog, Card-Face Quick Actions, Pinned "Active Trip" deck and zero-PII FTS5 search (`KARDS-303`, `304`, `306`, `307`, `308`, `309`). Custom card templates (`KARDS-301`, `KARDS-302`) and Family Profiles (`KARDS-305`, including `KARDS-305b`: Home renders from `document_records` — Option C) are deferred to **Wave 3.1** and are not advertised at launch.  
 
 ## **5.1 Pricing, Conversion & Post-Wave 4 Sustainability**
 

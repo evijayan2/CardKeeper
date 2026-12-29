@@ -21,6 +21,9 @@
   "requiredCapabilities": [
     "aadhaar_secure_qr"
   ],
+  "searchAliases": [
+    "aadhar"
+  ],
   "fields": [
     {
       "key": "uid",

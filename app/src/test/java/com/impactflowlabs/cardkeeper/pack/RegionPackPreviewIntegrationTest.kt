@@ -32,6 +32,9 @@ class RegionPackPreviewIntegrationTest {
         assertThat(preview.documents.all { it.qualifiedTypeId.startsWith("us:") }).isTrue()
         assertThat(preview.documents.any { it.qualifiedTypeId == "us:drivers_license" }).isTrue()
         assertThat(preview.documents.all { it.fields.isNotEmpty() }).isTrue()
+        assertThat(preview.documents.flatMap { doc ->
+            (doc.supportedScans + doc.captureModes).map(::formatPreviewModeLabel)
+        }).containsNoneOf("mlkit_text", "barcode_passthrough", "Mlkit Text", "Barcode Passthrough")
     }
 
     @Test
@@ -56,5 +59,8 @@ class RegionPackPreviewIntegrationTest {
         assertThat(preview.displayName).isEqualTo("भारत")
         assertThat(preview.documents.all { it.qualifiedTypeId.startsWith("in:") }).isTrue()
         assertThat(preview.documents.any { it.qualifiedTypeId == "in:aadhaar" }).isTrue()
+        val aadhaar = preview.documents.first { it.qualifiedTypeId == "in:aadhaar" }
+        assertThat(aadhaar.modeSummary()).contains("OCR")
+        assertThat(aadhaar.modeSummary()).doesNotContain("Mlkit")
     }
 }

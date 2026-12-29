@@ -73,8 +73,9 @@ fun resolveNfcHardwareStatus(context: Context): NfcHardwareStatus = try {
 object NfcEmvReader {
     private const val TAG = "NfcEmvReader"
     private const val ISO_DEP_TIMEOUT_MS = 3_000
-    private const val MAX_CANDIDATE_AIDS = 6
+    private const val MAX_CANDIDATE_AIDS = 8
     private const val MAX_TOTAL_RECORDS = 16
+    private const val MAX_GET_RESPONSE_CHUNKS = 8
 
     // "2PAY.SYS.DDF01" (Contactless Payment System Environment)
     private val PPSE_NAME = "2PAY.SYS.DDF01".toByteArray(Charsets.US_ASCII)
@@ -107,9 +108,9 @@ object NfcEmvReader {
         return try {
             isoDep.timeout = ISO_DEP_TIMEOUT_MS
             isoDep.connect()
-            val candidateAids = selectPpseAndExtractAids(isoDep, buffersToZero)
-                .ifEmpty { FALLBACK_AIDS }
-                .take(MAX_CANDIDATE_AIDS)
+            val candidateAids = resolveCandidateAids(
+                selectPpseAndExtractAids(isoDep, buffersToZero)
+            )
 
             for (aidHex in candidateAids) {
                 val aidData = readApplication(isoDep, aidHex, buffersToZero)
@@ -172,7 +173,7 @@ object NfcEmvReader {
         val fci = transceive(isoDep, buildSelectCommand(aidBytes), "select_aid", buffers) ?: return null
         val fciNodes = EmvTlvParser.parse(fci)
         val pdolBytes = EmvTlvParser.findFirst(fciNodes, "9F38")?.value
-        val gpoData = buildGpoCommand(pdolBytes)
+        val gpoData = buildGpoCommand(pdolBytes) ?: return null
         val gpoResponse = transceive(isoDep, gpoData, "gpo", buffers) ?: return null
 
         val responses = mutableListOf(fci, gpoResponse)
@@ -213,10 +214,17 @@ object NfcEmvReader {
         return EmvTlvParser.parseAfl(format1.copyOfRange(2, format1.size))
     }
 
+    internal fun resolveCandidateAids(ppseAids: List<String>): List<String> =
+        (if (ppseAids.isEmpty()) FALLBACK_AIDS else ppseAids)
+            .map { it.trim().uppercase() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(MAX_CANDIDATE_AIDS)
+
     private fun buildSelectCommand(name: ByteArray): ByteArray =
         byteArrayOf(0x00, 0xA4.toByte(), 0x04, 0x00, name.size.toByte()) + name + byteArrayOf(0x00)
 
-    private fun buildGpoCommand(pdolBytes: ByteArray?): ByteArray {
+    private fun buildGpoCommand(pdolBytes: ByteArray?): ByteArray? {
         val pdolData = if (pdolBytes != null && pdolBytes.isNotEmpty()) {
             val entries = EmvTlvParser.parsePdol(pdolBytes)
             val un = ByteArray(4).also { secureRandom.nextBytes(it) }
@@ -224,7 +232,9 @@ object NfcEmvReader {
         } else {
             ByteArray(0)
         }
+        if (pdolData.size > EmvTlvParser.MAX_PDOL_DATA_LENGTH) return null
         val payload = byteArrayOf(0x83.toByte(), pdolData.size.toByte()) + pdolData
+        if (payload.size > 0xFF) return null
         return byteArrayOf(0x80.toByte(), 0xA8.toByte(), 0x00, 0x00, payload.size.toByte()) +
             payload + byteArrayOf(0x00)
     }
@@ -241,19 +251,69 @@ object NfcEmvReader {
         buffers: MutableList<ByteArray>
     ): ByteArray? {
         val startNs = System.nanoTime()
-        val raw = isoDep.transceive(command)
-        buffers.add(raw)
-        if (raw.size < 2) {
+        var current = isoDep.transceive(command)
+        buffers.add(current)
+        if (current.size < 2) {
             logDebugStep(stepName, sw = 0x0000, ok = false, startNs = startNs)
             return null
         }
-        val sw1 = raw[raw.size - 2].toInt() and 0xFF
-        val sw2 = raw[raw.size - 1].toInt() and 0xFF
+
+        // EMV 6C <Le>: re-issue once with the exact response length requested by the card.
+        var sw1 = current[current.size - 2].toInt() and 0xFF
+        var sw2 = current[current.size - 1].toInt() and 0xFF
+        if (sw1 == 0x6C && command.isNotEmpty()) {
+            val retryCmd = command.copyOf()
+            retryCmd[retryCmd.size - 1] = sw2.toByte()
+            current = isoDep.transceive(retryCmd)
+            buffers.add(current)
+            if (current.size < 2) {
+                logDebugStep(stepName, sw = 0x0000, ok = false, startNs = startNs)
+                return null
+            }
+            sw1 = current[current.size - 2].toInt() and 0xFF
+            sw2 = current[current.size - 1].toInt() and 0xFF
+        }
+
+        // EMV 61 <len>: collect chained response bytes with bounded GET RESPONSE commands.
+        if (sw1 == 0x61) {
+            val chunks = mutableListOf<ByteArray>()
+            if (current.size > 2) {
+                val firstPart = current.copyOfRange(0, current.size - 2)
+                buffers.add(firstPart)
+                chunks.add(firstPart)
+            }
+            var remaining = sw2
+            var iterations = 0
+            while (sw1 == 0x61 && iterations < MAX_GET_RESPONSE_CHUNKS) {
+                val getResponse = byteArrayOf(0x00, 0xC0.toByte(), 0x00, 0x00, remaining.toByte())
+                current = isoDep.transceive(getResponse)
+                buffers.add(current)
+                if (current.size < 2) {
+                    logDebugStep(stepName, sw = 0x0000, ok = false, startNs = startNs)
+                    return null
+                }
+                val body = current.copyOfRange(0, current.size - 2)
+                buffers.add(body)
+                chunks.add(body)
+                sw1 = current[current.size - 2].toInt() and 0xFF
+                sw2 = current[current.size - 1].toInt() and 0xFF
+                remaining = sw2
+                iterations++
+            }
+            val sw = (sw1 shl 8) or sw2
+            val ok = sw == 0x9000
+            logDebugStep(stepName, sw = sw, ok = ok, startNs = startNs)
+            if (!ok) return null
+            val merged = chunks.reduceOrNull { acc, bytes -> acc + bytes } ?: ByteArray(0)
+            buffers.add(merged)
+            return merged
+        }
+
         val sw = (sw1 shl 8) or sw2
         val ok = sw == 0x9000
         logDebugStep(stepName, sw = sw, ok = ok, startNs = startNs)
         if (!ok) return null
-        val data = raw.copyOfRange(0, raw.size - 2)
+        val data = current.copyOfRange(0, current.size - 2)
         buffers.add(data)
         return data
     }

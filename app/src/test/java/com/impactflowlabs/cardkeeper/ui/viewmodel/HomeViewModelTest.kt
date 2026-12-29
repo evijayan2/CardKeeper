@@ -269,4 +269,111 @@ class HomeViewModelTest {
         verify(exactly = 0) { repository.setPinned(candidate.id, true) }
         verify(exactly = 1) { repository.setPinned(pinned.first().id, false) }
     }
+
+    @Test
+    fun `pro users can pin up to ten cards and eleventh is rejected`() = runTest {
+        val pinned = (1..9).map { index ->
+            record("doc:$index", title = "Pinned ${index.toString().padStart(2, '0')}", isPinned = true)
+        }
+        val tenth = record("doc:10", title = "Card 10")
+        val eleventh = record("doc:11", title = "Card 11")
+        val repository: DocumentRecordRepository = mockk {
+            every { observeAll() } returns flowOf(pinned + tenth + eleventh)
+            every { setPinned(any(), any()) } returns Unit
+        }
+        val viewModel = HomeViewModel(
+            documentRecordRepository = repository,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+            isPro = flowOf(true)
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem().pinnedDocuments).hasSize(9)
+            assertThat(viewModel.togglePin(tenth, isPro = true)).isTrue()
+            assertThat(viewModel.togglePin(eleventh, isPro = true)).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(exactly = 1) { repository.setPinned(tenth.id, true) }
+        verify(exactly = 0) { repository.setPinned(eleventh.id, true) }
+    }
+
+    @Test
+    fun `rapid double pin when three are pinned blocks fifth before db re-emits`() = runTest {
+        val pinned = (1..3).map { index ->
+            record("doc:$index", title = "Pinned $index", isPinned = true)
+        }
+        val fourth = record("doc:4", title = "Card 4")
+        val fifth = record("doc:5", title = "Card 5")
+        val repository: DocumentRecordRepository = mockk {
+            every { observeAll() } returns flowOf(pinned + fourth + fifth)
+            every { setPinned(any(), any()) } returns Unit
+        }
+        val viewModel = HomeViewModel(repository, kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
+
+        viewModel.uiState.test {
+            assertThat(awaitItem().pinnedDocuments).hasSize(3)
+            assertThat(viewModel.togglePin(fourth)).isTrue()
+            assertThat(viewModel.togglePin(fifth)).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(exactly = 0) { repository.setPinned(fifth.id, true) }
+    }
+
+    @Test
+    fun `rapid double tap on same stale record toggles pin then unpin`() = runTest {
+        val card = record("doc:1", title = "Passport", isPinned = false)
+        val repository: DocumentRecordRepository = mockk {
+            every { observeAll() } returns flowOf(listOf(card))
+            every { setPinned(any(), any()) } returns Unit
+        }
+        val viewModel = HomeViewModel(repository, UnconfinedTestDispatcher(testScheduler))
+
+        viewModel.uiState.test {
+            assertThat(awaitItem().pinnedDocuments).isEmpty()
+            // Both calls pass the same stale snapshot (isPinned = false).
+            assertThat(viewModel.togglePin(card)).isTrue()
+            assertThat(viewModel.togglePin(card)).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(exactly = 1) { repository.setPinned(card.id, true) }
+        verify(exactly = 1) { repository.setPinned(card.id, false) }
+    }
+
+    @Test
+    fun `togglePin reports database failure without crashing and clears pending state`() = runTest {
+        val pinned = (1..3).map { index ->
+            record("doc:$index", title = "Pinned $index", isPinned = true)
+        }
+        val candidate = record("doc:4", title = "Candidate")
+        val fifth = record("doc:5", title = "Fifth")
+        val statuses = mutableListOf<Pair<String, Boolean>>()
+        val repository: DocumentRecordRepository = mockk {
+            every { observeAll() } returns flowOf(pinned + candidate + fifth)
+            every { setPinned(candidate.id, true) } throws IllegalStateException("disk full")
+            every { setPinned(fifth.id, true) } returns Unit
+        }
+        val viewModel = HomeViewModel(
+            documentRecordRepository = repository,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+            onPinStatus = { step, ok -> statuses.add(step to ok) }
+        )
+
+        viewModel.pinErrors.test {
+            viewModel.uiState.test {
+                assertThat(awaitItem().pinnedDocuments).hasSize(3)
+                assertThat(viewModel.togglePin(candidate)).isTrue()
+                // Pending pin for candidate must have rolled back after the failed write.
+                assertThat(viewModel.togglePin(fifth)).isTrue()
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertThat(awaitItem()).isEqualTo(PIN_UPDATE_FAILED_MESSAGE)
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertThat(statuses).containsExactly("toggle_pin" to false)
+        verify(exactly = 1) { repository.setPinned(fifth.id, true) }
+    }
 }

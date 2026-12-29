@@ -54,7 +54,7 @@ internal class DynamicCaptureController(
 @Composable
 internal fun rememberDynamicDocumentCapture(
     context: Context,
-    activity: Activity,
+    activity: Activity?,
     scope: CoroutineScope,
     snackbarHostState: SnackbarHostState,
     qualifiedTypeId: String,
@@ -226,7 +226,7 @@ internal fun rememberDynamicDocumentCapture(
             val playServicesOk =
                 GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) ==
                     ConnectionResult.SUCCESS
-            if (!playServicesOk) {
+            if (!playServicesOk || activity == null) {
                 state.showDocumentCamera = true
                 return@start
             }

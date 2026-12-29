@@ -49,6 +49,9 @@ data class EmvAflEntry(
  * unexpected card data.
  */
 object EmvTlvParser {
+    /** Max PDOL data bytes that fit in one short GPO APDU (Lc max 255 minus tag 83 length). */
+    const val MAX_PDOL_DATA_LENGTH = 252
+    private const val MAX_PDOL_ENTRIES = 64
     private const val MAX_RECURSION_DEPTH = 8
     private const val MAX_AFL_RECORDS_PER_RANGE = 16
     private const val MAX_TAG_BYTES = 4
@@ -77,15 +80,22 @@ object EmvTlvParser {
     /** Parses an EMV PDOL (`9F38`) byte array into ordered tag/length entries. */
     fun parsePdol(pdol: ByteArray): List<EmvDolEntry> {
         val entries = mutableListOf<EmvDolEntry>()
+        var totalLength = 0
         var idx = 0
-        while (idx < pdol.size) {
+        while (idx < pdol.size && entries.size < MAX_PDOL_ENTRIES) {
             val tagResult = readTag(pdol, idx, pdol.size) ?: break
             idx = tagResult.nextIndex
             val lenResult = readLength(pdol, idx, pdol.size) ?: break
             idx = lenResult.nextIndex
-            if (lenResult.length in 1..MAX_DOL_ENTRY_LENGTH) {
-                entries.add(EmvDolEntry(tagResult.tag, lenResult.length))
+            if (lenResult.length == 0) continue
+            if (lenResult.length !in 1..MAX_DOL_ENTRY_LENGTH ||
+                totalLength + lenResult.length > MAX_PDOL_DATA_LENGTH
+            ) {
+                // Stop on the first overflow or invalid length so later entries cannot shift tag order.
+                break
             }
+            entries.add(EmvDolEntry(tagResult.tag, lenResult.length))
+            totalLength += lenResult.length
         }
         return entries
     }
@@ -98,10 +108,15 @@ object EmvTlvParser {
         entries: List<EmvDolEntry>,
         unpredictableNumber: ByteArray
     ): ByteArray {
-        val out = mutableListOf<Byte>()
+        val out = ArrayList<Byte>(minOf(entries.size * 4, MAX_PDOL_DATA_LENGTH))
         for (entry in entries) {
-            val value = pdolValueFor(entry.tag, entry.length, unpredictableNumber)
-            for (b in value) out.add(b)
+            val length = minOf(entry.length, MAX_PDOL_DATA_LENGTH - out.size)
+            if (length <= 0) break
+            val value = pdolValueFor(entry.tag, length, unpredictableNumber)
+            for (b in value) {
+                if (out.size >= MAX_PDOL_DATA_LENGTH) break
+                out.add(b)
+            }
         }
         return out.toByteArray()
     }

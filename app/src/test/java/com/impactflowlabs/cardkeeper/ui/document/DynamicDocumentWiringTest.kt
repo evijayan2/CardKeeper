@@ -912,4 +912,60 @@ class DynamicDocumentWiringTest {
         assertThat(fields["full_name"]).isEqualTo("JANE MARIE DOE")
         assertThat(fields["date_of_birth"]).isEqualTo("1990-05-15")
     }
+
+    @Test
+    fun `buildDynamicRecordForSave preserves isPinned when editing and defaults false for new records`() {
+        val docType = sampleDocType(
+            listOf(
+                DocumentFieldDefinition(
+                    key = "holder_name",
+                    label = "Holder Name",
+                    displayOrder = 0
+                )
+            )
+        )
+        val pinnedExisting = DocumentRecord(
+            id = "doc:pinned-1",
+            qualifiedTypeId = docType.qualifiedTypeId,
+            packId = docType.packId,
+            category = "identity",
+            displayTitle = "Voter ID",
+            fieldsJson = """{"holder_name":"Ada"}""",
+            isPinned = true,
+            createdAt = 100L,
+            updatedAt = 200L
+        )
+
+        val edited = buildDynamicRecordForSave(
+            targetType = docType,
+            existingRecord = pinnedExisting,
+            fieldValues = mapOf("holder_name" to "Ada Lovelace"),
+            localeTag = "en",
+            organizationFolder = "",
+            organizationTagsText = "",
+            frontImagePath = null,
+            backImagePath = null,
+            extraImagePaths = emptyList(),
+            barcodePayload = null,
+            barcodeFormat = null,
+            now = 300L
+        )
+        val created = buildDynamicRecordForSave(
+            targetType = docType,
+            existingRecord = null,
+            fieldValues = mapOf("holder_name" to "Ada Lovelace"),
+            localeTag = "en",
+            organizationFolder = "",
+            organizationTagsText = "",
+            frontImagePath = null,
+            backImagePath = null,
+            extraImagePaths = emptyList(),
+            barcodePayload = null,
+            barcodeFormat = null,
+            now = 300L
+        )
+
+        assertThat(edited.isPinned).isTrue()
+        assertThat(created.isPinned).isFalse()
+    }
 }

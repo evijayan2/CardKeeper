@@ -106,7 +106,12 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository by lazy {
         com.impactflowlabs.cardkeeper.data.repository.DocumentRecordRepository(
             queries = sqlDelightDatabase.documentRecordQueries,
-            driver = sqlDriver
+            driver = sqlDriver,
+            onSearchIndexStatus = { step, ok ->
+                if (com.impactflowlabs.cardkeeper.BuildConfig.DEBUG) {
+                    android.util.Log.w("DocumentRecordRepository", "step=$step ok=$ok")
+                }
+            }
         )
     }
 

@@ -14,9 +14,11 @@ import com.impactflowlabs.cardkeeper.util.KardsJson
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlin.coroutines.ContinuationInterceptor
 import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -28,7 +30,7 @@ class EntitlementManagerTest {
     private val documentRecordRepository: DocumentRecordRepository = mockk(relaxed = true)
 
     private fun manager(gateway: FakeBillingGateway, cardCount: Long): EntitlementManager {
-        every { documentRecordRepository.countAll() } returns cardCount
+        every { documentRecordRepository.countStandalone() } returns cardCount
         val repository = BillingRepository(
             gateway = gateway,
             cacheStore = FakeCacheStore(),
@@ -57,9 +59,9 @@ class EntitlementManagerTest {
         assertThat(manager.isPro.value).isFalse()
         assertThat(manager.canAddCard()).isTrue()
 
-        every { documentRecordRepository.countAll() } returns 10L
+        every { documentRecordRepository.countStandalone() } returns 10L
         assertThat(manager.canAddCard()).isFalse()
-        every { documentRecordRepository.countAll() } returns 12L
+        every { documentRecordRepository.countStandalone() } returns 12L
         assertThat(manager.canAddCard()).isFalse()
 
         assertThat(manager.canEnableRegionPack(setOf("global"), "in")).isTrue()
@@ -100,13 +102,14 @@ class EntitlementManagerTest {
     @Test
     fun `instant unlock opens every active gate when Google Play confirms the purchase`() = runTest {
         val gateway = FakeBillingGateway()
-        every { documentRecordRepository.countAll() } returns 12L
+        every { documentRecordRepository.countStandalone() } returns 12L
         val repository = BillingRepository(
             gateway = gateway,
             cacheStore = FakeCacheStore(),
             keyProvider = { cacheKey.copyOf() },
             scope = this,
-            json = json
+            json = json,
+            ioDispatcher = coroutineContext[ContinuationInterceptor] as CoroutineDispatcher
         )
         val manager = EntitlementManager(repository, documentRecordRepository)
         repository.reconcile()

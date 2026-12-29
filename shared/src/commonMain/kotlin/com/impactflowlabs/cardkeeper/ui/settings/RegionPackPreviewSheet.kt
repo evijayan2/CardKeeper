@@ -49,12 +49,19 @@ fun RegionPackPreviewSheet(
     preview: RegionPackPreview?,
     isLoading: Boolean,
     onEnable: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    requiresPro: Boolean = false,
+    enableLabel: String? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val flag = countryFlagEmoji(countryCode)
     val headerTitle = if (flag.isBlank()) title else "$flag $title"
     val baseName = title.removeSuffix(" Pack").trim().ifBlank { title }
+    val resolvedEnableLabel = enableLabel?.takeIf { it.isNotBlank() } ?: when {
+        requiresPro -> "Unlock with Kards Pro"
+        title.endsWith(" Pack") -> "Enable $baseName Pack"
+        else -> "Enable"
+    }
     val canEnable = !isLoading && preview != null && !preview.isUnavailable
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
@@ -66,12 +73,31 @@ fun RegionPackPreviewSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "Region Pack Preview",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Region Pack Preview",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (requiresPro) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = "Pro",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = headerTitle,
                     style = MaterialTheme.typography.titleLarge,
@@ -128,7 +154,7 @@ fun RegionPackPreviewSheet(
                     .heightIn(min = 52.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text("Enable $baseName Pack")
+                Text(resolvedEnableLabel)
             }
             TextButton(
                 onClick = onDismiss,

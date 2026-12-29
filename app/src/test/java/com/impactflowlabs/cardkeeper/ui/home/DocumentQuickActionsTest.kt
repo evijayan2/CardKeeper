@@ -134,6 +134,52 @@ class DocumentQuickActionsTest {
     }
 
     @Test
+    fun `resolvePrimaryNumber prefers declared quickCopy fields over legacy keys`() {
+        val docType = documentType(
+            listOf(
+                DocumentFieldDefinition(
+                    key = "pan_number",
+                    label = "PAN",
+                    sensitive = true,
+                    displayOrder = 0
+                ),
+                DocumentFieldDefinition(
+                    key = "custom_copy",
+                    label = "Custom Copy",
+                    sensitive = true,
+                    displayOrder = 1,
+                    quickCopy = true
+                )
+            )
+        )
+        val fields = mapOf("pan_number" to "ABCDE1234F", "custom_copy" to "XYZ987")
+
+        val number = resolvePrimaryNumber(docType, fields)
+
+        assertThat(number).isEqualTo(
+            PrimaryNumber(value = "XYZ987", label = "Custom Copy", sensitive = true)
+        )
+    }
+
+    @Test
+    fun `resolvePrimaryNumber does not fall back to secondary or unknown fields`() {
+        val docType = documentType(
+            listOf(
+                DocumentFieldDefinition(
+                    key = "secret_code",
+                    label = "Secret Code",
+                    sensitive = true,
+                    cardFaceSlot = "secondary",
+                    displayOrder = 1
+                )
+            )
+        )
+
+        assertThat(resolvePrimaryNumber(docType, mapOf("unknown_key" to "first", "secret_code" to "1234"))).isNull()
+        assertThat(resolvePrimaryNumber(null, mapOf("cvv" to "123", "notes" to "private"))).isNull()
+    }
+
+    @Test
     fun `quick actions are available only when their data exists`() {
         val plain = record()
         val rich = record(

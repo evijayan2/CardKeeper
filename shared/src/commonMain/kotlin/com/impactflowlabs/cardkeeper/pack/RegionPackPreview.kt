@@ -107,9 +107,9 @@ fun formatPreviewModeLabel(mode: String): String = when (val normalized = mode.t
     "qr", "aadhaar_secure_qr" -> "QR"
     "mrz", "icao_mrz" -> "MRZ"
     "nfc", "nfc_emv" -> "NFC"
-    "ocr" -> "OCR"
+    "ocr", "mlkit_text" -> "OCR"
     "photo" -> "Photo"
-    "barcode" -> "Barcode"
+    "barcode", "barcode_passthrough" -> "Barcode"
     "manual" -> "Manual"
     else -> normalized
         .split('_')

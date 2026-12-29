@@ -80,7 +80,7 @@ class RegionPackPreviewSheetTest {
                     qualifiedTypeId = "us:drivers_license",
                     displayName = "Driver's License",
                     category = "identity",
-                    captureModes = listOf("ocr"),
+                    captureModes = listOf("mlkit_text"),
                     supportedScans = listOf("photo", "pdf417"),
                     fields = listOf(
                         FieldPreview("license_number", "License Number", sensitive = true, required = true),
@@ -142,5 +142,125 @@ class RegionPackPreviewSheetTest {
 
         composeTestRule.onNodeWithText("Checksum mismatch").assertIsDisplayed()
         composeTestRule.onNodeWithText("Enable United States Pack").assertIsNotEnabled()
+    }
+
+    @Test
+    fun previewSheet_requiresPro_showsUnlockCta() {
+        val preview = RegionPackPreview(
+            packId = "us",
+            displayName = "United States Pack",
+            countryCode = "US",
+            version = "1.0.0",
+            documents = listOf(
+                DocumentTypePreview(
+                    qualifiedTypeId = "us:drivers_license",
+                    displayName = "Driver's License",
+                    category = "identity",
+                    captureModes = listOf("mlkit_text"),
+                    supportedScans = listOf("photo", "pdf417"),
+                    fields = listOf(
+                        FieldPreview("license_number", "License Number", sensitive = true, required = true)
+                    ),
+                    isDegraded = false
+                )
+            )
+        )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                RegionPackPreviewSheet(
+                    title = "United States Pack",
+                    version = "1.0.0",
+                    countryCode = "US",
+                    preview = preview,
+                    isLoading = false,
+                    requiresPro = true,
+                    onEnable = {},
+                    onDismiss = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Pro").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Unlock with Kards Pro").assertIsDisplayed()
+    }
+
+    @Test
+    fun previewSheet_localizedTitleWithoutPackSuffix_usesCleanEnableLabel() {
+        val preview = RegionPackPreview(
+            packId = "in",
+            displayName = "भारत",
+            countryCode = "IN",
+            version = "1.0.0",
+            documents = listOf(
+                DocumentTypePreview(
+                    qualifiedTypeId = "in:aadhaar",
+                    displayName = "आधार कार्ड",
+                    category = "identity",
+                    captureModes = listOf("mlkit_text"),
+                    supportedScans = listOf("photo", "qr"),
+                    fields = listOf(
+                        FieldPreview("uid", "Aadhaar Number", sensitive = true, required = true)
+                    ),
+                    isDegraded = false
+                )
+            )
+        )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                RegionPackPreviewSheet(
+                    title = "भारत",
+                    version = "1.0.0",
+                    countryCode = "IN",
+                    preview = preview,
+                    isLoading = false,
+                    onEnable = {},
+                    onDismiss = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Enable").assertIsDisplayed()
+    }
+
+    @Test
+    fun previewSheet_explicitEnableLabel_overridesDefaultFallback() {
+        val preview = RegionPackPreview(
+            packId = "in",
+            displayName = "भारत",
+            countryCode = "IN",
+            version = "1.0.0",
+            documents = listOf(
+                DocumentTypePreview(
+                    qualifiedTypeId = "in:aadhaar",
+                    displayName = "आधार कार्ड",
+                    category = "identity",
+                    captureModes = listOf("mlkit_text"),
+                    supportedScans = listOf("photo", "qr"),
+                    fields = listOf(
+                        FieldPreview("uid", "Aadhaar Number", sensitive = true, required = true)
+                    ),
+                    isDegraded = false
+                )
+            )
+        )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                RegionPackPreviewSheet(
+                    title = "भारत",
+                    version = "1.0.0",
+                    countryCode = "IN",
+                    preview = preview,
+                    isLoading = false,
+                    enableLabel = "Enable भारत",
+                    onEnable = {},
+                    onDismiss = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Enable भारत").assertIsDisplayed()
     }
 }

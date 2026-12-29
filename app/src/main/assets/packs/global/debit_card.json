@@ -48,8 +48,7 @@
       "maskPattern": "•••",
       "displayOrder": 4,
       "cardFaceSlot": "secondary",
-      "inputType": "masked_id",
-      "quickCopy": true
+      "inputType": "masked_id"
     },
     {
       "key": "issuer",
@@ -57,7 +56,8 @@
       "displayOrder": 5,
       "required": true,
       "cardFaceSlot": "secondary",
-      "inputType": "text"
+      "inputType": "text",
+      "searchIssuer": true
     },
     {
       "key": "card_scheme",
@@ -72,8 +72,7 @@
       "label": "Support Number",
       "displayOrder": 7,
       "cardFaceSlot": "secondary",
-      "inputType": "phone",
-      "quickCopy": true
+      "inputType": "phone"
     },
     {
       "key": "account_name",

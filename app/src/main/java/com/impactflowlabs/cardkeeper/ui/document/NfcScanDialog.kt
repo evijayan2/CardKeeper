@@ -63,6 +63,7 @@ internal fun NfcCardScanDialog(
     val latestOnResult by rememberUpdatedState(onResult)
     val inFlight = remember { AtomicBoolean(false) }
     var isReading by remember { mutableStateOf(false) }
+    var retryMessage by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(activity) {
         if (!hasNfcPermission(activity)) {
@@ -85,6 +86,7 @@ internal fun NfcCardScanDialog(
             if (!inFlight.compareAndSet(false, true)) return@ReaderCallback
             scope.launch(Dispatchers.Main.immediate) {
                 isReading = true
+                retryMessage = null
                 val result = try {
                     withContext(Dispatchers.IO) {
                         NfcEmvReader.readTag(tag)
@@ -104,10 +106,15 @@ internal fun NfcCardScanDialog(
                 } finally {
                     isReading = false
                 }
-                if (result is NfcReadResult.Failure) {
+                if (result is NfcReadResult.Failure && isRetryableNfcFailure(result.reason)) {
+                    retryMessage = nfcFailureMessage(result.reason)
                     inFlight.set(false)
+                } else {
+                    if (result is NfcReadResult.Failure) {
+                        inFlight.set(false)
+                    }
+                    latestOnResult(result)
                 }
-                latestOnResult(result)
             }
         }
         val enableError = try {
@@ -169,6 +176,12 @@ internal fun NfcCardScanDialog(
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                         Text("Reading chip...", style = MaterialTheme.typography.bodySmall)
                     }
+                } else if (retryMessage != null) {
+                    Text(
+                        text = retryMessage.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             }
         },
@@ -221,6 +234,9 @@ internal fun NfcDisabledDialog(
         }
     )
 }
+
+internal fun isRetryableNfcFailure(reason: NfcFailureReason): Boolean =
+    reason == NfcFailureReason.TAG_LOST || reason == NfcFailureReason.IO_ERROR
 
 internal fun nfcFailureMessage(reason: NfcFailureReason): String = when (reason) {
     NfcFailureReason.PERMISSION_DENIED -> "NFC permission is required to scan cards."

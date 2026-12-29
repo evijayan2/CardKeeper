@@ -137,6 +137,16 @@
       "maximum": 2,
       "default": 2
     },
+    "searchAliases": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "default": [],
+      "description": "Optional extra search terms indexed for this document type (for example \"aadhar\" for aadhaar)."
+    },
     "fields": {
       "type": "array",
       "minItems": 1,
@@ -229,6 +239,11 @@
         "quickCopy": {
           "type": "boolean",
           "default": false
+        },
+        "searchIssuer": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, this non-sensitive field value is indexed as the search issuer."
         }
       }
     },

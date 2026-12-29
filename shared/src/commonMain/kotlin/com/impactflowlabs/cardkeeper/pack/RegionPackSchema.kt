@@ -116,6 +116,7 @@ data class DocumentTypeDefinition(
     val supportsExtraPages: Boolean = false,
     val extraPagesLabel: String? = null,
     val requiredCapabilities: List<String> = emptyList(),
+    val searchAliases: List<String> = emptyList(),
     val fields: List<DocumentFieldDefinition> = emptyList(),
     val extractions: JsonObject? = null,
     val extractionSchemaVersion: Int = CURRENT_SCHEMA_VERSION
@@ -143,7 +144,8 @@ data class DocumentFieldDefinition(
     val cardFaceSlot: String = "secondary",
     val inputType: String = "text",
     val scanAction: String? = null,
-    val quickCopy: Boolean = false
+    val quickCopy: Boolean = false,
+    val searchIssuer: Boolean = false
 ) {
     /** Returns the localized field label for [localeTag] with fallback. */
     fun localizedLabel(localeTag: String): String =
@@ -315,6 +317,16 @@ object RegionPackParser {
         if (doc.extractionSchemaVersion < 1) {
             throw PackValidationException(
                 "Invalid extractionSchemaVersion=${doc.extractionSchemaVersion} for '$packId:${doc.typeId}'."
+            )
+        }
+        if (doc.searchAliases.any { it.isBlank() }) {
+            throw PackValidationException(
+                "Blank search alias in '$packId:${doc.typeId}'."
+            )
+        }
+        if (doc.fields.any { it.searchIssuer && it.sensitive }) {
+            throw PackValidationException(
+                "Sensitive field cannot be a search issuer in '$packId:${doc.typeId}'."
             )
         }
         val seenFieldKeys = mutableSetOf<String>()

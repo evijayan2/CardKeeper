@@ -229,12 +229,21 @@ fun RegionPacksRoute(
     }
 
     previewingPack?.let { pack ->
+        val requiresPro = !featureGate.canEnableRegionPack(enabledPackIds, pack.packId)
+        val localizedTitle = pack.localizedDisplayName(localeTag)
+        val enableLabel = when {
+            requiresPro -> "Unlock with Kards Pro"
+            localizedTitle == pack.displayName && localizedTitle.endsWith(" Pack") -> "Enable $localizedTitle"
+            else -> "Enable"
+        }
         RegionPackPreviewSheet(
-            title = pack.localizedDisplayName(localeTag),
+            title = localizedTitle,
             version = pack.version,
             countryCode = pack.countryCode,
             preview = previewState.preview,
             isLoading = previewState.isLoading,
+            requiresPro = requiresPro,
+            enableLabel = enableLabel,
             onEnable = {
                 previewingPack = null
                 enablePackWithGate(pack.packId)

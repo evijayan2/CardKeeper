@@ -54,7 +54,7 @@ import com.impactflowlabs.cardkeeper.ui.common.AddItemSheet
 import com.impactflowlabs.cardkeeper.ui.common.EmptyTabState
 import com.impactflowlabs.cardkeeper.ui.common.ExpiringSoonBanner
 import com.impactflowlabs.cardkeeper.ui.viewmodel.HomeViewModel
-import com.impactflowlabs.cardkeeper.ui.viewmodel.PIN_LIMIT_MESSAGE
+import com.impactflowlabs.cardkeeper.ui.viewmodel.pinLimitMessage
 import kards.shared.generated.resources.Res
 import kards.shared.generated.resources.ic_app_logo_1
 import kotlinx.coroutines.launch
@@ -128,6 +128,12 @@ fun HomeScreen(
     var collapsedGroupKeys by rememberSaveable { mutableStateOf(listOf<String>()) }
     var showAddSheet by remember { mutableStateOf(false) }
     var quickActionsRecordId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(viewModel, snackbarHostState) {
+        viewModel.pinErrors.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(initialTab) {
@@ -394,10 +400,10 @@ fun HomeScreen(
                 navigateToDocumentExport(quickActionsRecord.id)
             },
             onTogglePin = {
-                val pinned = viewModel.togglePin(quickActionsRecord)
+                val pinned = viewModel.togglePin(quickActionsRecord, isPro = isPro)
                 quickActionsRecordId = null
                 if (!pinned) {
-                    scope.launch { snackbarHostState.showSnackbar(PIN_LIMIT_MESSAGE) }
+                    scope.launch { snackbarHostState.showSnackbar(pinLimitMessage(isPro)) }
                 }
             },
             onDismiss = { quickActionsRecordId = null }
@@ -417,7 +423,9 @@ fun HomeScreen(
             },
             enabledPackIds = enabledPackIds,
             packDocumentTypes = packDocumentTypes,
-            localeTag = localeTag
+            localeTag = localeTag,
+            isPro = isPro,
+            savedCardCount = dynamicDocuments.size
         )
     }
 }
