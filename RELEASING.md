@@ -9,8 +9,11 @@ This document outlines the step-by-step process for releasing a new version of K
 - **App ID**: `com.impactflowlabs.cardkeeper`
 - **Build Configurations**: Defined in [`app/build.gradle.kts`](app/build.gradle.kts) (`versionCode` & `versionName`).
 - **Target Tracks**:
-  - **Internal Testing**: Automated via GitHub Actions on git tag push.
-  - **Production / Open / Closed**: Manual promotion in Google Play Console after internal testing pass.
+  - **Beta (`wave-3` pushes)**: Automated via [`.github/workflows/beta-release.yml`](.github/workflows/beta-release.yml) to Google Play **Beta** track.
+  - **Internal Testing (`v*` tag pushes)**: Automated via [`.github/workflows/release.yml`](.github/workflows/release.yml) to Google Play **Internal Testing**.
+  - **Production / Open / Closed**: Manual promotion and staged rollout in Google Play Console after testing passes.
+
+> **Important:** CI release workflows run `./gradlew test` and `bundleRelease -x lintVitalRelease` only — they do **not** run `lintDebug`, `assembleRelease`, or instrumented emulator tests. Always run the full local verification below before promoting to production.
 
 ---
 
@@ -40,12 +43,12 @@ The project includes an automated release pipeline in [`.github/workflows/releas
    - Upload the signed AAB directly to **Google Play Internal Testing**.
    - Bump `versionCode` and `versionName` automatically on `main` branch post-build.
 
-4. **Promote to Production in Google Play Console**:
+4. **Promote to Production in Google Play Console (Staged Rollout)**:
    - Log into [Google Play Console](https://play.google.com/console).
-   - Select **Kards** $\rightarrow$ **Testing > Internal testing**.
-   - Review the newly uploaded build (`v1.0.7`).
+   - Select **Kards** $\rightarrow$ **Testing > Internal testing** (or **Closed / Beta**).
+   - Review the newly uploaded build and complete pre-release QA (billing license-tester scenarios, upgrade grandfathering, backup/restore, and minified APK smoke test).
    - Click **Promote release** $\rightarrow$ **Production**.
-   - Review release notes, click **Save**, and **Start rollout to Production**.
+   - Review release notes, click **Save**, and use a **staged rollout** (`10% → 25% → 50% → 100%` over 7 days), monitoring Android vitals crash-free rate (`>99.5%`), ANR rate, installs/uninstalls, and Play Console order data manually (no analytics SDK by policy).
 
 ---
 
@@ -54,9 +57,9 @@ The project includes an automated release pipeline in [`.github/workflows/releas
 If building or publishing manually outside CI/CD:
 
 ### Step 1: Pre-Release Verification
-Run local unit tests and lint checks:
+Run unit tests, Android lint, and a minified release build locally (plus emulator UI tests via `scripts/run-emulator-ui-tests.ps1`):
 ```bash
-CI=true ./gradlew :app:testDebugUnitTest :shared:test :app:lintDebug
+CI=true ./gradlew :shared:test :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
 
 ### Step 2: Build Signed App Bundle (AAB)
