@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,19 +19,40 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.impactflowlabs.cardkeeper.pack.RegionPackParser
+import com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences
+import com.impactflowlabs.cardkeeper.ui.settings.FallbackPasswordDialog
+import com.impactflowlabs.cardkeeper.ui.settings.FallbackRecoveryDialog
 import com.impactflowlabs.cardkeeper.ui.theme.CardKeeperTheme
 import com.impactflowlabs.cardkeeper.util.KeyManager
+import com.impactflowlabs.cardkeeper.util.RegionDeviceHelper
+import java.security.UnrecoverableKeyException
+import java.util.Locale
 import java.util.concurrent.Executor
+import javax.crypto.AEADBadTagException
+
+private enum class AuthFallbackDialogState {
+    NONE,
+    SETUP,
+    RECOVERY
+}
 
 class AuthActivity : FragmentActivity() {
 
     private lateinit var executor: Executor
     private lateinit var biometricPrompt: BiometricPrompt
     private lateinit var promptInfo: BiometricPrompt.PromptInfo
+    private var pendingInitialPackId: String? = null
+    private var shouldPersistInitialPack: Boolean = false
+    private var fallbackDialogState by mutableStateOf(AuthFallbackDialogState.NONE)
 
     private val requestPermissionsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
@@ -62,6 +84,12 @@ class AuthActivity : FragmentActivity() {
                 override fun onAuthenticationSucceeded(
                     result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
+                    if (shouldPersistInitialPack) {
+                        SharedPrefsRegionPackPreferences(applicationContext)
+                            .applyInitialRegionSelection(pendingInitialPackId)
+                        shouldPersistInitialPack = false
+                        pendingInitialPackId = null
+                    }
                     checkPermissionsAndProceed()
                 }
 
@@ -80,13 +108,26 @@ class AuthActivity : FragmentActivity() {
             .build()
 
 
+        val regionPrefs = SharedPrefsRegionPackPreferences(this)
+        val suggestedEntry = if (!KeyManager.isKeyCreated(this) && !regionPrefs.isOnboardingCompleted()) {
+            runCatching {
+                val raw = assets.open("packs/pack-index.json").bufferedReader().use { it.readText() }
+                val packs = RegionPackParser.parseIndex(raw).packs
+                val suggestedId = RegionDeviceHelper.suggestDefaultPackId(this, packs.map { it.packId }.toSet())
+                packs.firstOrNull { it.packId == suggestedId }
+            }.getOrNull()
+        } else {
+            null
+        }
+        val localeTag = Locale.getDefault().toLanguageTag()
+
         setContent {
             CardKeeperTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    val isKeyCreated = KeyManager.isKeyCreated(this)
+                    val isKeyCreated = remember { KeyManager.isKeyCreated(this) }
                     
                     if (isKeyCreated) {
                         Box(contentAlignment = Alignment.Center) {
@@ -94,17 +135,50 @@ class AuthActivity : FragmentActivity() {
                         }
                         
                         LaunchedEffect(Unit) {
-                             checkAndAuthenticate()
+                            if (fallbackDialogState == AuthFallbackDialogState.NONE) {
+                                checkAndAuthenticate()
+                            }
                         }
                     } else {
+                        var includeSuggestedPack by remember { mutableStateOf(suggestedEntry != null) }
                         com.impactflowlabs.cardkeeper.ui.auth.WelcomeScreen(
+                            suggestedPackLabel = suggestedEntry?.localizedDisplayName(localeTag),
+                            suggestedPackSelected = includeSuggestedPack,
+                            onSuggestedPackToggle = { checked ->
+                                includeSuggestedPack = checked
+                            },
                             onRegisterClick = {
+                                pendingInitialPackId = if (includeSuggestedPack) suggestedEntry?.packId else null
+                                shouldPersistInitialPack = true
                                 checkAndAuthenticate()
                             },
                             onQuitClick = {
                                 finishAffinity()
                             }
                         )
+                    }
+
+                    when (fallbackDialogState) {
+                        AuthFallbackDialogState.SETUP -> FallbackPasswordDialog(
+                            dismissLabel = "Later",
+                            allowOutsideDismiss = false,
+                            onDismiss = {
+                                fallbackDialogState = AuthFallbackDialogState.NONE
+                                launchMainActivity()
+                            },
+                            onSaved = {
+                                fallbackDialogState = AuthFallbackDialogState.NONE
+                                launchMainActivity()
+                            }
+                        )
+                        AuthFallbackDialogState.RECOVERY -> FallbackRecoveryDialog(
+                            onRecovered = {
+                                fallbackDialogState = AuthFallbackDialogState.NONE
+                                launchMainActivity()
+                            },
+                            onExit = { finishAffinity() }
+                        )
+                        AuthFallbackDialogState.NONE -> Unit
                     }
                 }
             }
@@ -171,13 +245,38 @@ class AuthActivity : FragmentActivity() {
         try {
             // This will either generate new key or fetch existing one
             KeyManager.getOrCreatePassphrase(applicationContext)
-            
-            startActivity(Intent(this, MainActivity::class.java))
-            finish()
-        } catch (e: Exception) {
-            Toast.makeText(this, "Failed to unlock storage: ${e.message}", Toast.LENGTH_LONG).show()
-            e.printStackTrace()
+            if (!KeyManager.hasFallbackPassword(applicationContext)) {
+                fallbackDialogState = AuthFallbackDialogState.SETUP
+            } else {
+                launchMainActivity()
+            }
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            showFallbackRecoveryDialog()
+        } catch (e: AEADBadTagException) {
+            showFallbackRecoveryDialog()
+        } catch (e: UnrecoverableKeyException) {
+            showFallbackRecoveryDialog()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Failed to unlock secure storage. Please try again.", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun launchMainActivity() {
+        startActivity(Intent(this, MainActivity::class.java))
+        finish()
+    }
+
+    private fun showFallbackRecoveryDialog() {
+        if (!KeyManager.hasFallbackPassword(applicationContext)) {
+            Toast.makeText(
+                this,
+                "Device security key was invalidated and no fallback password was set.",
+                Toast.LENGTH_LONG
+            ).show()
+            showSecurityRequiredDialog()
+            return
+        }
+        fallbackDialogState = AuthFallbackDialogState.RECOVERY
     }
 
     private fun unlockAndProceed() {

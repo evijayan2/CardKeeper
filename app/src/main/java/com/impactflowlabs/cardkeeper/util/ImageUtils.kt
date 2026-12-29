@@ -45,51 +45,63 @@ fun saveImageToInternalStorage(context: Context, bitmap: Bitmap, name: String): 
     // Resize to max 1280px to balance quality and memory
     val resizedBitmap = resizeBitmap(bitmap, 1280)
     
-    val key = KeyManager.cachedPassphrase 
+    val key = KeyManager.getPassphraseCopy()
         ?: throw IllegalStateException("Key not available for encryption")
 
     // Generate random IV
     val iv = ByteArray(12)
     java.security.SecureRandom().nextBytes(iv)
 
-    val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
-    val spec = javax.crypto.spec.GCMParameterSpec(128, iv)
-    val secretKeySpec = javax.crypto.spec.SecretKeySpec(key, "AES")
-    cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, secretKeySpec, spec)
+    try {
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        val spec = javax.crypto.spec.GCMParameterSpec(128, iv)
+        val secretKeySpec = javax.crypto.spec.SecretKeySpec(key, "AES")
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, secretKeySpec, spec)
 
-    FileOutputStream(file).use { fos ->
-        // Write IV first
-        fos.write(iv)
-        // Write Encrypted Data
-        javax.crypto.CipherOutputStream(fos, cipher).use { cos ->
-            resizedBitmap.compress(Bitmap.CompressFormat.JPEG, 85, cos)
+        FileOutputStream(file).use { fos ->
+            // Write IV first
+            fos.write(iv)
+            // Write Encrypted Data
+            javax.crypto.CipherOutputStream(fos, cipher).use { cos ->
+                resizedBitmap.compress(Bitmap.CompressFormat.JPEG, 85, cos)
+            }
         }
+    } finally {
+        key.fill(0)
     }
     return file.absolutePath
 }
 
 fun encryptFile(input: File, output: File) {
-    val key = KeyManager.cachedPassphrase
+    input.inputStream().use { fis ->
+        encryptStream(fis, output)
+    }
+}
+
+fun encryptStream(input: java.io.InputStream, output: File) {
+    val key = KeyManager.getPassphraseCopy()
         ?: throw IllegalStateException("Key not available for encryption")
 
     val iv = ByteArray(12)
     java.security.SecureRandom().nextBytes(iv)
 
-    val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
-    val spec = javax.crypto.spec.GCMParameterSpec(128, iv)
-    val secretKeySpec = javax.crypto.spec.SecretKeySpec(key, "AES")
-    cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, secretKeySpec, spec)
+    try {
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        val spec = javax.crypto.spec.GCMParameterSpec(128, iv)
+        val secretKeySpec = javax.crypto.spec.SecretKeySpec(key, "AES")
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, secretKeySpec, spec)
 
-    FileOutputStream(output).use { fos ->
-        fos.write(iv)
-        javax.crypto.CipherOutputStream(fos, cipher).use { cos ->
-            input.inputStream().use { fis ->
-                val buffer = ByteArray(8 * 1024) // 8KB buffer
+        FileOutputStream(output).use { fos ->
+            fos.write(iv)
+            javax.crypto.CipherOutputStream(fos, cipher).use { cos ->
+                val buffer = ByteArray(8 * 1024)
                 var bytesRead: Int
-                while (fis.read(buffer).also { bytesRead = it } != -1) {
+                while (input.read(buffer).also { bytesRead = it } != -1) {
                     cos.write(buffer, 0, bytesRead)
                 }
             }
         }
+    } finally {
+        key.fill(0)
     }
 }

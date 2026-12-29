@@ -10,8 +10,8 @@ import java.io.File
 class CreditCardPipelineAssetTest {
 
     private val spec by lazy {
-        val asset = File("src/main/assets/pipelines/credit_card.json")
-        PipelineJsonParser.parse(asset.readText())
+        val asset = File("src/main/assets/packs/global/credit_card.json")
+        parsePipelineSpecFromAssetJson(asset.readText())
     }
 
     @Test

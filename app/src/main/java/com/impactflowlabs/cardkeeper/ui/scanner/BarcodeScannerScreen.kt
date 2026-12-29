@@ -1,6 +1,7 @@
 package com.impactflowlabs.cardkeeper.ui.scanner
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -16,18 +17,22 @@ import android.net.Uri
 import android.provider.Settings
 import android.util.Log
 import android.util.Size
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,15 +42,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -54,18 +53,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -75,13 +70,27 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.ZoomSuggestionOptions
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
+private const val TAG = "BarcodeScannerScreen"
+private const val ZXING_FALLBACK_INTERVAL_MS = 1000L
+private const val HINT_DELAY_MS = 4500L
+private const val MAX_SUGGESTED_ZOOM_RATIO = 5.0f
 private val ScannerScrimColor = Color(0xCC0B0F17)
 
 /**
@@ -90,20 +99,19 @@ private val ScannerScrimColor = Color(0xCC0B0F17)
  * is unavailable (e.g. missing [Activity] context).
  */
 internal fun isCameraPermissionPermanentlyDenied(
-        hasPermission: Boolean,
-        hasRequestedPermission: Boolean,
-        shouldShowRationale: Boolean?
+    hasPermission: Boolean,
+    hasRequestedPermission: Boolean,
+    shouldShowRationale: Boolean?
 ): Boolean {
     if (hasPermission || !hasRequestedPermission) return false
     return shouldShowRationale == false
 }
 
-private tailrec fun Context.findActivity(): Activity? =
-        when (this) {
-            is Activity -> this
-            is ContextWrapper -> baseContext.findActivity()
-            else -> null
-        }
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 /**
  * Scan mode controlling the ML Kit format filter, reticle shape, and user instructions.
@@ -139,42 +147,43 @@ enum class BarcodeScanMode(
 }
 
 /**
- * Full-screen barcode/QR scanner using CameraX with real-time ML Kit detection.
- * Adapts format filter, framing reticle, and copy to [mode].
+ * Full-screen barcode/QR scanner using CameraX with ML Kit auto-zoom, pinch-to-zoom,
+ * tap-to-focus, torch toggle, ZXing fallback for dense QR codes, and gallery import.
  */
 @androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
 @Composable
 fun BarcodeScannerScreen(
-        onBarcodeScanned: (barcodeData: String, format: Int, capturedImage: Bitmap?) -> Unit,
-        onDismiss: () -> Unit,
-        mode: BarcodeScanMode = BarcodeScanMode.ALL_FORMATS
+    onBarcodeScanned: (barcodeData: String, format: Int, capturedImage: Bitmap?) -> Unit,
+    onDismiss: () -> Unit,
+    mode: BarcodeScanMode = BarcodeScanMode.ALL_FORMATS
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
     val activity = remember(context) { context.findActivity() }
+    val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
 
     var hasCameraPermission by remember {
         mutableStateOf(
-                ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                        PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
         )
     }
     var hasRequestedPermission by remember { mutableStateOf(false) }
 
     val permissionLauncher =
-            rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted
-                ->
-                hasCameraPermission = granted
-                hasRequestedPermission = true
-            }
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            hasCameraPermission = granted
+            hasRequestedPermission = true
+        }
 
     // Re-check camera permission when returning from system App Settings
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasCameraPermission =
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                                PackageManager.PERMISSION_GRANTED
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                        PackageManager.PERMISSION_GRANTED
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -188,99 +197,120 @@ fun BarcodeScannerScreen(
     }
 
     if (!hasCameraPermission) {
-        val shouldShowRationale =
-                activity?.let {
-                    ActivityCompat.shouldShowRequestPermissionRationale(
-                            it,
-                            Manifest.permission.CAMERA
-                    )
-                }
-        val permanentlyDenied =
-                isCameraPermissionPermanentlyDenied(
-                        hasPermission = hasCameraPermission,
-                        hasRequestedPermission = hasRequestedPermission,
-                        shouldShowRationale = shouldShowRationale
-                )
-
-        Box(
-                modifier = Modifier.fillMaxSize().background(ScannerScrimColor).padding(24.dp),
-                contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth().widthIn(max = 400.dp)
-            ) {
-                Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                            text = "Camera Access Needed",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center
-                    )
-                    Text(
-                            text =
-                                    "Camera access is needed to scan cards. You can still enter details manually.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Button(
-                            onClick = {
-                                if (permanentlyDenied) {
-                                    val settingsIntent =
-                                            Intent(
-                                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                                    Uri.fromParts("package", context.packageName, null)
-                                            )
-                                    try {
-                                        context.startActivity(settingsIntent)
-                                    } catch (e: Exception) {
-                                        Log.e(
-                                                "BarcodeScannerScreen",
-                                                "Failed to open app settings",
-                                                e
-                                        )
-                                    }
-                                } else {
-                                    permissionLauncher.launch(Manifest.permission.CAMERA)
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
-                    ) {
-                        Text(
-                                if (permanentlyDenied) "Open App Settings"
-                                else "Grant Camera Access"
-                        )
-                    }
-                    OutlinedButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
-                    ) {
-                        Text("Enter Manually")
-                    }
-                }
-            }
+        val shouldShowRationale = activity?.let {
+            ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA)
         }
+        val permanentlyDenied = isCameraPermissionPermanentlyDenied(
+            hasPermission = hasCameraPermission,
+            hasRequestedPermission = hasRequestedPermission,
+            shouldShowRationale = shouldShowRationale
+        )
+        CameraPermissionFallbackCard(
+            permanentlyDenied = permanentlyDenied,
+            onPrimaryAction = {
+                if (permanentlyDenied) {
+                    openAppSettings(context)
+                } else {
+                    permissionLauncher.launch(Manifest.permission.CAMERA)
+                }
+            },
+            onDismiss = onDismiss
+        )
         return
     }
 
-    // Barcode scanner setup
+    var activeCamera by remember { mutableStateOf<Camera?>(null) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
+    var isTorchOn by remember { mutableStateOf(false) }
+    var hasFlashUnit by remember { mutableStateOf(false) }
+    var zoomRatio by remember { mutableFloatStateOf(1f) }
+    var minZoomRatio by remember { mutableFloatStateOf(1f) }
+    var maxZoomRatio by remember { mutableFloatStateOf(1f) }
+    var isProcessingImage by remember { mutableStateOf(false) }
+    var statusMessage by remember(mode) { mutableStateOf(mode.subtitle) }
+
+    val isScanning = remember(mode) { AtomicBoolean(true) }
+    val lastZxingAttemptMs = remember(mode) { AtomicLong(0L) }
+    val executor = remember { Executors.newSingleThreadExecutor() }
+
+    val emitResult: (String, Int, Bitmap?) -> Unit = { rawValue, format, bitmap ->
+        if (rawValue.isNotEmpty() && isScanning.compareAndSet(true, false)) {
+            Log.d(TAG, "Barcode detected: format=$format, length=${rawValue.length}")
+            mainExecutor.execute { onBarcodeScanned(rawValue, format, bitmap) }
+        }
+    }
+
     val barcodeScanner = remember(mode) {
-        val options =
-                BarcodeScannerOptions.Builder()
-                        .setBarcodeFormats(mode.formats)
-                        .build()
+        val zoomOptions = ZoomSuggestionOptions.Builder { suggestedZoom ->
+            val camera = activeCamera ?: return@Builder false
+            val zoomState = camera.cameraInfo.zoomState.value ?: return@Builder false
+            val target = resolveAutoZoomRatio(
+                suggestedZoom = suggestedZoom,
+                currentZoom = zoomState.zoomRatio,
+                minZoom = zoomState.minZoomRatio,
+                maxZoom = zoomState.maxZoomRatio
+            ) ?: return@Builder false
+            camera.cameraControl.setZoomRatio(target)
+            true
+        }
+            .setMaxSupportedZoomRatio(MAX_SUGGESTED_ZOOM_RATIO)
+            .build()
+
+        val options = BarcodeScannerOptions.Builder()
+            .setBarcodeFormats(mode.formats)
+            .enableAllPotentialBarcodes()
+            .setZoomSuggestionOptions(zoomOptions)
+            .build()
         BarcodeScanning.getClient(options)
     }
-    val executor = remember { Executors.newSingleThreadExecutor() }
-    var isScanning by remember(mode) { mutableStateOf(true) }
+
+    // Observe camera zoom bounds and flash capability once bound
+    DisposableEffect(activeCamera, lifecycleOwner) {
+        val camera = activeCamera
+        hasFlashUnit = camera?.cameraInfo?.hasFlashUnit() == true
+        val observer = androidx.lifecycle.Observer<androidx.camera.core.ZoomState> { state ->
+            zoomRatio = state.zoomRatio
+            minZoomRatio = state.minZoomRatio
+            maxZoomRatio = state.maxZoomRatio
+        }
+        camera?.cameraInfo?.zoomState?.observe(lifecycleOwner, observer)
+        onDispose {
+            camera?.cameraInfo?.zoomState?.removeObserver(observer)
+        }
+    }
+
+    // Surface actionable hint if detection stalls on a dense QR code
+    LaunchedEffect(mode, isProcessingImage) {
+        if (!isProcessingImage && isScanning.get()) {
+            delay(HINT_DELAY_MS)
+            if (isScanning.get() && !isProcessingImage) {
+                statusMessage = if (mode == BarcodeScanMode.QR_CODE) {
+                    "Pinch to zoom, tap to focus, or pick from gallery"
+                } else {
+                    "Hold steady, tap to focus, or pick from gallery"
+                }
+            }
+        }
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            isProcessingImage = true
+            statusMessage = "Reading image..."
+            val decoded = withContext(Dispatchers.IO) {
+                scanGalleryImage(context, uri, barcodeScanner, mode)
+            }
+            isProcessingImage = false
+            if (decoded != null) {
+                emitResult(decoded.first, decoded.second, decoded.third)
+            } else {
+                statusMessage = "No readable code found. Try a sharper image or closer crop."
+            }
+        }
+    }
 
     DisposableEffect(barcodeScanner) {
         onDispose { barcodeScanner.close() }
@@ -289,189 +319,350 @@ fun BarcodeScannerScreen(
         onDispose { executor.shutdown() }
     }
 
+    val launchGallery: () -> Unit = {
+        (context.applicationContext as? CardKeeperApplication)?.isExternalActionActive = true
+        galleryLauncher.launch("image/*")
+    }
+
+    if (cameraError != null) {
+        BarcodeCameraUnavailableCard(
+            statusMessage = statusMessage,
+            isProcessingImage = isProcessingImage,
+            onPickFromGallery = launchGallery,
+            onDismiss = onDismiss
+        )
+        return
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
-        // Camera Preview
         AndroidView(
-                factory = { ctx ->
-                    val previewView =
-                            PreviewView(ctx).apply {
-                                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                            }
+            factory = { ctx ->
+                val previewView = PreviewView(ctx).apply {
+                    implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                }
 
-                    val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+                attachZoomAndFocusGestures(
+                    previewView = previewView,
+                    cameraProvider = { activeCamera }
+                )
 
-                    cameraProviderFuture.addListener(
-                            {
-                                val cameraProvider = cameraProviderFuture.get()
+                val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+                cameraProviderFuture.addListener(
+                    {
+                        try {
+                            bindBarcodeCamera(
+                                cameraProvider = cameraProviderFuture.get(),
+                                lifecycleOwner = lifecycleOwner,
+                                previewView = previewView,
+                                executor = executor,
+                                barcodeScanner = barcodeScanner,
+                                mode = mode,
+                                isScanning = isScanning,
+                                lastZxingAttemptMs = lastZxingAttemptMs,
+                                onBarcodeFound = emitResult,
+                                onCameraBound = { camera -> activeCamera = camera },
+                                onCameraBindFailed = { err -> cameraError = err }
+                            )
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Camera initialization failed: ${e.javaClass.simpleName}")
+                            cameraError = e.javaClass.simpleName
+                        }
+                    },
+                    mainExecutor
+                )
+                previewView
+            },
+            modifier = Modifier.fillMaxSize()
+        )
 
-                                val preview =
-                                        Preview.Builder().build().also {
-                                            it.surfaceProvider = previewView.surfaceProvider
-                                        }
+        BarcodeScannerOverlay(
+            mode = mode,
+            subtitle = statusMessage,
+            isTorchOn = isTorchOn,
+            hasFlashUnit = hasFlashUnit,
+            zoomRatio = zoomRatio,
+            canZoom = maxZoomRatio > minZoomRatio + 0.1f,
+            isProcessingImage = isProcessingImage,
+            onToggleTorch = {
+                val camera = activeCamera ?: return@BarcodeScannerOverlay
+                val nextTorch = !isTorchOn
+                camera.cameraControl.enableTorch(nextTorch)
+                isTorchOn = nextTorch
+            },
+            onCycleZoom = {
+                val camera = activeCamera ?: return@BarcodeScannerOverlay
+                val target = nextZoomPreset(zoomRatio, minZoomRatio, maxZoomRatio)
+                camera.cameraControl.setZoomRatio(target)
+            },
+            onPickFromGallery = launchGallery,
+            onDismiss = onDismiss
+        )
+    }
+}
 
-                                val imageAnalysis =
-                                        ImageAnalysis.Builder()
-                                                .setResolutionSelector(
-                                                        androidx.camera.core.resolutionselector
-                                                                .ResolutionSelector.Builder()
-                                                                .setResolutionStrategy(
-                                                                        androidx.camera.core
-                                                                                .resolutionselector
-                                                                                .ResolutionStrategy(
-                                                                                        Size(
-                                                                                                1920,
-                                                                                                1080
-                                                                                        ),
-                                                                                        androidx.camera
-                                                                                                .core
-                                                                                                .resolutionselector
-                                                                                                .ResolutionStrategy
-                                                                                                .FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
-                                                                                )
-                                                                )
-                                                                .build()
-                                                )
-                                                .setBackpressureStrategy(
-                                                        ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
-                                                )
-                                                .build()
+@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
+private fun bindBarcodeCamera(
+    cameraProvider: ProcessCameraProvider,
+    lifecycleOwner: androidx.lifecycle.LifecycleOwner,
+    previewView: PreviewView,
+    executor: java.util.concurrent.Executor,
+    barcodeScanner: BarcodeScanner,
+    mode: BarcodeScanMode,
+    isScanning: AtomicBoolean,
+    lastZxingAttemptMs: AtomicLong,
+    onBarcodeFound: (String, Int, Bitmap?) -> Unit,
+    onCameraBound: (Camera) -> Unit,
+    onCameraBindFailed: (String) -> Unit
+) {
+    val preview = Preview.Builder().build().also {
+        it.surfaceProvider = previewView.surfaceProvider
+    }
 
-                                imageAnalysis.setAnalyzer(executor) { imageProxy ->
-                                    if (!isScanning) {
-                                        imageProxy.close()
-                                        return@setAnalyzer
-                                    }
-
-                                    val mediaImage = imageProxy.image
-                                    if (mediaImage != null) {
-                                        val inputImage =
-                                                InputImage.fromMediaImage(
-                                                        mediaImage,
-                                                        imageProxy.imageInfo.rotationDegrees
-                                                )
-
-                                        barcodeScanner
-                                                .process(inputImage)
-                                                .addOnSuccessListener { barcodes ->
-                                                    for (barcode in barcodes) {
-                                                        barcode.rawValue?.let { rawValue ->
-                                                            if (rawValue.isNotEmpty() && isScanning
-                                                            ) {
-                                                                isScanning = false
-                                                                Log.d(
-                                                                        "BarcodeScannerScreen",
-                                                                        "Barcode detected: format=${barcode.format}, length=${rawValue.length}"
-                                                                )
-
-                                                                // Capture the current frame as
-                                                                // bitmap
-                                                                val capturedBitmap =
-                                                                        imageProxyToBitmap(
-                                                                                imageProxy
-                                                                        )
-
-                                                                onBarcodeScanned(
-                                                                        rawValue,
-                                                                        barcode.format,
-                                                                        capturedBitmap
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                                .addOnFailureListener { e ->
-                                                    Log.e(
-                                                            "BarcodeScannerScreen",
-                                                            "Barcode scan failed",
-                                                            e
-                                                    )
-                                                }
-                                                .addOnCompleteListener { imageProxy.close() }
-                                    } else {
-                                        imageProxy.close()
-                                    }
-                                }
-
-                                try {
-                                    cameraProvider.unbindAll()
-                                    cameraProvider.bindToLifecycle(
-                                            lifecycleOwner,
-                                            CameraSelector.DEFAULT_BACK_CAMERA,
-                                            preview,
-                                            imageAnalysis
-                                    )
-                                } catch (e: Exception) {
-                                    Log.e("BarcodeScannerScreen", "Camera binding failed", e)
-                                }
-                            },
-                            ContextCompat.getMainExecutor(ctx)
+    val imageAnalysis = ImageAnalysis.Builder()
+        .setResolutionSelector(
+            ResolutionSelector.Builder()
+                .setResolutionStrategy(
+                    ResolutionStrategy(
+                        Size(1920, 1080),
+                        ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
                     )
-
-                    previewView
-                },
-                modifier = Modifier.fillMaxSize()
+                )
+                .build()
         )
+        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+        .build()
 
-        // Framing scrim outside the scan area
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val frameWidth = mode.frameWidthDp.dp.toPx()
-            val frameHeight = mode.frameHeightDp.dp.toPx()
-            val left = (size.width - frameWidth) / 2f
-            val top = (size.height - frameHeight) / 2f
-            val cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
-            val scrimPath =
-                    Path().apply {
-                        fillType = PathFillType.EvenOdd
-                        addRect(androidx.compose.ui.geometry.Rect(Offset.Zero, size))
-                        addRoundRect(
-                                RoundRect(
-                                        left = left,
-                                        top = top,
-                                        right = left + frameWidth,
-                                        bottom = top + frameHeight,
-                                        cornerRadius = cornerRadius
-                                )
-                        )
-                    }
-            drawPath(path = scrimPath, color = ScannerScrimColor)
+    imageAnalysis.setAnalyzer(executor) { imageProxy ->
+        analyzeBarcodeFrame(
+            imageProxy = imageProxy,
+            barcodeScanner = barcodeScanner,
+            mode = mode,
+            isScanning = isScanning,
+            lastZxingAttemptMs = lastZxingAttemptMs,
+            onBarcodeFound = onBarcodeFound
+        )
+    }
+
+    try {
+        cameraProvider.unbindAll()
+        val camera = cameraProvider.bindToLifecycle(
+            lifecycleOwner,
+            CameraSelector.DEFAULT_BACK_CAMERA,
+            preview,
+            imageAnalysis
+        )
+        onCameraBound(camera)
+    } catch (e: Exception) {
+        Log.e(TAG, "Camera binding failed: ${e.javaClass.simpleName}")
+        onCameraBindFailed(e.javaClass.simpleName)
+    }
+}
+
+@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
+private fun analyzeBarcodeFrame(
+    imageProxy: ImageProxy,
+    barcodeScanner: BarcodeScanner,
+    mode: BarcodeScanMode,
+    isScanning: AtomicBoolean,
+    lastZxingAttemptMs: AtomicLong,
+    onBarcodeFound: (String, Int, Bitmap?) -> Unit
+) {
+    if (!isScanning.get()) {
+        imageProxy.close()
+        return
+    }
+    val mediaImage = imageProxy.image
+    if (mediaImage == null) {
+        imageProxy.close()
+        return
+    }
+
+    val inputImage = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
+    barcodeScanner
+        .process(inputImage)
+        .addOnSuccessListener { barcodes ->
+            val match = barcodes.firstOrNull { !it.rawValue.isNullOrEmpty() }
+            if (match != null && isScanning.get()) {
+                val rawValue = match.rawValue.orEmpty()
+                val capturedBitmap = imageProxyToBitmap(imageProxy)
+                onBarcodeFound(rawValue, match.format, capturedBitmap)
+                return@addOnSuccessListener
+            }
+
+            if (mode == BarcodeScanMode.QR_CODE && isScanning.get()) {
+                tryZxingFallbackOnFrame(
+                    imageProxy = imageProxy,
+                    mode = mode,
+                    lastZxingAttemptMs = lastZxingAttemptMs,
+                    onBarcodeFound = onBarcodeFound
+                )
+            }
         }
+        .addOnFailureListener { e ->
+            Log.e(TAG, "Barcode scan failed: ${e.javaClass.simpleName}")
+        }
+        .addOnCompleteListener { imageProxy.close() }
+}
 
-        // Scan area overlay
-        Box(
-                modifier =
-                        Modifier.align(Alignment.Center)
-                                .size(mode.frameWidthDp.dp, mode.frameHeightDp.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .border(2.dp, Color.White, RoundedCornerShape(8.dp))
-        )
+private fun tryZxingFallbackOnFrame(
+    imageProxy: ImageProxy,
+    mode: BarcodeScanMode,
+    lastZxingAttemptMs: AtomicLong,
+    onBarcodeFound: (String, Int, Bitmap?) -> Unit
+) {
+    val now = System.currentTimeMillis()
+    val prev = lastZxingAttemptMs.get()
+    if (now - prev < ZXING_FALLBACK_INTERVAL_MS || !lastZxingAttemptMs.compareAndSet(prev, now)) {
+        return
+    }
+    val yPlane = imageProxy.planes.firstOrNull() ?: return
+    val luminance = extractYPlaneLuminance(
+        buffer = yPlane.buffer,
+        width = imageProxy.width,
+        height = imageProxy.height,
+        rowStride = yPlane.rowStride,
+        pixelStride = yPlane.pixelStride
+    ) ?: return
 
-        // Instructions
-        Column(
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 60.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+    val decoded = decodeZxingFromLuminance(luminance, imageProxy.width, imageProxy.height, mode)
+    if (decoded != null) {
+        val capturedBitmap = imageProxyToBitmap(imageProxy)
+        onBarcodeFound(decoded.first, decoded.second, capturedBitmap)
+    }
+}
+
+private suspend fun scanGalleryImage(
+    context: Context,
+    uri: Uri,
+    barcodeScanner: BarcodeScanner,
+    mode: BarcodeScanMode
+): Triple<String, Int, Bitmap>? {
+    val bitmap = decodeBarcodeBitmapFromUri(context, uri) ?: return null
+    val mlKitMatch = runCatching {
+        val barcodes = barcodeScanner.process(InputImage.fromBitmap(bitmap, 0)).await()
+        barcodes.firstOrNull { !it.rawValue.isNullOrEmpty() }
+            ?.let { it.rawValue.orEmpty() to it.format }
+    }.getOrNull()
+
+    if (mlKitMatch != null) {
+        return Triple(mlKitMatch.first, mlKitMatch.second, bitmap)
+    }
+
+    val zxingMatch = decodeZxingFromBitmap(bitmap, mode)
+    if (zxingMatch != null) {
+        return Triple(zxingMatch.first, zxingMatch.second, bitmap)
+    }
+
+    bitmap.recycle()
+    return null
+}
+
+@SuppressLint("ClickableViewAccessibility")
+private fun attachZoomAndFocusGestures(
+    previewView: PreviewView,
+    cameraProvider: () -> Camera?
+) {
+    val scaleDetector = ScaleGestureDetector(
+        previewView.context,
+        object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                val camera = cameraProvider() ?: return false
+                val zoomState = camera.cameraInfo.zoomState.value ?: return false
+                val target = clampZoomRatio(
+                    requestedZoom = zoomState.zoomRatio * detector.scaleFactor,
+                    minZoom = zoomState.minZoomRatio,
+                    maxZoom = zoomState.maxZoomRatio
+                )
+                camera.cameraControl.setZoomRatio(target)
+                return true
+            }
+        }
+    )
+
+    previewView.setOnTouchListener { view, event ->
+        scaleDetector.onTouchEvent(event)
+        if (event.action == MotionEvent.ACTION_UP && !scaleDetector.isInProgress) {
+            val camera = cameraProvider()
+            if (camera != null) {
+                val point = previewView.meteringPointFactory.createPoint(event.x, event.y)
+                val action = FocusMeteringAction.Builder(point).build()
+                camera.cameraControl.startFocusAndMetering(action)
+            }
+            view.performClick()
+        }
+        true
+    }
+}
+
+private fun openAppSettings(context: Context) {
+    val settingsIntent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", context.packageName, null)
+    )
+    try {
+        context.startActivity(settingsIntent)
+    } catch (e: Exception) {
+        Log.e(TAG, "Failed to open app settings: ${e.javaClass.simpleName}")
+    }
+}
+
+@Composable
+private fun CameraPermissionFallbackCard(
+    permanentlyDenied: Boolean,
+    onPrimaryAction: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ScannerScrimColor)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 400.dp)
         ) {
-            Text(
-                    mode.title,
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyLarge
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                    mode.subtitle,
-                    color = Color.White.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.bodyMedium
-            )
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Camera Access Needed",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "Camera access is needed to scan cards. You can still enter details manually.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Button(
+                    onClick = onPrimaryAction,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text(if (permanentlyDenied) "Open App Settings" else "Grant Camera Access")
+                }
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text("Enter Manually")
+                }
+            }
         }
-
-        // Close button
-        IconButton(
-                onClick = onDismiss,
-                modifier =
-                        Modifier.align(Alignment.TopEnd)
-                                .padding(16.dp)
-                                .size(48.dp)
-                                .background(ScannerScrimColor, CircleShape)
-        ) { Icon(Icons.Filled.Close, contentDescription = "Close scanner", tint = Color.White) }
     }
 }
 
@@ -498,41 +689,38 @@ private fun imageProxyToBitmap(imageProxy: ImageProxy): Bitmap? {
         val out = ByteArrayOutputStream()
         yuvImage.compressToJpeg(Rect(0, 0, image.width, image.height), 90, out)
         val imageBytes = out.toByteArray()
-        var bitmap = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
+        val decoded = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size) ?: return null
 
-        // Rotate bitmap based on rotation degrees
         val rotationDegrees = imageProxy.imageInfo.rotationDegrees
-        if (rotationDegrees != 0) {
-            val matrix = Matrix()
-            matrix.postRotate(rotationDegrees.toFloat())
-            bitmap = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        val rotated = if (rotationDegrees != 0) {
+            val matrix = Matrix().apply { postRotate(rotationDegrees.toFloat()) }
+            Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true).also {
+                if (it !== decoded) decoded.recycle()
+            }
+        } else {
+            decoded
         }
 
-        // Crop to center area matching driver license aspect ratio (credit card: 85.6mm × 53.98mm ≈
-        // 1.586:1)
-        // Take about 60% of the image width centered, with card aspect ratio
         val cardAspectRatio = 1.586f
-        val cropWidthPercent = 0.65f // Take 65% of width
-
-        val cropWidth = (bitmap.width * cropWidthPercent).toInt()
+        val cropWidthPercent = 0.65f
+        val cropWidth = (rotated.width * cropWidthPercent).toInt()
         val cropHeight = (cropWidth / cardAspectRatio).toInt()
+        val cropX = (rotated.width - cropWidth) / 2
+        val cropY = (rotated.height - cropHeight) / 2
 
-        // Center the crop
-        val cropX = (bitmap.width - cropWidth) / 2
-        val cropY = (bitmap.height - cropHeight) / 2
-
-        // Make sure crop is within bounds
         if (cropX >= 0 &&
-                        cropY >= 0 &&
-                        cropX + cropWidth <= bitmap.width &&
-                        cropY + cropHeight <= bitmap.height
+            cropY >= 0 &&
+            cropX + cropWidth <= rotated.width &&
+            cropY + cropHeight <= rotated.height
         ) {
-            Bitmap.createBitmap(bitmap, cropX, cropY, cropWidth, cropHeight)
+            Bitmap.createBitmap(rotated, cropX, cropY, cropWidth, cropHeight).also {
+                if (it !== rotated) rotated.recycle()
+            }
         } else {
-            bitmap // Return uncropped if crop is out of bounds
+            rotated
         }
     } catch (e: Exception) {
-        Log.e("BarcodeScannerScreen", "Failed to convert image to bitmap", e)
+        Log.e(TAG, "Failed to convert image to bitmap: ${e.javaClass.simpleName}")
         null
     }
 }

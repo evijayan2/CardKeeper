@@ -1,6 +1,8 @@
 package com.impactflowlabs.cardkeeper
 
 import android.app.Application
+import android.util.Log
+import androidx.work.Configuration
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -14,10 +16,16 @@ import com.impactflowlabs.cardkeeper.util.EncryptedImageDecoder
 import com.impactflowlabs.cardkeeper.worker.ExpirationCheckWorker
 import java.util.concurrent.TimeUnit
 
-class CardKeeperApplication : Application(), SingletonImageLoader.Factory {
+class CardKeeperApplication : Application(), SingletonImageLoader.Factory, Configuration.Provider {
 
     lateinit var container: AppContainer
     var isExternalActionActive: Boolean = false
+
+    // Lets WorkManager initialize on demand when its startup initializer did not run.
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setMinimumLoggingLevel(Log.INFO)
+            .build()
 
     override fun onCreate() {
         super.onCreate()

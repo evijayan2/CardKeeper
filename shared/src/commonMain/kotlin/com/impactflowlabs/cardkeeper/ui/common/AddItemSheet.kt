@@ -1,6 +1,9 @@
 package com.impactflowlabs.cardkeeper.ui.common
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,44 +16,64 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.Loyalty
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.MedicalServices
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.impactflowlabs.cardkeeper.monetization.EntitlementPolicy
+import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
+import kotlinx.coroutines.delay
 
 /**
  * Represents a selectable document/card tile inside [AddItemSheet].
+ * Every tile opens the schema-driven dynamic add/edit form via [qualifiedTypeId].
  */
 data class AddSheetItem(
     val label: String,
     val category: Int,
     val type: String,
-    val icon: ImageVector
+    val icon: ImageVector,
+    val requiredPacks: Set<String> = setOf("global"),
+    val qualifiedTypeId: String,
+    val countryCode: String = ""
 )
 
 /**
@@ -61,106 +84,122 @@ data class AddSheetGroup(
     val items: List<AddSheetItem>
 )
 
-/**
- * Returns the grouped category sections covering all supported document and card types.
- */
-fun addSheetGroups(): List<AddSheetGroup> = listOf(
-    AddSheetGroup(
-        title = "Finance",
-        items = listOf(
-            AddSheetItem(
-                label = "Credit / Debit Card",
-                category = 0,
-                type = "CREDIT_CARD",
-                icon = Icons.Filled.CreditCard
-            ),
-            AddSheetItem(
-                label = "Bank Account",
-                category = 0,
-                type = "BANK_ACCOUNT",
-                icon = Icons.Filled.AccountBalance
-            )
-        )
-    ),
-    AddSheetGroup(
-        title = "Identity",
-        items = listOf(
-            AddSheetItem(
-                label = "Driver License",
-                category = 1,
-                type = "DRIVER_LICENSE",
-                icon = Icons.Filled.DirectionsCar
-            ),
-            AddSheetItem(
-                label = "Passport",
-                category = 2,
-                type = "PASSPORT",
-                icon = Icons.Filled.Book
-            ),
-            AddSheetItem(
-                label = "Green Card",
-                category = 4,
-                type = "GREEN_CARD",
-                icon = Icons.Filled.Badge
-            ),
-            AddSheetItem(
-                label = "Aadhaar Card",
-                category = 5,
-                type = "AADHAR",
-                icon = Icons.Filled.Fingerprint
-            ),
-            AddSheetItem(
-                label = "PAN Card",
-                category = 7,
-                type = "PAN",
-                icon = Icons.Filled.AccountBox
-            )
-        )
-    ),
-    AddSheetGroup(
-        title = "Health & Insurance",
-        items = listOf(
-            AddSheetItem(
-                label = "Insurance Card",
-                category = 8,
-                type = "INSURANCE",
-                icon = Icons.Filled.MedicalServices
-            )
-        )
-    ),
-    AddSheetGroup(
-        title = "Gift & Rewards",
-        items = listOf(
-            AddSheetItem(
-                label = "Rewards Card",
-                category = 3,
-                type = "REWARDS_CARD",
-                icon = Icons.Filled.Loyalty
-            ),
-            AddSheetItem(
-                label = "Gift Card",
-                category = 6,
-                type = "GIFT_CARD",
-                icon = Icons.Filled.CardGiftcard
-            )
-        )
-    ),
-    AddSheetGroup(
-        title = "Custom Card",
-        items = listOf(
-            AddSheetItem(
-                label = "Custom Card",
-                category = 9,
-                type = "CUSTOM_CARD",
-                icon = Icons.Filled.Description
-            )
-        )
-    )
+private val addSheetGroupOrder = listOf(
+    "Finance",
+    "Identity",
+    "Travel",
+    "Gift & Rewards",
+    "Other",
+    "Custom Card"
 )
 
 /**
- * 2-step ModalBottomSheet opened from the Home `+` FAB and empty-state CTAs.
- * Surfaces a primary "Scan Document" CTA and grouped 2-column category sections.
+ * Returns grouped schema-driven add tiles for [enabledPackIds] (with `"global"` always active).
+ * Pass `null` to include every pack in [packDocumentTypes] regardless of enabled packs.
+ * [selectedPackId] narrows the result to one country pack (Global items always stay).
+ * Pass `null` for All, or `"global"` for Global items only.
+ * A Custom Card tile is always available and saves as a new-format `custom:card` record.
+ */
+fun addSheetGroups(
+    enabledPackIds: Set<String>? = null,
+    packDocumentTypes: List<ResolvedDocumentType> = emptyList(),
+    localeTag: String = "en",
+    selectedPackId: String? = null
+): List<AddSheetGroup> {
+    val activePacks = enabledPackIds?.plus("global")
+    val visiblePacks = when (selectedPackId) {
+        null -> activePacks
+        "global" -> setOf("global")
+        else -> setOf("global", selectedPackId)
+    }
+    val grouped = linkedMapOf<String, MutableList<AddSheetItem>>()
+    packDocumentTypes
+        .asSequence()
+        .filter { resolved -> visiblePacks == null || resolved.packId in visiblePacks }
+        .filter { resolved -> activePacks == null || resolved.packId in activePacks }
+        .distinctBy { it.qualifiedTypeId }
+        .forEach { resolved ->
+            val (groupTitle, item) = resolved.toDynamicAddSheetItem(localeTag)
+            grouped.getOrPut(groupTitle) { mutableListOf() }.add(item)
+        }
+    grouped.getOrPut("Custom Card") { mutableListOf() }.add(
+        AddSheetItem(
+            label = "Custom Card",
+            category = 9,
+            type = "custom:card",
+            icon = Icons.Filled.Description,
+            requiredPacks = setOf("global"),
+            qualifiedTypeId = "custom:card"
+        )
+    )
+    return addSheetGroupOrder.mapNotNull { title ->
+        grouped[title]
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { items -> AddSheetGroup(title = title, items = items.toList()) }
+    }
+}
+
+private fun ResolvedDocumentType.toDynamicAddSheetItem(
+    localeTag: String
+): Pair<String, AddSheetItem> {
+    val (groupTitle, categoryIndex, icon) = when (definition.category) {
+        "finance" -> Triple("Finance", 0, Icons.Filled.CreditCard)
+        "identity" -> Triple("Identity", 1, Icons.Filled.Badge)
+        "travel" -> Triple("Travel", 2, Icons.Filled.Book)
+        "rewards" -> Triple("Gift & Rewards", 3, Icons.Filled.CardGiftcard)
+        else -> Triple("Other", 9, Icons.Filled.Description)
+    }
+    val item = AddSheetItem(
+        label = localizedDisplayName(localeTag),
+        category = categoryIndex,
+        type = qualifiedTypeId,
+        icon = icon,
+        requiredPacks = setOf(packId),
+        qualifiedTypeId = qualifiedTypeId,
+        countryCode = countryCode
+    )
+    return groupTitle to item
+}
+
+private fun AddSheetItem.matchesQuery(needle: String): Boolean {
+    val typeWords = type.substringAfter(':').replace('_', ' ')
+    return label.contains(needle, ignoreCase = true) ||
+        typeWords.contains(needle, ignoreCase = true)
+}
+
+/**
+ * Filters [groups] by [query] (case-insensitive). A blank query returns [groups] unchanged.
+ * An item matches on its label or type id; a group title match keeps all items in that group.
+ */
+fun filterAddSheetGroups(groups: List<AddSheetGroup>, query: String): List<AddSheetGroup> {
+    val needle = query.trim()
+    if (needle.isEmpty()) return groups
+    return groups.mapNotNull { group ->
+        val items = if (group.title.contains(needle, ignoreCase = true)) {
+            group.items
+        } else {
+            group.items.filter { it.matchesQuery(needle) }
+        }
+        if (items.isEmpty()) null else group.copy(items = items)
+    }
+}
+
+/**
+ * Returns the only item that matches a non-blank [query], for auto-selection while typing.
+ * Returns null for a blank query or when zero or several items match.
+ */
+fun addSheetAutoSelectItem(
+    groups: List<AddSheetGroup>,
+    query: String
+): AddSheetItem? {
+    if (query.isBlank()) return null
+    return filterAddSheetGroups(groups, query)
+        .flatMap { it.items }
+        .singleOrNull()
+}
+
+/**
+ * ModalBottomSheet opened from the Home `+` FAB: Scan Document CTA, region picker, grouped tiles.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -169,6 +208,11 @@ fun AddItemSheet(
     onScanDocument: () -> Unit,
     onSelectItem: (AddSheetItem) -> Unit,
     modifier: Modifier = Modifier,
+    enabledPackIds: Set<String>? = null,
+    packDocumentTypes: List<ResolvedDocumentType> = emptyList(),
+    localeTag: String = "en",
+    isPro: Boolean = true,
+    savedCardCount: Int = 0,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 ) {
     ModalBottomSheet(
@@ -178,18 +222,54 @@ fun AddItemSheet(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
+        val packChoices = remember(enabledPackIds, packDocumentTypes) {
+            addSheetPackChoices(enabledPackIds, packDocumentTypes)
+        }
+        val initialPackId = remember(packChoices, localeTag) {
+            defaultAddSheetPackId(packChoices, localeTag)
+        }
+        var selectedPackId by rememberSaveable(initialPackId) { mutableStateOf(initialPackId) }
+        // Search clears on every open so a previous query never re-triggers auto-selection.
+        var searchQuery by remember { mutableStateOf("") }
+        var expandedGroup by remember { mutableStateOf<String?>("Finance") }
+        // Searching ignores the region filter so every enabled pack is reachable.
+        val allGroups = remember(enabledPackIds, packDocumentTypes, localeTag, selectedPackId, searchQuery) {
+            val packId = if (searchQuery.isBlank()) selectedPackId else null
+            addSheetGroups(enabledPackIds, packDocumentTypes, localeTag, packId)
+        }
+        val groups = remember(allGroups, searchQuery) {
+            filterAddSheetGroups(allGroups, searchQuery)
+        }
+        val autoSelectItem = addSheetAutoSelectItem(allGroups, searchQuery)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp)
+                .padding(horizontal = 12.dp)
+                .padding(top = 4.dp, bottom = 16.dp)
         ) {
+            if (!isPro && savedCardCount >= EntitlementPolicy.FREE_CARD_LIMIT) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                ) {
+                    Text(
+                        text = "${EntitlementPolicy.FREE_CARD_LIMIT}/${EntitlementPolicy.FREE_CARD_LIMIT} free cards used. " +
+                            "Saving a new card requires Kards Pro.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
             Button(
                 onClick = onScanDocument,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .sizeIn(minHeight = 48.dp),
+                    .sizeIn(minHeight = 44.dp),
                 shape = RoundedCornerShape(9999.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.secondary,
@@ -204,35 +284,178 @@ fun AddItemSheet(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Scan Document",
-                    style = MaterialTheme.typography.titleSmall
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            addSheetGroups().forEach { group ->
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth().testTag("add_sheet_search"),
+                placeholder = {
+                    Text(
+                        text = "Search documents",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                trailingIcon = if (searchQuery.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(
+                                imageVector = Icons.Filled.Clear,
+                                contentDescription = "Clear search",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(
+                    onSearch = {
+                        val first = filterAddSheetGroups(allGroups, searchQuery)
+                            .firstOrNull()
+                            ?.items
+                            ?.firstOrNull()
+                        if (first != null) onSelectItem(first)
+                    }
+                ),
+                colors = cardKeeperTextFieldColors()
+            )
+            if (packChoices.isNotEmpty() && searchQuery.isBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                AddSheetRegionChips(
+                    choices = packChoices,
+                    selectedPackId = selectedPackId,
+                    onSelect = { selectedPackId = it }
+                )
+            }
+            LaunchedEffect(autoSelectItem) {
+                val item = autoSelectItem ?: return@LaunchedEffect
+                delay(500)
+                onSelectItem(item)
+            }
+            val showRegionTags = remember(groups) {
+                groups.flatMap { it.items }
+                    .map { it.requiredPacks.firstOrNull() ?: "global" }
+                    .distinct()
+                    .size > 1
+            }
+            if (groups.isEmpty() && searchQuery.isNotBlank()) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = group.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "No documents match \"${searchQuery.trim()}\"",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    group.items.chunked(2).forEach { rowItems ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            rowItems.forEach { item ->
-                                AddSheetTile(
-                                    item = item,
-                                    onClick = { onSelectItem(item) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            if (rowItems.size == 1) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
+            }
+            groups.forEach { group ->
+                val isSearching = searchQuery.isNotBlank()
+                val isExpanded = isSearching || group.title == expandedGroup
+                Spacer(modifier = Modifier.height(10.dp))
+                AddSheetGroupSection(
+                    group = group,
+                    isExpanded = isExpanded,
+                    showRegionTags = showRegionTags,
+                    onToggle = {
+                        if (!isSearching) {
+                            expandedGroup = if (group.title == expandedGroup) null else group.title
                         }
+                    },
+                    onSelectItem = onSelectItem
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddSheetGroupSection(
+    group: AddSheetGroup,
+    isExpanded: Boolean,
+    showRegionTags: Boolean,
+    onToggle: () -> Unit,
+    onSelectItem: (AddSheetItem) -> Unit
+) {
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isExpanded) 180f else 0f,
+        label = "group_chevron_rotation"
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClick = onToggle)
+            .padding(vertical = 4.dp, horizontal = 2.dp)
+            .testTag("add_sheet_group_header_${group.title}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = group.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        if (!isExpanded) {
+            Text(
+                text = "${group.items.size}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+        Icon(
+            imageVector = Icons.Filled.ExpandMore,
+            contentDescription = if (isExpanded) "Collapse ${group.title}" else "Expand ${group.title}",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .size(18.dp)
+                .graphicsLayer { rotationZ = chevronRotation }
+        )
+    }
+    AnimatedVisibility(visible = isExpanded) {
+        Column(
+            modifier = Modifier.padding(top = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            group.items.chunked(2).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowItems.forEach { item ->
+                        AddSheetTile(
+                            item = item,
+                            onClick = { onSelectItem(item) },
+                            modifier = Modifier.weight(1f),
+                            regionTag = if (showRegionTags) item.regionTag() else null
+                        )
+                    }
+                    if (rowItems.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -244,32 +467,39 @@ fun AddItemSheet(
 private fun AddSheetTile(
     item: AddSheetItem,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    regionTag: String? = null
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.sizeIn(minHeight = 48.dp),
-        shape = RoundedCornerShape(12.dp),
+        modifier = modifier.sizeIn(minHeight = 42.dp),
+        shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(
                 imageVector = item.icon,
                 contentDescription = item.label,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(16.dp)
             )
             Text(
                 text = item.label,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
+            if (regionTag != null) {
+                AddSheetRegionTag(regionTag)
+            }
         }
     }
 }

@@ -1,0 +1,138 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "motor_insurance",
+  "category": "finance",
+  "displayName": "Motor Insurance",
+  "labels": {
+    "hi": "वाहन बीमा"
+  },
+  "cardColorToken": "midnight_blue",
+  "captureModes": ["mlkit_text", "photo", "manual"],
+  "supportedScans": ["photo"],
+  "hasBackSide": true,
+  "supportsExtraPages": true,
+  "extraPagesLabel": "Policy Schedule",
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
+  "fields": [
+    {
+      "key": "policy_number",
+      "label": "Policy Number",
+      "labels": { "hi": "पॉलिसी नंबर" },
+      "sensitive": true,
+      "maskPattern": "****####",
+      "required": true,
+      "displayOrder": 0,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "insurer_name",
+      "label": "Insurance Company",
+      "labels": { "hi": "बीमा कंपनी" },
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "vehicle_reg_number",
+      "label": "Vehicle Registration Number",
+      "labels": { "hi": "वाहन नंबर" },
+      "displayOrder": 2,
+      "cardFaceSlot": "secondary",
+      "inputType": "text",
+      "quickCopy": true
+    },
+    {
+      "key": "insured_name",
+      "label": "Insured Name",
+      "labels": { "hi": "बीमित व्यक्ति का नाम" },
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "effective_date",
+      "label": "Policy Start Date",
+      "labels": { "hi": "प्रारंभ तिथि" },
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "expiry_date",
+      "label": "Policy Expiry Date",
+      "labels": { "hi": "समाप्ति तिथि" },
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "claims_phone",
+      "label": "Claims Helpline",
+      "labels": { "hi": "हेल्पलाइन नंबर" },
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "phone"
+    }
+  ],
+  "extractions": {
+    "insurer_name": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "position_filter", "region": "upper_portion" },
+        {
+          "op": "regex",
+          "pattern": "\\b(HDFC ERGO|ICICI Lombard|Bajaj Allianz|Acko|Go Digit|Digit|Tata AIG|Reliance General|New India Assurance|National Insurance|Oriental Insurance|United India|SBI General|Kotak General|Royal Sundaram|Cholamandalam)\\b",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        }
+      ]
+    },
+    "vehicle_reg_number": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        {
+          "op": "regex",
+          "pattern": "\\b([A-Z]{2}[\\s-]?\\d{1,2}[\\s-]?[A-Z]{1,3}[\\s-]?\\d{4}|\\d{2}[\\s-]?BH[\\s-]?\\d{4}[\\s-]?[A-Z]{1,2})\\b",
+          "strip": "[\\s-]",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        },
+        { "op": "anchor_score", "keywords": ["REG NO", "REGISTRATION NO", "VEHICLE NO"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    },
+    "policy_number": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b([A-Z0-9/-]{8,24})\\b", "caseInsensitive": true, "minDigits": 6, "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["POLICY NO", "POLICY NUMBER", "CERTIFICATE NO"], "preferredDirections": ["LEFT", "ABOVE"] },
+        { "op": "reject_if", "rule": "equals_field", "refField": "vehicle_reg_number" }
+      ]
+    },
+    "effective_date": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b((?:0[1-9]|[12]\\d|3[01])[/-](?:0[1-9]|1[0-2])[/-]\\d{4})\\b", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["FROM", "START DATE", "EFFECTIVE"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    },
+    "expiry_date": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b((?:0[1-9]|[12]\\d|3[01])[/-](?:0[1-9]|1[0-2])[/-]\\d{4})\\b", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["TO", "EXPIRY", "VALID UPTO", "MIDNIGHT OF"], "preferredDirections": ["LEFT", "ABOVE"] },
+        { "op": "reject_if", "rule": "equals_field", "refField": "effective_date" }
+      ]
+    },
+    "claims_phone": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b(1800[-\\s]?\\d{3}[-\\s]?\\d{4}|1800[-\\s]?\\d{6,8})\\b", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["TOLL FREE", "HELPLINE", "CLAIMS", "CALL"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    }
+  }
+}

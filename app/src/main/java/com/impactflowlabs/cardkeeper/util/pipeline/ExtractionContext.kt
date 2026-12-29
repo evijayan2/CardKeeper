@@ -2,6 +2,7 @@ package com.impactflowlabs.cardkeeper.util.pipeline
 
 import android.graphics.Bitmap
 import com.google.mlkit.vision.text.Text
+import com.impactflowlabs.cardkeeper.pipeline.OcrLineBox
 
 /**
  * Metadata-only trace record for debug builds.
@@ -27,7 +28,16 @@ class ExtractionContext {
     var cachedFullFrameText: Text? = null
         private set
 
+    var cachedLineBoxes: List<OcrLineBox> = emptyList()
+        private set
+
     var cachedOrderedLines: List<String> = emptyList()
+        private set
+
+    var cachedBlockLineBoxes: List<OcrLineBox> = emptyList()
+        private set
+
+    var cachedBlockLines: List<String> = emptyList()
         private set
 
     private val _extractedFields = mutableMapOf<String, String>()
@@ -36,7 +46,10 @@ class ExtractionContext {
     fun updateFrame(bitmap: Bitmap?, fullFrameText: Text?) {
         sourceBitmap = bitmap
         cachedFullFrameText = fullFrameText
-        cachedOrderedLines = fullFrameText?.let { OcrTextLayoutOp.orderedLines(it) } ?: emptyList()
+        cachedLineBoxes = fullFrameText?.let { OcrTextLayoutOp.orderedLineBoxes(it) } ?: emptyList()
+        cachedOrderedLines = cachedLineBoxes.map { it.text }
+        cachedBlockLineBoxes = fullFrameText?.let { OcrTextLayoutOp.orderedBlockLineBoxes(it) } ?: emptyList()
+        cachedBlockLines = cachedBlockLineBoxes.map { it.text }
     }
 
     fun putField(fieldId: String, value: String) {
@@ -46,7 +59,10 @@ class ExtractionContext {
     fun clearFrame() {
         sourceBitmap = null
         cachedFullFrameText = null
+        cachedLineBoxes = emptyList()
         cachedOrderedLines = emptyList()
+        cachedBlockLineBoxes = emptyList()
+        cachedBlockLines = emptyList()
     }
 
     fun resetSession() {

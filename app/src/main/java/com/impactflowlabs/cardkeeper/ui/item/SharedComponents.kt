@@ -1,17 +1,29 @@
 package com.impactflowlabs.cardkeeper.ui.item
 
 import android.graphics.Bitmap
+import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
 import com.google.zxing.common.BitMatrix
-import com.google.mlkit.vision.barcode.common.Barcode
 import android.graphics.Color as AndroidColor
+
+/**
+ * Resolves a stored `DocumentRecord.barcodeFormat` (ML Kit numeric string or symbolic name)
+ * to an ML Kit format constant. QR-only documents always resolve to [Barcode.FORMAT_QR_CODE]
+ * so legacy records without a persisted format never fall back to a linear barcode.
+ */
+internal fun resolveBarcodeFormat(format: String? = null, qrOnly: Boolean = false): Int? = when {
+    qrOnly -> Barcode.FORMAT_QR_CODE
+    format.equals("QR_CODE", ignoreCase = true) -> Barcode.FORMAT_QR_CODE
+    else -> format?.toIntOrNull()
+}
 
 fun generateBarcodeBitmap(content: String, format: Int?): Bitmap? {
     return try {
         val zxingFormat = if (format != null) mapToZXingFormat(format) else BarcodeFormat.CODE_128
+        val (targetWidth, targetHeight) = barcodeDimensionsForFormat(zxingFormat)
         val writer = MultiFormatWriter()
-        val bitMatrix: BitMatrix = writer.encode(content, zxingFormat, 600, 300)
+        val bitMatrix: BitMatrix = writer.encode(content, zxingFormat, targetWidth, targetHeight)
         val width = bitMatrix.width
         val height = bitMatrix.height
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
@@ -28,6 +40,13 @@ fun generateBarcodeBitmap(content: String, format: Int?): Bitmap? {
     } catch (e: Exception) {
         null
     }
+}
+
+internal fun barcodeDimensionsForFormat(format: BarcodeFormat): Pair<Int, Int> = when (format) {
+    BarcodeFormat.QR_CODE,
+    BarcodeFormat.AZTEC,
+    BarcodeFormat.DATA_MATRIX -> 512 to 512
+    else -> 600 to 300
 }
 
 internal fun mapToZXingFormat(format: Int): BarcodeFormat {

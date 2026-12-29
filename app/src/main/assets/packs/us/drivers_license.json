@@ -1,0 +1,124 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "drivers_license",
+  "category": "identity",
+  "displayName": "Driver's License",
+  "cardColorToken": "cobalt",
+  "captureModes": [
+    "aamva_pdf417",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo",
+    "pdf417"
+  ],
+  "requiredCapabilities": [
+    "aamva_pdf417"
+  ],
+  "fields": [
+    {
+      "key": "doc_number",
+      "label": "License Number",
+      "sensitive": true,
+      "maskPattern": "•••####",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "scanAction": "pdf417",
+      "quickCopy": true
+    },
+    {
+      "key": "holder_name",
+      "label": "Full Name",
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "dob",
+      "label": "Date of Birth",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "expiry_date",
+      "label": "Expiration Date",
+      "displayOrder": 4,
+      "cardFaceSlot": "primary",
+      "inputType": "date"
+    },
+    {
+      "key": "address",
+      "label": "Address",
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "state",
+      "label": "State",
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "license_class",
+      "label": "Class",
+      "displayOrder": 7,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "issue_date",
+      "label": "Issue Date",
+      "displayOrder": 8,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "issuing_authority",
+      "label": "Issuing Authority",
+      "displayOrder": 9,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "sex",
+      "label": "Sex",
+      "displayOrder": 10,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "eye_color",
+      "label": "Eye Color",
+      "displayOrder": 11,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "height",
+      "label": "Height",
+      "displayOrder": 12,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "restrictions",
+      "label": "Restrictions",
+      "displayOrder": 13,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "endorsements",
+      "label": "Endorsements",
+      "displayOrder": 14,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    }
+  ]
+}

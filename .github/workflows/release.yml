@@ -33,11 +33,25 @@ jobs:
         run: |
           if [ "${{ github.ref_type }}" = "tag" ]; then
             TAG="${{ github.ref_name }}"
+            TO_TAG="${{ github.ref_name }}"
           else
             VERSION_NAME=$(grep 'versionName =' app/build.gradle.kts | cut -d '"' -f 2)
             TAG="v${VERSION_NAME}"
+            TO_TAG="${{ github.sha }}"
           fi
+          # Resolve the latest reachable stable release tag prior to the current release commit.
+          FROM_TAG=""
+          TO_SHA=$(git rev-list -n 1 "$TO_TAG")
+          for candidate in $(git tag --merged "$TO_TAG" --list 'v[0-9]*' --sort=-v:refname | grep -v '-' || true); do
+            if [ "$candidate" != "$TAG" ] && [ "$(git rev-list -n 1 "$candidate" 2>/dev/null)" != "$TO_SHA" ]; then
+              FROM_TAG="$candidate"
+              break
+            fi
+          done
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "from_tag=${FROM_TAG}" >> "$GITHUB_OUTPUT"
+          echo "to_tag=${TO_TAG}" >> "$GITHUB_OUTPUT"
+          echo "Changelog range: ${FROM_TAG:-<initial>}..${TO_TAG}"
 
       - name: Build Changelog
         id: build_changelog
@@ -45,6 +59,8 @@ jobs:
         with:
           configuration: ".github/release-changelog-config.json"
           mode: 'COMMIT'
+          fromTag: ${{ steps.release_meta.outputs.from_tag }}
+          toTag: ${{ steps.release_meta.outputs.to_tag }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -82,14 +98,47 @@ jobs:
           CHANGELOG_TEXT: ${{ steps.build_changelog.outputs.changelog }}
         run: |
           mkdir -p distribution/whatsnew
-          printf '%s\n' "$CHANGELOG_TEXT" > temp_changelog.txt
-          CLEAN_NOTES=$(sed -E 's/[#\*`]//g' temp_changelog.txt | grep -v '^$' | head -n 15 | tr '\n' ' ' | cut -c 1-490)
-          rm -f temp_changelog.txt
-          if [ -z "$CLEAN_NOTES" ]; then
-            CLEAN_NOTES="Release ${{ steps.release_meta.outputs.tag }}: Bug fixes and performance improvements."
+          if [ -s distribution/whatsnew/whatsnew-en-US ] && [ -n "$(tr -d '[:space:]' < distribution/whatsnew/whatsnew-en-US)" ]; then
+            echo "Using curated distribution/whatsnew/whatsnew-en-US"
+            CLEAN_NOTES=$(cat distribution/whatsnew/whatsnew-en-US)
+          else
+            printf '%s\n' "$CHANGELOG_TEXT" > temp_changelog.txt
+            # Strip markdown emphasis/headers, horizontal rules, Full Changelog footer, and GitHub links for Play Store.
+            CLEAN_NOTES=$(sed -E \
+              -e '/^[[:space:]]*-{3,}[[:space:]]*$/d' \
+              -e '/^[[:space:]]*[*_`]*[[:space:]]*Full Changelog:/Id' \
+              -e 's/\[([^]]+)\]\((https?:\/\/)?([a-zA-Z0-9-]+\.)?github(usercontent)?\.com(\/[^)]*)?\)/\1/gI' \
+              -e 's/\([[:space:]]*(https?:\/\/)?([a-zA-Z0-9-]+\.)?github(usercontent)?\.com(\/[^)]*)?[[:space:]]*\)//gI' \
+              -e 's/(https?:\/\/)?([a-zA-Z0-9-]+\.)?github(usercontent)?\.com(\/[^[:space:])]*)?//gI' \
+              -e 's/^#{1,6}[[:space:]]*//' \
+              -e 's/[`*]//g' \
+              -e 's/\([[:space:]]*\)//g' \
+              -e 's/([[:graph:]])[[:space:]]{2,}/\1 /g' \
+              -e 's/[[:space:]]+$//' \
+              temp_changelog.txt | grep -Ev '^[[:space:]]*-?[[:space:]]*$' | head -n 20)
+            rm -f temp_changelog.txt
+            if [ -z "$CLEAN_NOTES" ]; then
+              CLEAN_NOTES="Release ${{ steps.release_meta.outputs.tag }}: Bug fixes and performance improvements."
+            fi
           fi
-          echo "$CLEAN_NOTES" > distribution/whatsnew/whatsnew-en-US
-          echo "Generated whatsnew-en-US:"
+          CLEAN_NOTES=$(printf '%s\n' "$CLEAN_NOTES" | python3 -c '
+          import sys
+          LIMIT = 500
+          text = sys.stdin.read().strip()
+          if len(text) <= LIMIT:
+              print(text)
+          else:
+              lines, total = [], 0
+              for line in text.splitlines():
+                  added = len(line) + (1 if lines else 0)
+                  if total + added > LIMIT:
+                      break
+                  lines.append(line)
+                  total += added
+              print("\n".join(lines) if lines else text[: LIMIT - 3].rstrip() + "...")
+          ')
+          printf '%s\n' "$CLEAN_NOTES" > distribution/whatsnew/whatsnew-en-US
+          echo "Play Store whatsnew-en-US (${#CLEAN_NOTES} chars):"
           cat distribution/whatsnew/whatsnew-en-US
 
       - name: Upload to Google Play internal testing

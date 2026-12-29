@@ -1,0 +1,105 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "fastag",
+  "category": "travel",
+  "displayName": "FASTag",
+  "labels": {
+    "hi": "फास्टैग"
+  },
+  "cardColorToken": "sky_blue",
+  "captureModes": ["mlkit_text", "barcode_passthrough", "photo", "manual"],
+  "supportedScans": ["photo", "barcode", "qr"],
+  "hasBackSide": false,
+  "supportsExtraPages": false,
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
+  "fields": [
+    {
+      "key": "vehicle_reg_number",
+      "label": "Vehicle Registration Number",
+      "labels": { "hi": "वाहन नंबर" },
+      "required": true,
+      "displayOrder": 0,
+      "cardFaceSlot": "primary",
+      "inputType": "text",
+      "quickCopy": true
+    },
+    {
+      "key": "issuer_bank",
+      "label": "Issuer Bank",
+      "labels": { "hi": "जारीकर्ता बैंक" },
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "tag_id",
+      "label": "Tag ID / Barcode",
+      "labels": { "hi": "टैग आईडी" },
+      "displayOrder": 2,
+      "cardFaceSlot": "secondary",
+      "inputType": "text",
+      "scanAction": "barcode",
+      "quickCopy": true
+    },
+    {
+      "key": "vehicle_class",
+      "label": "Vehicle Class",
+      "labels": { "hi": "वाहन श्रेणी" },
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "customer_care_phone",
+      "label": "Customer Care Phone",
+      "labels": { "hi": "कस्टमर केयर नंबर" },
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "phone"
+    }
+  ],
+  "extractions": {
+    "vehicle_reg_number": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        {
+          "op": "regex",
+          "pattern": "\\b([A-Z]{2}[\\s-]?\\d{1,2}[\\s-]?[A-Z]{1,3}[\\s-]?\\d{4}|\\d{2}[\\s-]?BH[\\s-]?\\d{4}[\\s-]?[A-Z]{1,2})\\b",
+          "strip": "[\\s-]",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        },
+        { "op": "anchor_score", "keywords": ["VEHICLE NO", "REG NO", "VRN"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    },
+    "issuer_bank": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "position_filter", "region": "upper_portion" },
+        {
+          "op": "regex",
+          "pattern": "\\b(ICICI|HDFC|IDFC FIRST|SBI|Axis|Kotak|Airtel Payments Bank|IndusInd|Federal Bank|Equitas|IHMCL|NETC)\\b",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        }
+      ]
+    },
+    "tag_id": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b([A-Z0-9-]{12,24})\\b", "caseInsensitive": true, "minDigits": 6, "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["TAG ID", "EPC", "TID", "BARCODE"], "preferredDirections": ["LEFT", "ABOVE"] },
+        { "op": "reject_if", "rule": "equals_field", "refField": "vehicle_reg_number" }
+      ]
+    },
+    "customer_care_phone": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b(1800[-\\s]?\\d{3}[-\\s]?\\d{4}|1800[-\\s]?\\d{6,8}|1033)\\b", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["HELPLINE", "TOLL FREE", "CUSTOMER CARE"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    }
+  }
+}

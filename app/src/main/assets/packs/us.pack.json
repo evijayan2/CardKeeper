@@ -1,0 +1,62 @@
+{
+  "$schema": "../../../../../docs/schemas/region-pack.schema.json",
+  "packId": "us",
+  "displayName": "United States Pack",
+  "version": "1.0.0",
+  "minSchemaVersion": 2,
+  "requiredCapabilities": [],
+  "countryCode": "US",
+  "languages": [
+    "en"
+  ],
+  "documentTypeFiles": [
+    {
+      "file": "us/drivers_license.json",
+      "sha256": "sha256-c592522dadd9e113904c1ec8ea7bb98e97eb1aff79ff814bd631d6eb15ff14d2"
+    },
+    {
+      "file": "us/green_card.json",
+      "sha256": "sha256-e70b3602f495197847b7a25a0665a1bb37f5a93e363041d16b1055e95c89a09f"
+    },
+    {
+      "file": "us/health_insurance.json",
+      "sha256": "sha256-e5f0b8239f7349c86baf8d528ea443da27ea89868d50fcf8742a1f2028fbe887"
+    },
+    {
+      "file": "us/wholesale_club.json",
+      "sha256": "sha256-cd8f136eb333c53ba2df90bfcdb944409e7323d8fb4d0d3636ddf9b21cbf3932"
+    },
+    {
+      "file": "us/global_entry.json",
+      "sha256": "sha256-e6ff29840e08f02711fc2493fe4345ec184f41e6e4f2f8f21cc61deacacf6bbe"
+    },
+    {
+      "file": "us/ssn.json",
+      "sha256": "sha256-4e2b04f7e61489ad3b28073719e81892b930fe0ccdc7915f619d9a0c8f9ed360"
+    },
+    {
+      "file": "us/ead_card.json",
+      "sha256": "sha256-ec31f2a36b3d51a6427e2a88cb5627e3928f7da5e7eea8043058fa5864ffeb33"
+    },
+    {
+      "file": "us/student_id.json",
+      "sha256": "sha256-ebee8dcc6cba2584bc925db4749dc39eeda1bc2047e7f1afaf0d81e46039b1b1"
+    },
+    {
+      "file": "us/medicare_card.json",
+      "sha256": "sha256-27c3f9bb3140e7b3f7c6b56704eabd0cec700793edd69721313ae2a9741481d9"
+    },
+    {
+      "file": "us/state_id_card.json",
+      "sha256": "sha256-e70157474378200fb5fab4cd13dcd7d6b55a97a0698f2805a94c3c8c41536dee"
+    },
+    {
+      "file": "us/us_passport_card.json",
+      "sha256": "sha256-0fd6beb5157b50cad4e289bad4b6d34488fbb66464b6735b0ead5bf9244eaf9c"
+    },
+    {
+      "file": "us/veteran_id.json",
+      "sha256": "sha256-3df861dbf391d28893c0b81e31f4cdd7aa57ce88dab39c02f82f2cabe9f90afd"
+    }
+  ]
+}

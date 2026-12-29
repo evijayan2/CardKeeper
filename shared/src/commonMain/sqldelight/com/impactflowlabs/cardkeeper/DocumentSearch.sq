@@ -1,0 +1,14 @@
+-- KARDS-308: zero-PII FTS5 index. Only non-sensitive metadata is copied here.
+-- Queries run through raw SqlDriver calls because SQLDelight 2.0.2 cannot generate
+-- interfaces for statements that read from a virtual table.
+CREATE VIRTUAL TABLE IF NOT EXISTS document_search_fts USING fts5(
+    documentId UNINDEXED,
+    displayTitle,
+    issuer,
+    category,
+    profileName,
+    folderName,
+    tags,
+    typeText,
+    tokenize = 'unicode61'
+);

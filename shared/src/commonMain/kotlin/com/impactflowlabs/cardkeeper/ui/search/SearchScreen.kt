@@ -106,6 +106,13 @@ fun formatCategoryBadgeLabel(type: String, originalType: String? = null): String
  */
 fun matchesCategoryFilter(result: SearchResult, selectedCategory: String?): Boolean {
     if (selectedCategory.isNullOrBlank()) return true
+    if (!result.category.isNullOrBlank()) {
+        return when (selectedCategory.trim().lowercase()) {
+            "travel", "travels", "passports", "passport" -> result.category.equals("travel", ignoreCase = true)
+            "rewards", "reward" -> result.category.equals("rewards", ignoreCase = true)
+            else -> result.category.equals(selectedCategory.trim(), ignoreCase = true)
+        }
+    }
     val typeNorm = result.type.trim().lowercase()
     val origNorm = result.originalType?.trim()?.uppercase().orEmpty()
     return when (selectedCategory.trim().lowercase()) {
@@ -151,8 +158,8 @@ fun matchesCategoryFilter(result: SearchResult, selectedCategory: String?): Bool
 @Composable
 fun SearchScreen(
         onNavigateBack: () -> Unit,
-        onResultClick: (Int, String) -> Unit,
-        viewModel: SearchViewModel
+        viewModel: SearchViewModel,
+        onDocumentResultClick: (String) -> Unit = {}
 ) {
     val searchQuery by viewModel.searchQuery.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
@@ -295,10 +302,10 @@ fun SearchScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(filteredResults, key = { "${it.type}_${it.id}" }) { result ->
+                    items(filteredResults, key = { it.recordId ?: "${it.type}_${it.id}" }) { result ->
                         SearchResultItem(
                                 result = result,
-                                onClick = { onResultClick(result.id, result.type) }
+                                onClick = { result.recordId?.let(onDocumentResultClick) }
                         )
                     }
                 }

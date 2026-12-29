@@ -1,0 +1,80 @@
+CREATE TABLE IF NOT EXISTS document_records (
+    id TEXT NOT NULL PRIMARY KEY,
+    profileId TEXT NOT NULL DEFAULT 'self',
+    qualifiedTypeId TEXT NOT NULL,
+    packId TEXT NOT NULL,
+    category TEXT NOT NULL CHECK(category IN ('finance', 'identity', 'travel', 'rewards')),
+    displayTitle TEXT NOT NULL,
+    fieldsJson TEXT NOT NULL,
+    barcodePayload TEXT,
+    barcodeFormat TEXT,
+    expiryEpochMs INTEGER,
+    reminderDaysJson TEXT,
+    frontImageRef TEXT,
+    backImageRef TEXT,
+    extraImageRefsJson TEXT,
+    schemaSnapshotJson TEXT,
+    folderName TEXT,
+    tagsJson TEXT,
+    isPinned INTEGER NOT NULL DEFAULT 0,
+    createdAt INTEGER NOT NULL,
+    updatedAt INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_document_records_profileId ON document_records(profileId);
+CREATE INDEX IF NOT EXISTS idx_document_records_packId ON document_records(packId);
+CREATE INDEX IF NOT EXISTS idx_document_records_expiryEpochMs ON document_records(expiryEpochMs);
+
+getAll:
+SELECT * FROM document_records ORDER BY displayTitle ASC;
+
+getAllByProfile:
+SELECT * FROM document_records WHERE profileId = :profileId ORDER BY displayTitle ASC;
+
+getById:
+SELECT * FROM document_records WHERE id = :id;
+
+getByCategory:
+SELECT * FROM document_records WHERE category = :category ORDER BY displayTitle ASC;
+
+getByCategoryAndProfile:
+SELECT * FROM document_records WHERE category = :category AND profileId = :profileId ORDER BY displayTitle ASC;
+
+getByPackId:
+SELECT * FROM document_records WHERE packId = :packId ORDER BY displayTitle ASC;
+
+getByPackIdAndProfile:
+SELECT * FROM document_records WHERE packId = :packId AND profileId = :profileId ORDER BY displayTitle ASC;
+
+upsert:
+INSERT OR REPLACE INTO document_records(
+    id, profileId, qualifiedTypeId, packId, category, displayTitle,
+    fieldsJson, barcodePayload, barcodeFormat, expiryEpochMs, reminderDaysJson,
+    frontImageRef, backImageRef, extraImageRefsJson, schemaSnapshotJson, folderName, tagsJson, isPinned,
+    createdAt, updatedAt
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+setPinned:
+UPDATE document_records SET isPinned = :isPinned WHERE id = :id;
+
+deleteById:
+DELETE FROM document_records WHERE id = :id;
+
+countAll:
+SELECT COUNT(*) FROM document_records;
+
+countStandalone:
+SELECT COUNT(*) FROM document_records WHERE id NOT LIKE 'legacy:%';
+
+countByPackId:
+SELECT COUNT(*) FROM document_records WHERE packId = :packId;
+
+deleteAllByPackId:
+DELETE FROM document_records WHERE packId = :packId;
+
+findExpiringBetween:
+SELECT * FROM document_records
+WHERE expiryEpochMs IS NOT NULL
+  AND expiryEpochMs >= :startEpochMs
+  AND expiryEpochMs <= :endEpochMs
+ORDER BY expiryEpochMs ASC;

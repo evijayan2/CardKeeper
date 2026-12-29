@@ -17,7 +17,7 @@ Digitize and access your **Financial Accounts** (Credit/Debit/Bank Cards), **Ide
 ## Why Kards? (Core Architecture & Benefits)
 
 > [!IMPORTANT]
-> **Zero-Knowledge Privacy Promise**: Your personal information **never** leaves your device. Kards operates 100% offline without user accounts, cloud telemetry, analytics, or remote data transmission. Internet access is used strictly for loading UI assets (e.g., institution flags/logos).
+> **Zero-Knowledge Privacy Promise**: Your personal information **never** leaves your device. Kards operates 100% offline without user accounts, cloud telemetry, analytics, or remote data transmission. Optional network access is used strictly for loading static UI/verification assets (e.g., institution flags/logos) and verifying optional Google Play Billing purchases.
 
 * **🔒 Hardware-Backed Encryption**: Entire database is encrypted at rest using **SQLCipher (AES-256)** with Master Encryption Keys derived and stored in the **Android Keystore System**.
 * **🧠 Declarative OCR Pipeline**: Powered by CameraX and ML Kit with JSON-driven extraction pipelines (`crop`, `threshold`, `ocr`, `regex`, `validate`, `reject_if`, `fallback`) and topological dependency ordering.
@@ -31,6 +31,7 @@ Digitize and access your **Financial Accounts** (Credit/Debit/Bank Cards), **Ide
 
 View the full history of changes in the [`releases/`](releases/) directory:
 
+- `v2.0.1-beta` (Wave 3, current on `wave-3`) - Zero-PII FTS5 search, pinned Active Trip deck & quick actions, EMV NFC contactless reader, Region Pack preview sheet, and optional one-time Kards Pro unlock (`kards_pro_lifetime`) via Google Play Billing.
 - [v1.0.7](releases/v1.0.7.md) - Photo viewer swipe controls & Passport visa/stamp export improvements.
 - [v1.0.6](releases/v1.0.6.md) - Custom card grouping, travel page support, and auto-lock lifecycle fixes.
 - [v1.0.0](releases/v1.0.0.md) - Initial Major Release: Encrypted vault, biometric lock, smart OCR scanning, and secure backup/restore.
@@ -60,8 +61,11 @@ Kards structures document security under **4 fixed top-level categories**:
 - **Photo Viewer & Multi-Page Attachments**: Interactive image gallery with swipe gestures, zoom controls, and multi-page document attachment support.
 - **Expiration Reminders & Badges**: Proactive notifications for document expiration (30 days, 7 days, 1 day) and app icon badge counts.
 - **Sensitive Field Masking**: Shoulder-surfing protection with one-tap toggle to reveal/mask sensitive card numbers or PINs.
-- **Custom Card Types**: Dynamic form engine allowing custom card types and user-defined fields.
-- **Encrypted Local Backup**: Export/Import password-protected AES-256-GCM encrypted backup ZIP files across devices.
+- **Free Forever vs. Optional Kards Pro**: Security, SQLCipher encryption, biometric lock, offline storage, 30s clipboard auto-clear, full-item password-protected PDF export, single-region offboarding export, and all backup restores are always free. An optional one-time **Kards Pro** purchase (`kards_pro_lifetime`, no subscription) unlocks unlimited saved cards (Free = 10; v1.0.7 users with >10 are grandfathered), multiple concurrent region packs (Free = `global` + 1), up to 10 pinned Active Trip cards (Free = 4), selective PDF page/image export, and multi-region selective `.kards` backup export.
+- **Zero-PII Offline Search (FTS5)**: SQLDelight FTS5 search over non-sensitive metadata (`displayTitle`, `issuer`, `category`, `folderName`, `tags`) — sensitive numbers are never indexed.
+- **Card Quick Actions & Pinned Deck**: One-tap Copy (30s auto-clear), fullscreen barcode, encrypted PDF export, and a pinned Active Trip strip on Home.
+- **Contactless EMV NFC Reading**: Optional on-device NFC reading for supported cards (no network transmission).
+- **Encrypted Local Backup**: Export/Import password-protected AES-256-GCM encrypted backup archives across devices.
 
 ---
 
@@ -71,6 +75,7 @@ Kards structures document security under **4 fixed top-level categories**:
 - **Toolchain**: JDK 17+, Kotlin 2.0+, KSP enabled.
 - **Architecture**: `:app` (Android UI, CameraX 1.5.2, ML Kit) + `:shared` (KMP Domain, SQLDelight 2.0.2, SQLCipher 4.12.0, Room Schemas, DataStore Preferences).
 - **UI Framework**: Jetpack Compose (`compose-bom:2025.12.01`), Material 3, Navigation Compose `2.9.6`, Coil 3 (`3.0.4`).
+- **Billing**: Google Play Billing (`billing-ktx:9.2.1`) with encrypted offline entitlement cache.
 - **Page Size Compatibility**: Fully compliant with Android 15+ 16KB memory page sizes.
 
 ---
@@ -102,6 +107,37 @@ CI=true ./gradlew :app:testDebugUnitTest :shared:test
 CI=true ./gradlew :app:lintDebug
 ```
 
+### Emulator UI Tests
+
+Run the instrumented UI tests on an emulator only. The script builds the APKs, boots an AVD when no emulator is running, selects only an emulator serial, and stops an emulator that it started. It never targets a physical device. The tests reset Kards vault state on that emulator before they run, so you do not need to wipe app data first. This erases any Kards vault data on the test emulator. On a physical device the tests fail before they reset anything. The script dismisses a default swipe keyguard, but it cannot unlock an AVD with a secure PIN or pattern.
+
+```bash
+# macOS / Linux / Git Bash: boot AVD "myEmu" when no emulator is running
+./scripts/run-emulator-ui-tests.sh -a myEmu
+
+# Or target a running emulator
+./scripts/run-emulator-ui-tests.sh -s emulator-5558
+
+# Run only SearchUiTest + SQLCipher FTS5 benchmark and print benchmark timing before teardown
+UI_TEST_HEADLESS=1 UI_TEST_EXPECTED_COUNT=4 UI_TEST_LOGCAT_PATTERN="KARDS-308 SQLCipher" \
+  ./scripts/run-emulator-ui-tests.sh -a kards_bench_test \
+  -c com.impactflowlabs.cardkeeper.data.repository.DocumentSearchFtsInstrumentedTest,com.impactflowlabs.cardkeeper.ui.SearchUiTest
+```
+
+```powershell
+# Windows PowerShell (runs via Git Bash)
+$env:UI_TEST_HEADLESS = '1'
+$env:UI_TEST_EXPECTED_COUNT = '4'
+$env:UI_TEST_LOGCAT_PATTERN = 'KARDS-308 SQLCipher'
+& "C:\Program Files\Git\bin\bash.exe" ./scripts/run-emulator-ui-tests.sh `
+  -a kards_bench_test `
+  -c com.impactflowlabs.cardkeeper.data.repository.DocumentSearchFtsInstrumentedTest,com.impactflowlabs.cardkeeper.ui.SearchUiTest
+```
+
+Options: `-a NAME` (or `CARDKEEPER_AVD`), `-s SERIAL` (or `ANDROID_SERIAL`), and `-c CLASSES` (or `UI_TEST_CLASSES`). If several AVDs exist and no emulator is running, pass `-a NAME`. Set `UI_TEST_HEADLESS=1` to hide the emulator window, `UI_TEST_SKIP_BUILD=1` to reuse built APKs, and `UI_TEST_LOGCAT_PATTERN=REGEX` to clear logcat before running tests and print matching lines before the script stops any emulator it started. The default suite runs all 12 emulator UI test classes (including dynamic card flows, startup retry, navigation, export options, pinned quick actions, Pro title badge and paywall sheet, FTS5 search and benchmark, encrypted entitlement cache, NFC scan button, and region pack preview sheet). Expect `OK (34 tests)`.
+
+The `.github/workflows/emulator-ui-tests.yml` workflow runs the same script on an Ubuntu emulator for pull requests and pushes to `main` and `wave-3`.
+
 ### Generating Release APK & AAB
 ```bash
 CI=true ./gradlew :app:assembleRelease :app:bundleRelease
@@ -124,6 +160,29 @@ Outputs:
 To attach to an existing process:
 1. In Android Studio, click **Attach Debugger to Android Process**.
 2. Select your device and process name `com.impactflowlabs.cardkeeper`.
+
+### Testing Pro Access
+
+#### Opt-in Debug Override (`src/debug/` only)
+Debug builds stay **Free** by default so QA and UI tests continue to exercise Free-tier limits. `ProTestOverride` lives in `app/src/debug/` with a hardcoded `false` stub in `app/src/release/` (stripped from release bytecode by R8).
+
+```powershell
+# Normal debug build (Free by default)
+./gradlew.bat :app:installDebug
+
+# Debug build with Pro enabled for manual testing
+./gradlew.bat :app:installDebug -PforcePro=true
+```
+
+This does not write a fake entitlement into the encrypted `secure_prefs` cache.
+
+#### Google Play License Testing (Recommended for Billing Verification)
+To test real Play Billing flows end-to-end with no code overrides:
+
+1. **Create the one-time product in Play Console:** Go to **Monetize with Play → Products → In-app products**, create **`kards_pro_lifetime`**, set a price, and **Activate** it.
+2. **Add License Testers:** Go to **Setup → License testing**, add the tester Gmail address(es) (or Google Group), set **License response** to `RESPOND_NORMALLY`, and save.
+3. **Upload to Internal Testing:** Go to **Testing → Internal testing → Create new release**, upload a signed `.aab` with a higher `versionCode`, roll it out, and add the same tester(s) to the tester list.
+4. **Test the purchase:** Install via the Internal Testing opt-in link, open Settings / Paywall → **Upgrade to Pro**, and use **Test card, always approves** (or slow/declined test cards to verify `PENDING` / failure handling). Verify instant unlock, offline launch from the encrypted cache, and **Restore Purchases** after reinstall.
 
 ---
 

@@ -47,6 +47,8 @@ object DateUtils {
             val format = when (type) {
                 com.impactflowlabs.cardkeeper.ui.common.DateFormatType.USA -> DISPLAY_FORMAT_USA
                 com.impactflowlabs.cardkeeper.ui.common.DateFormatType.INDIA, com.impactflowlabs.cardkeeper.ui.common.DateFormatType.GENERIC -> DISPLAY_FORMAT_INDIA
+                com.impactflowlabs.cardkeeper.ui.common.DateFormatType.SYSTEM_DEFAULT ->
+                    if (PlatformDateLocaleProvider.currentDateOrder() == DateOrder.MDY) DISPLAY_FORMAT_USA else DISPLAY_FORMAT_INDIA
             }
             date.format(format)
         } catch (e: Exception) {
@@ -68,6 +70,8 @@ object DateUtils {
         val (day, month) = when (type) {
             com.impactflowlabs.cardkeeper.ui.common.DateFormatType.USA -> Pair(part2, part1)
             com.impactflowlabs.cardkeeper.ui.common.DateFormatType.INDIA, com.impactflowlabs.cardkeeper.ui.common.DateFormatType.GENERIC -> Pair(part1, part2)
+            com.impactflowlabs.cardkeeper.ui.common.DateFormatType.SYSTEM_DEFAULT ->
+                if (PlatformDateLocaleProvider.currentDateOrder() == DateOrder.MDY) Pair(part2, part1) else Pair(part1, part2)
         }
 
         if (month < 1 || month > 12) return false

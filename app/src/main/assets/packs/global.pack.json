@@ -1,0 +1,38 @@
+{
+  "$schema": "../../../../../docs/schemas/region-pack.schema.json",
+  "packId": "global",
+  "displayName": "Global Essentials",
+  "version": "1.0.0",
+  "minSchemaVersion": 2,
+  "requiredCapabilities": [],
+  "countryCode": "XX",
+  "languages": [
+    "en"
+  ],
+  "documentTypeFiles": [
+    {
+      "file": "global/credit_card.json",
+      "sha256": "sha256-6b2eda9182c50aeedf6a08874a171c5045ced721961b4cac3301952fc7b68d18"
+    },
+    {
+      "file": "global/debit_card.json",
+      "sha256": "sha256-ffee36dcdf94b6e1db0445b4db4e0ce6957dcdae8d8baddd89a1801cd2fdc2b3"
+    },
+    {
+      "file": "global/passport.json",
+      "sha256": "sha256-c1c4798449d24a7b386770698309d9ec23053ca468d42c18281e294e7ec201e0"
+    },
+    {
+      "file": "global/rewards_card.json",
+      "sha256": "sha256-fde4f70638e8254a6b9d92f29ed1d9ca07e11467548756e32baee1754df0ddfa"
+    },
+    {
+      "file": "global/gift_card.json",
+      "sha256": "sha256-d9ca1bc5cba51c5088df6a848df6f06c04bbef401138a3ed9e137d56e20d8885"
+    },
+    {
+      "file": "global/cheque.json",
+      "sha256": "sha256-c68bb7b92cc41ed02662b2ed2cb7f13a4e3a9be3d8b0fdcc110cdd5ef5c9f924"
+    }
+  ]
+}

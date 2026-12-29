@@ -1,0 +1,140 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "veteran_id",
+  "category": "identity",
+  "displayName": "Veteran ID Card (VHIC / VIC)",
+  "cardColorToken": "navy_gold",
+  "captureModes": [
+    "mlkit_text",
+    "barcode_passthrough",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo",
+    "barcode"
+  ],
+  "hasBackSide": true,
+  "supportsExtraPages": false,
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
+  "fields": [
+    {
+      "key": "member_id",
+      "label": "Member ID",
+      "sensitive": true,
+      "maskPattern": "******####",
+      "required": true,
+      "displayOrder": 0,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "scanAction": "barcode",
+      "quickCopy": true
+    },
+    {
+      "key": "full_name",
+      "label": "Full Name",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "branch_of_service",
+      "label": "Branch of Service",
+      "displayOrder": 2,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "service_connected",
+      "label": "Service Connected",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "issue_date",
+      "label": "Issue Date",
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "expiry_date",
+      "label": "Expiration Date",
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    }
+  ],
+  "extractions": {
+    "member_id": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b(\\d{9,10})\\b",
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "MEMBER ID",
+            "PLAN ID",
+            "ID"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        }
+      ]
+    },
+    "branch_of_service": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b(ARMY|NAVY|AIR FORCE|MARINE CORPS|COAST GUARD|SPACE FORCE)\\b",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        }
+      ]
+    },
+    "expiry_date": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12]\\d|3[01])[/-]\\d{4})\\b",
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "EXP",
+            "EXPIRES",
+            "EXPIRATION"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        }
+      ]
+    }
+  }
+}

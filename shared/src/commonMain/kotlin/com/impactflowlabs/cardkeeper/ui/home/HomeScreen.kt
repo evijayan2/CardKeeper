@@ -1,13 +1,16 @@
 package com.impactflowlabs.cardkeeper.ui.home
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Add
@@ -19,6 +22,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,8 +31,8 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -37,59 +41,100 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.impactflowlabs.cardkeeper.data.entity.CustomCardCategories
+import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
+import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.ui.common.AddItemSheet
 import com.impactflowlabs.cardkeeper.ui.common.EmptyTabState
 import com.impactflowlabs.cardkeeper.ui.common.ExpiringSoonBanner
-import com.impactflowlabs.cardkeeper.ui.viewmodel.ExpiringCategory
 import com.impactflowlabs.cardkeeper.ui.viewmodel.HomeViewModel
+import com.impactflowlabs.cardkeeper.ui.viewmodel.pinLimitMessage
 import kards.shared.generated.resources.Res
 import kards.shared.generated.resources.ic_app_logo_1
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.painterResource
+
+/** App bar title showing the Kards wordmark and a subtle small "Pro" label when Pro is active. */
+@Composable
+fun KardsAppTitle(isPro: Boolean, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(
+            painter = painterResource(Res.drawable.ic_app_logo_1),
+            contentDescription = "Kards logo",
+            modifier = Modifier.size(32.dp).padding(end = 8.dp)
+        )
+        Text("Kards")
+        if (isPro) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Text(
+                    text = "Pro",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    navigateToItemEntry: (Int, String?) -> Unit,
-    navigateToItemView: (Int) -> Unit,
-    navigateToIdentityView: (Int) -> Unit,
-    navigateToPassportView: (Int) -> Unit = {},
-    navigateToGreenCardView: (Int) -> Unit = {},
-    navigateToAadharView: (Int) -> Unit = {},
-    navigateToPanCardView: (Int) -> Unit = {},
-    navigateToGiftCardView: (Int) -> Unit = {},
-    navigateToRewardsView: (Int) -> Unit = {},
-    navigateToInsuranceView: (Int) -> Unit = {},
-    navigateToCustomCardView: (Int) -> Unit = {},
     navigateToSearch: () -> Unit = {},
     navigateToSettings: () -> Unit = {},
+    navigateToDocumentEntry: (qualifiedTypeId: String) -> Unit = {},
+    navigateToScanDocument: () -> Unit = {},
+    navigateToDocumentView: (recordId: String) -> Unit = {},
+    navigateToDocumentBarcode: (recordId: String) -> Unit = {},
+    navigateToDocumentExport: (recordId: String) -> Unit = {},
+    onCopyPrimaryNumber: (record: DocumentRecord, number: PrimaryNumber) -> Unit = { _, _ -> },
     viewModel: HomeViewModel,
-    onCopyContent: (String) -> Unit,
     initialTab: Int? = null,
+    enabledPackIds: Set<String>? = null,
+    packCountriesByPackId: Map<String, String> = emptyMap(),
+    packDocumentTypes: List<ResolvedDocumentType> = emptyList(),
+    localeTag: String = "en",
+    isPro: Boolean = false,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
-    val bankAccounts by viewModel.bankAccounts.collectAsState()
-    val rewardsCards by viewModel.rewardsCards.collectAsState()
-    val identityState by viewModel.identityDocuments.collectAsState()
-    val passportState by viewModel.passports.collectAsState()
-    val greenCardState by viewModel.greenCards.collectAsState()
-    val aadharCardState by viewModel.aadharCards.collectAsState()
-    val panCardState by viewModel.panCards.collectAsState()
-    val insuranceCards by viewModel.insuranceCards.collectAsState()
-    val giftCards by viewModel.giftCards.collectAsState()
-    val customCards by viewModel.customCards.collectAsState()
-    val expiringSoonItems by viewModel.expiringSoonItems.collectAsState()
-    val organizationAssignments by viewModel.organizationAssignments.collectAsState()
+    val homeState by viewModel.uiState.collectAsState()
+    val dynamicDocuments = homeState.dynamicDocuments
+    val expiringSoonItems = homeState.expiringSoonItems
+    val packDocumentTypesById = remember(packDocumentTypes) {
+        packDocumentTypes.associateBy { it.qualifiedTypeId }
+    }
+    var selectedRegionCode by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedFolder by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
     var isBannerDismissed by remember(expiringSoonItems) { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableStateOf(initialTab ?: 0) }
+    var collapsedGroupKeys by rememberSaveable { mutableStateOf(listOf<String>()) }
     var showAddSheet by remember { mutableStateOf(false) }
+    var quickActionsRecordId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(viewModel, snackbarHostState) {
+        viewModel.pinErrors.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(initialTab) {
         if (initialTab != null && initialTab >= 0) {
@@ -98,62 +143,59 @@ fun HomeScreen(
     }
 
     val tabs = listOf("Finance", "Identity", "Travel", "Rewards")
-    val availableFolders = organizationAssignments.mapNotNull { it.folderName }.distinct().sorted()
-    val availableTags = organizationAssignments.flatMap { it.tags }.distinct().sorted()
-    val hasActiveOrganizationFilter = selectedFolder != null || selectedTag != null
+    val availableRegions = remember(dynamicDocuments, packCountriesByPackId) {
+        collectAvailableRegionTags(
+            dynamicDocuments = dynamicDocuments,
+            packCountriesByPackId = packCountriesByPackId
+        )
+    }
+    val dynamicTagsById = remember(dynamicDocuments) {
+        dynamicDocuments.associate { doc ->
+            val tags = doc.tagsJson
+                ?.takeIf { it.isNotBlank() }
+                ?.let { raw -> runCatching { Json.decodeFromString<List<String>>(raw) }.getOrNull() }
+                .orEmpty()
+            doc.id to tags
+        }
+    }
+    val availableFolders = remember(dynamicDocuments) {
+        dynamicDocuments.mapNotNull { it.folderName?.takeIf(String::isNotBlank) }
+            .distinct()
+            .sorted()
+    }
+    val availableTags = remember(dynamicTagsById) {
+        dynamicTagsById.values.flatten().filter(String::isNotBlank).distinct().sorted()
+    }
+    val hasActiveOrganizationFilter =
+        selectedRegionCode != null || selectedFolder != null || selectedTag != null
 
-    LaunchedEffect(availableFolders, availableTags) {
+    LaunchedEffect(availableRegions, availableFolders, availableTags) {
+        if (selectedRegionCode != null && availableRegions.none { it.code == selectedRegionCode }) {
+            selectedRegionCode = null
+        }
         if (selectedFolder !in availableFolders) selectedFolder = null
         if (selectedTag !in availableTags) selectedTag = null
     }
 
-    fun matches(itemType: String, itemId: Int): Boolean {
-        val assignment = organizationAssignments.firstOrNull {
-            it.itemType == itemType && it.itemId == itemId
-        }
-        val folderMatches = selectedFolder == null || assignment?.folderName == selectedFolder
-        val tagMatches = selectedTag == null || assignment?.tags?.contains(selectedTag) == true
-        return folderMatches && tagMatches
+    val filteredDynamicDocuments = dynamicDocuments.filter { doc ->
+        val regionMatches = matchesRegionFilter(
+            selectedRegionCode,
+            packCountriesByPackId[doc.packId] ?: doc.packId
+        )
+        val folderMatches = selectedFolder == null || doc.folderName == selectedFolder
+        val tags = dynamicTagsById[doc.id].orEmpty()
+        val tagMatches = selectedTag == null || selectedTag in tags
+        regionMatches && folderMatches && tagMatches
     }
-
-    val filteredBankAccounts = bankAccounts.filter { matches("financial", it.id) }
-    val filteredIdentity = identityState.filter { matches("identity", it.id) }
-    val filteredGreenCards = greenCardState.filter { matches("greencard", it.id) }
-    val filteredAadharCards = aadharCardState.filter { matches("aadhar", it.id) }
-    val filteredPanCards = panCardState.filter { matches("pancard", it.id) }
-    val filteredInsuranceCards = insuranceCards.filter { matches("insurance", it.id) }
-    val filteredPassports = passportState.filter { matches("passport", it.id) }
-    val filteredRewards = rewardsCards.filter { matches("rewards", it.id) }
-    val filteredGiftCards = giftCards.filter { matches("giftcard", it.id) }
-    val filteredCustomCards = customCards.filter { matches("customcard", it.id) }
-
-    // Custom cards appear under the Home tab matching their selected high-level category.
-    val customForFinance = filteredCustomCards.filter {
-        CustomCardCategories.normalize(it.category) == CustomCardCategories.FINANCE
-    }
-    val customForIdentity = filteredCustomCards.filter {
-        CustomCardCategories.normalize(it.category) == CustomCardCategories.IDENTITY
-    }
-    val customForPassport = filteredCustomCards.filter {
-        CustomCardCategories.normalize(it.category) == CustomCardCategories.TRAVEL
-    }
-    val customForRewards = filteredCustomCards.filter {
-        CustomCardCategories.normalize(it.category) == CustomCardCategories.REWARDS
-    }
+    val dynamicForFinance = filteredDynamicDocuments.filter { it.category == "finance" }
+    val dynamicForIdentity = filteredDynamicDocuments.filter { it.category == "identity" }
+    val dynamicForTravel = filteredDynamicDocuments.filter { it.category == "travel" }
+    val dynamicForRewards = filteredDynamicDocuments.filter { it.category == "rewards" }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(Res.drawable.ic_app_logo_1),
-                            contentDescription = "Kards logo",
-                            modifier = Modifier.size(32.dp).padding(end = 8.dp)
-                        )
-                        Text("Kards")
-                    }
-                },
+                title = { KardsAppTitle(isPro = isPro) },
                 actions = {
                     IconButton(onClick = navigateToSearch) {
                         Icon(Icons.Filled.Search, contentDescription = "Search")
@@ -172,6 +214,14 @@ fun HomeScreen(
         }
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+            PinnedTripStrip(
+                documents = homeState.pinnedDocuments,
+                onDocumentClick = navigateToDocumentView,
+                onUnpin = { document -> viewModel.togglePin(document) },
+                modifier = Modifier.padding(top = 8.dp),
+                packDocumentTypesById = packDocumentTypesById,
+                packCountriesByPackId = packCountriesByPackId
+            )
             PrimaryTabRow(selectedTabIndex = selectedTab) {
                 tabs.forEachIndexed { index, title ->
                     Tab(
@@ -201,17 +251,31 @@ fun HomeScreen(
                 }
             }
 
-            if (availableFolders.isNotEmpty() || availableTags.isNotEmpty()) {
+            if (availableRegions.isNotEmpty() || availableFolders.isNotEmpty() || availableTags.isNotEmpty()) {
                 Row(
                     modifier = Modifier
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     FilterChip(
-                        selected = selectedFolder == null && selectedTag == null,
-                        onClick = { selectedFolder = null; selectedTag = null },
+                        selected = !hasActiveOrganizationFilter,
+                        onClick = {
+                            selectedRegionCode = null
+                            selectedFolder = null
+                            selectedTag = null
+                        },
                         label = { Text("All") }
                     )
+                    availableRegions.forEach { region ->
+                        FilterChip(
+                            selected = selectedRegionCode == region.code,
+                            onClick = {
+                                selectedRegionCode = if (selectedRegionCode == region.code) null else region.code
+                            },
+                            label = { Text(region.label) },
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
                     availableFolders.forEach { folder ->
                         FilterChip(
                             selected = selectedFolder == folder,
@@ -236,121 +300,114 @@ fun HomeScreen(
                 ExpiringSoonBanner(
                     expiringCount = expiringSoonItems.size,
                     soonestTitle = soonest.title,
-                    onClick = {
-                        when (soonest.category) {
-                            ExpiringCategory.FINANCIAL -> navigateToItemView(soonest.id)
-                            ExpiringCategory.IDENTITY -> navigateToIdentityView(soonest.id)
-                            ExpiringCategory.PASSPORT -> navigateToPassportView(soonest.id)
-                            ExpiringCategory.GREEN_CARD -> navigateToGreenCardView(soonest.id)
-                            ExpiringCategory.INSURANCE -> navigateToInsuranceView(soonest.id)
-                            ExpiringCategory.CUSTOM -> navigateToCustomCardView(soonest.id)
-                        }
-                    },
+                    windowDays = homeState.expiringSoonWindowDays,
+                    onClick = { soonest.documentId?.let(navigateToDocumentView) },
                     onDismiss = { isBannerDismissed = true },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
 
-            when (selectedTab) {
-                0 -> {
-                    if (filteredBankAccounts.isEmpty() && customForFinance.isEmpty()) {
-                        EmptyTabState(
-                            icon = Icons.Filled.CreditCard,
-                            message = if (hasActiveOrganizationFilter) {
-                                "No items match these filters. Tap All to clear the filters."
-                            } else {
-                                "No financial cards yet. Scan or add a card to get started."
-                            },
-                            onAddClick = { showAddSheet = true }
-                        )
+            val (tabItems, emptyIcon, emptyMessage) = when (selectedTab) {
+                0 -> Triple(
+                    dynamicForFinance,
+                    Icons.Filled.CreditCard,
+                    if (hasActiveOrganizationFilter) {
+                        "No items match these filters. Tap All to clear the filters."
                     } else {
-                        FinancialList(
-                            list = filteredBankAccounts,
-                            onItemClick = navigateToItemView,
-                            onCopyContent = onCopyContent,
-                            customCards = customForFinance,
-                            onCustomCardClick = navigateToCustomCardView
-                        )
+                        "No financial cards yet. Scan or add a card to get started."
                     }
-                }
-                1 -> {
-                    val isIdentityEmpty = filteredIdentity.isEmpty() &&
-                        filteredGreenCards.isEmpty() &&
-                        filteredAadharCards.isEmpty() &&
-                        filteredPanCards.isEmpty() &&
-                        filteredInsuranceCards.isEmpty() &&
-                        customForIdentity.isEmpty()
-                    if (isIdentityEmpty) {
-                        EmptyTabState(
-                            icon = Icons.Filled.Badge,
-                            message = if (hasActiveOrganizationFilter) {
-                                "No items match these filters. Tap All to clear the filters."
-                            } else {
-                                "No identity or insurance cards yet. Scan or add a document to get started."
-                            },
-                            onAddClick = { showAddSheet = true }
-                        )
+                )
+                1 -> Triple(
+                    dynamicForIdentity,
+                    Icons.Filled.Badge,
+                    if (hasActiveOrganizationFilter) {
+                        "No items match these filters. Tap All to clear the filters."
                     } else {
-                        IdentityList(
-                            identityList = filteredIdentity,
-                            greenCardList = filteredGreenCards,
-                            aadharCardList = filteredAadharCards,
-                            panCardList = filteredPanCards,
-                            insuranceCardList = filteredInsuranceCards,
-                            onIdentityClick = navigateToIdentityView,
-                            onGreenCardClick = navigateToGreenCardView,
-                            onAadharClick = navigateToAadharView,
-                            onPanCardClick = navigateToPanCardView,
-                            onInsuranceCardClick = navigateToInsuranceView,
-                            customCards = customForIdentity,
-                            onCustomCardClick = navigateToCustomCardView
-                        )
+                        "No identity documents yet. Scan or add a document to get started."
                     }
-                }
-                2 -> {
-                    if (filteredPassports.isEmpty() && customForPassport.isEmpty()) {
-                        EmptyTabState(
-                            icon = Icons.Filled.Book,
-                            message = if (hasActiveOrganizationFilter) {
-                                "No items match these filters. Tap All to clear the filters."
-                            } else {
-                                "No travel documents or passports yet. Scan or add a document to get started."
-                            },
-                            onAddClick = { showAddSheet = true }
-                        )
+                )
+                2 -> Triple(
+                    dynamicForTravel,
+                    Icons.Filled.Book,
+                    if (hasActiveOrganizationFilter) {
+                        "No items match these filters. Tap All to clear the filters."
                     } else {
-                        PassportList(
-                            list = filteredPassports,
-                            onItemClick = navigateToPassportView,
-                            customCards = customForPassport,
-                            onCustomCardClick = navigateToCustomCardView
-                        )
+                        "No travel documents or passports yet. Scan or add a document to get started."
                     }
-                }
-                3 -> {
-                    if (filteredRewards.isEmpty() && filteredGiftCards.isEmpty() && customForRewards.isEmpty()) {
-                        EmptyTabState(
-                            icon = Icons.Filled.CardGiftcard,
-                            message = if (hasActiveOrganizationFilter) {
-                                "No items match these filters. Tap All to clear the filters."
-                            } else {
-                                "No rewards or gift cards yet. Scan or add a card to get started."
-                            },
-                            onAddClick = { showAddSheet = true }
-                        )
+                )
+                else -> Triple(
+                    dynamicForRewards,
+                    Icons.Filled.CardGiftcard,
+                    if (hasActiveOrganizationFilter) {
+                        "No items match these filters. Tap All to clear the filters."
                     } else {
-                        RewardsList(
-                            rewardsCards = filteredRewards,
-                            giftCards = filteredGiftCards,
-                            onRewardClick = navigateToRewardsView,
-                            onGiftCardClick = navigateToGiftCardView,
-                            customCards = customForRewards,
-                            onCustomCardClick = navigateToCustomCardView
-                        )
+                        "No rewards or gift cards yet. Scan or add a card to get started."
                     }
-                }
+                )
+            }
+            val activeCategory = when (selectedTab) {
+                0 -> "finance"
+                1 -> "identity"
+                2 -> "travel"
+                else -> "rewards"
+            }
+            if (tabItems.isEmpty()) {
+                EmptyTabState(
+                    icon = emptyIcon,
+                    message = emptyMessage,
+                    onAddClick = { showAddSheet = true }
+                )
+            } else {
+                GroupedDocumentList(
+                    category = activeCategory,
+                    documents = tabItems,
+                    collapsedGroupKeys = collapsedGroupKeys.toSet(),
+                    onToggleGroup = { key ->
+                        collapsedGroupKeys = if (key in collapsedGroupKeys) {
+                            collapsedGroupKeys - key
+                        } else {
+                            collapsedGroupKeys + key
+                        }
+                    },
+                    onDocumentClick = navigateToDocumentView,
+                    packDocumentTypesById = packDocumentTypesById,
+                    packCountriesByPackId = packCountriesByPackId,
+                    onQuickActions = { document -> quickActionsRecordId = document.id },
+                    localeTag = localeTag
+                )
             }
         }
+    }
+
+    val quickActionsRecord = quickActionsRecordId?.let { id ->
+        dynamicDocuments.firstOrNull { it.id == id }
+    }
+    if (quickActionsRecord != null) {
+        DocumentQuickActionsSheet(
+            record = quickActionsRecord,
+            docType = packDocumentTypesById[quickActionsRecord.qualifiedTypeId],
+            localeTag = localeTag,
+            onCopyNumber = { number ->
+                quickActionsRecordId = null
+                onCopyPrimaryNumber(quickActionsRecord, number)
+            },
+            onShowBarcode = {
+                quickActionsRecordId = null
+                navigateToDocumentBarcode(quickActionsRecord.id)
+            },
+            onExportPdf = {
+                quickActionsRecordId = null
+                navigateToDocumentExport(quickActionsRecord.id)
+            },
+            onTogglePin = {
+                val pinned = viewModel.togglePin(quickActionsRecord, isPro = isPro)
+                quickActionsRecordId = null
+                if (!pinned) {
+                    scope.launch { snackbarHostState.showSnackbar(pinLimitMessage(isPro)) }
+                }
+            },
+            onDismiss = { quickActionsRecordId = null }
+        )
     }
 
     if (showAddSheet) {
@@ -358,12 +415,17 @@ fun HomeScreen(
             onDismiss = { showAddSheet = false },
             onScanDocument = {
                 showAddSheet = false
-                navigateToItemEntry(0, "SCAN_DOCUMENT")
+                navigateToScanDocument()
             },
             onSelectItem = { item ->
                 showAddSheet = false
-                navigateToItemEntry(item.category, item.type)
-            }
+                navigateToDocumentEntry(item.qualifiedTypeId)
+            },
+            enabledPackIds = enabledPackIds,
+            packDocumentTypes = packDocumentTypes,
+            localeTag = localeTag,
+            isPro = isPro,
+            savedCardCount = dynamicDocuments.size
         )
     }
 }

@@ -1,0 +1,137 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "health_insurance_in",
+  "category": "finance",
+  "displayName": "Health Insurance / TPA Card",
+  "labels": {
+    "hi": "स्वास्थ्य बीमा / टीपीए कार्ड"
+  },
+  "cardColorToken": "emerald",
+  "captureModes": ["mlkit_text", "photo", "manual"],
+  "supportedScans": ["photo"],
+  "hasBackSide": true,
+  "supportsExtraPages": true,
+  "extraPagesLabel": "Policy Documents",
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
+  "fields": [
+    {
+      "key": "member_id",
+      "label": "Member / TPA ID",
+      "labels": { "hi": "सदस्य / टीपीए आईडी" },
+      "sensitive": true,
+      "maskPattern": "****####",
+      "required": true,
+      "displayOrder": 0,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "insurer_name",
+      "label": "Insurance Company",
+      "labels": { "hi": "बीमा कंपनी" },
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "tpa_name",
+      "label": "TPA Name",
+      "labels": { "hi": "टीपीए का नाम" },
+      "displayOrder": 2,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "policy_number",
+      "label": "Policy Number",
+      "labels": { "hi": "पॉलिसी नंबर" },
+      "sensitive": true,
+      "maskPattern": "****####",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "insured_name",
+      "label": "Insured Name",
+      "labels": { "hi": "बीमित व्यक्ति का नाम" },
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "valid_upto",
+      "label": "Valid Upto",
+      "labels": { "hi": "वैधता तिथि" },
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "helpline_phone",
+      "label": "Toll-Free Helpline",
+      "labels": { "hi": "हेल्पलाइन नंबर" },
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "phone"
+    }
+  ],
+  "extractions": {
+    "insurer_name": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "position_filter", "region": "upper_portion" },
+        {
+          "op": "regex",
+          "pattern": "\\b(Star Health|Niva Bupa|Care Health|HDFC ERGO|ICICI Lombard|Bajaj Allianz|Aditya Birla|ManipalCigna|Tata AIG|New India Assurance|National Insurance|Oriental Insurance|United India)\\b",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        }
+      ]
+    },
+    "tpa_name": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        {
+          "op": "regex",
+          "pattern": "\\b(Medi Assist|Vidal Health|Paramount|Raksha TPA|MDIndia|FHPL|Heritage Health|Good Health|Health India)\\b",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        }
+      ]
+    },
+    "member_id": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b([A-Z0-9/-]{6,20})\\b", "caseInsensitive": true, "minDigits": 4, "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["MEMBER ID", "TPA ID", "MAID", "CARD NO", "ID NO"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    },
+    "policy_number": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b([A-Z0-9/-]{8,24})\\b", "caseInsensitive": true, "minDigits": 6, "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["POLICY NO", "POLICY NUMBER"], "preferredDirections": ["LEFT", "ABOVE"] },
+        { "op": "reject_if", "rule": "equals_field", "refField": "member_id" }
+      ]
+    },
+    "valid_upto": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b((?:0[1-9]|[12]\\d|3[01])[/-](?:0[1-9]|1[0-2])[/-]\\d{4})\\b", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["VALID UPTO", "VALID TILL", "EXPIRY"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    },
+    "helpline_phone": {
+      "steps": [
+        { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+        { "op": "regex", "pattern": "\\b(1800[-\\s]?\\d{3}[-\\s]?\\d{4}|1800[-\\s]?\\d{6,8})\\b", "captureGroup": 1 },
+        { "op": "anchor_score", "keywords": ["TOLL FREE", "HELPLINE", "24X7", "CALL"], "preferredDirections": ["LEFT", "ABOVE"] }
+      ]
+    }
+  }
+}

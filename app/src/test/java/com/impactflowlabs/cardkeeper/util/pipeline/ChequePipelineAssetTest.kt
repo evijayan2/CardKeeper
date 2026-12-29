@@ -14,8 +14,8 @@ import java.io.File
 class ChequePipelineAssetTest {
 
     private val spec by lazy {
-        val asset = File("src/main/assets/pipelines/cheque.json")
-        PipelineJsonParser.parse(asset.readText())
+        val asset = File("src/main/assets/packs/global/cheque.json")
+        parsePipelineSpecFromAssetJson(asset.readText())
     }
 
     @Test

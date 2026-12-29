@@ -140,4 +140,167 @@ class PipelineSchemaV2Test {
         assertTrue(ValidateEvaluator.isValid("021000021", step))
         assertFalse(ValidateEvaluator.isValid("021000022", step))
     }
+
+    @Test
+    fun `parses anchor_score, ocrRepair, and StepOverride extensions while staying v2 compatible`() {
+        val raw = """
+            {
+              "schemaVersion": 2,
+              "extractions": {
+                "uid": {
+                  "steps": [
+                    { "op": "ocr", "engine": "mlkit_text", "scope": "full" },
+                    { "op": "regex", "pattern": "\\b([2-9]\\d{11})\\b", "captureGroup": 1 },
+                    {
+                      "op": "validate",
+                      "rule": "verhoeff",
+                      "ocrRepair": {
+                        "enabled": true,
+                        "maxEdits": 2,
+                        "charMap": { "O": "0", "I": "1" }
+                      }
+                    },
+                    {
+                      "op": "anchor_score",
+                      "keywords": ["aadhaar", "uidai"],
+                      "preferredDirections": ["ABOVE", "LEFT"],
+                      "maxDistanceRatio": 2.5,
+                      "scoring": {
+                        "regexWeight": 0.30,
+                        "checksumWeight": 0.45,
+                        "anchorWeight": 0.25,
+                        "minAutoFillScore": 0.75
+                      }
+                    }
+                  ],
+                  "fallback": {
+                    "onStepFail": "anchor_score",
+                    "override": {
+                      "stepIndex": 3,
+                      "maxDistanceRatio": 4.0,
+                      "minAutoFillScore": 0.70
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        val spec = PipelineJsonParser.parse(raw)
+        val pipeline = spec.extractions.getValue("uid")
+        val validateStep = pipeline.steps[2] as PipelineStep.Validate
+        val anchorStep = pipeline.steps[3] as PipelineStep.AnchorScore
+        val override = pipeline.fallback!!.override!!
+
+        assertEquals("verhoeff", validateStep.rule)
+        assertTrue(validateStep.ocrRepair!!.enabled)
+        assertEquals(2, validateStep.ocrRepair.maxEdits)
+        assertEquals(listOf("aadhaar", "uidai"), anchorStep.keywords)
+        assertEquals(4.0, override.maxDistanceRatio)
+        assertEquals(0.70, override.minAutoFillScore)
+    }
+
+    @Test
+    fun `rejects invalid anchor_score, ocrRepair, and fallback override at runtime`() {
+        fun expectUnsupported(rawJson: String) {
+            var threw = false
+            try {
+                PipelineJsonParser.parse(rawJson)
+            } catch (_: UnsupportedPipelineException) {
+                threw = true
+            }
+            assertTrue(threw, "Expected UnsupportedPipelineException for:\n$rawJson")
+        }
+
+        // Empty keywords
+        expectUnsupported(
+            """
+            {"schemaVersion":2,"extractions":{"f":{"steps":[{"op":"anchor_score","keywords":[]}]}}}
+            """.trimIndent()
+        )
+        // Invalid direction
+        expectUnsupported(
+            """
+            {"schemaVersion":2,"extractions":{"f":{"steps":[{"op":"anchor_score","keywords":["id"],"preferredDirections":["RIGHT"]}]}}}
+            """.trimIndent()
+        )
+        // Non-positive maxDistanceRatio
+        expectUnsupported(
+            """
+            {"schemaVersion":2,"extractions":{"f":{"steps":[{"op":"anchor_score","keywords":["id"],"maxDistanceRatio":0.0}]}}}
+            """.trimIndent()
+        )
+        // Out-of-range weight
+        expectUnsupported(
+            """
+            {"schemaVersion":2,"extractions":{"f":{"steps":[{"op":"anchor_score","keywords":["id"],"scoring":{"anchorWeight":1.5}}]}}}
+            """.trimIndent()
+        )
+        // ocrRepair on non-checksum rule
+        expectUnsupported(
+            """
+            {"schemaVersion":2,"extractions":{"f":{"steps":[{"op":"validate","rule":"text_constraints","ocrRepair":{"enabled":true,"maxEdits":1,"charMap":{"O":"0"}}}]}}}
+            """.trimIndent()
+        )
+        // ocrRepair maxEdits > 2
+        expectUnsupported(
+            """
+            {"schemaVersion":2,"extractions":{"f":{"steps":[{"op":"validate","rule":"verhoeff","ocrRepair":{"enabled":true,"maxEdits":3,"charMap":{"O":"0"}}}]}}}
+            """.trimIndent()
+        )
+        // ocrRepair multi-char charMap entry
+        expectUnsupported(
+            """
+            {"schemaVersion":2,"extractions":{"f":{"steps":[{"op":"validate","rule":"verhoeff","ocrRepair":{"enabled":true,"maxEdits":1,"charMap":{"OO":"0"}}}]}}}
+            """.trimIndent()
+        )
+        // override stepIndex out of bounds
+        expectUnsupported(
+            """
+            {"schemaVersion":2,"extractions":{"f":{"steps":[{"op":"ocr","scope":"full"}],"fallback":{"onStepFail":"ocr","override":{"stepIndex":2,"paddingPx":4}}}}}
+            """.trimIndent()
+        )
+        // override targets unsupported op
+        expectUnsupported(
+            """
+            {"schemaVersion":2,"extractions":{"f":{"steps":[{"op":"ocr","scope":"full"}],"fallback":{"onStepFail":"ocr","override":{"stepIndex":0,"paddingPx":4}}}}}
+            """.trimIndent()
+        )
+        // override field mismatch for crop
+        expectUnsupported(
+            """
+            {"schemaVersion":2,"extractions":{"f":{"steps":[{"op":"crop","anchor":"cvv"}],"fallback":{"onStepFail":"crop","override":{"stepIndex":0,"maxDistanceRatio":4.0}}}}}
+            """.trimIndent()
+        )
+        // override invalid value for threshold
+        expectUnsupported(
+            """
+            {"schemaVersion":2,"extractions":{"f":{"steps":[{"op":"threshold","value":180}],"fallback":{"onStepFail":"threshold","override":{"stepIndex":0,"value":300}}}}}
+            """.trimIndent()
+        )
+        // override field mismatch for anchor_score
+        expectUnsupported(
+            """
+            {"schemaVersion":2,"extractions":{"f":{"steps":[{"op":"anchor_score","keywords":["id"]}],"fallback":{"onStepFail":"anchor_score","override":{"stepIndex":0,"paddingPx":8}}}}}
+            """.trimIndent()
+        )
+        // invalid ocr scope and engine
+        expectUnsupported(
+            """
+            {"schemaVersion":2,"extractions":{"f":{"steps":[{"op":"ocr","engine":"mlkit_text","scope":"paragraph"}]}}}
+            """.trimIndent()
+        )
+        expectUnsupported(
+            """
+            {"schemaVersion":2,"extractions":{"f":{"steps":[{"op":"ocr","engine":"tesseract","scope":"full"}]}}}
+            """.trimIndent()
+        )
+        // valid block scope parses cleanly
+        val blockSpec = PipelineJsonParser.parse(
+            """
+            {"schemaVersion":2,"extractions":{"f":{"steps":[{"op":"ocr","engine":"mlkit_text","scope":"block"}]}}}
+            """.trimIndent()
+        )
+        assertEquals("block", (blockSpec.extractions.getValue("f").steps[0] as PipelineStep.Ocr).scope)
+    }
 }

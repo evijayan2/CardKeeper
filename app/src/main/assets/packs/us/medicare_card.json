@@ -1,0 +1,138 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "medicare_card",
+  "category": "identity",
+  "displayName": "Medicare Card",
+  "cardColorToken": "sky_blue",
+  "captureModes": [
+    "mlkit_text",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo"
+  ],
+  "hasBackSide": true,
+  "supportsExtraPages": false,
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
+  "fields": [
+    {
+      "key": "medicare_number",
+      "label": "Medicare Number (MBI)",
+      "sensitive": true,
+      "maskPattern": "****-***-####",
+      "required": true,
+      "displayOrder": 0,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "beneficiary_name",
+      "label": "Beneficiary Name",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "part_a_effective_date",
+      "label": "Hospital (Part A) Effective",
+      "displayOrder": 2,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "part_b_effective_date",
+      "label": "Medical (Part B) Effective",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    }
+  ],
+  "extractions": {
+    "medicare_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b([1-9][AC-HJKMNP-RT-Y][AC-HJKMNP-RT-Y0-9]\\d[-\\s]?[AC-HJKMNP-RT-Y][AC-HJKMNP-RT-Y0-9]\\d[-\\s]?[AC-HJKMNP-RT-Y]{2}\\d{2})\\b",
+          "strip": "[\\s-]",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "Medicare Number",
+            "MEDICARE"
+          ],
+          "preferredDirections": [
+            "ABOVE",
+            "LEFT"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "regex",
+          "pattern": "^[1-9][AC-HJKMNP-RT-Y][AC-HJKMNP-RT-Y0-9]\\d[AC-HJKMNP-RT-Y][AC-HJKMNP-RT-Y0-9]\\d[AC-HJKMNP-RT-Y]{2}\\d{2}$"
+        }
+      ]
+    },
+    "part_a_effective_date": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12]\\d|3[01])[/-]\\d{4})\\b",
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "HOSPITAL (PART A)",
+            "PART A"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        }
+      ]
+    },
+    "part_b_effective_date": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12]\\d|3[01])[/-]\\d{4})\\b",
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "MEDICAL (PART B)",
+            "PART B"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        }
+      ]
+    }
+  }
+}

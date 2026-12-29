@@ -1,0 +1,522 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "oci",
+  "category": "travel",
+  "displayName": "OCI Card",
+  "labels": {
+    "en": "OCI Card",
+    "hi": "ओसीआई कार्ड"
+  },
+  "cardColorToken": "navy_gold",
+  "captureModes": [
+    "icao_mrz",
+    "mlkit_text",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo"
+  ],
+  "supportsExtraPages": true,
+  "extraPagesLabel": "Other Pages",
+  "requiredCapabilities": [
+    "icao_mrz"
+  ],
+  "fields": [
+    {
+      "key": "document_number",
+      "label": "OCI Number",
+      "labels": {
+        "hi": "ओसीआई संख्या"
+      },
+      "sensitive": true,
+      "maskPattern": "••••••###",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "surname",
+      "label": "Surname",
+      "labels": {
+        "hi": "उपनाम"
+      },
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "given_names",
+      "label": "Given Name(s)",
+      "labels": {
+        "hi": "दिया गया नाम"
+      },
+      "displayOrder": 3,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "nationality",
+      "label": "Nationality",
+      "labels": {
+        "hi": "राष्ट्रीयता"
+      },
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "sex",
+      "label": "Gender",
+      "labels": {
+        "hi": "लिंग"
+      },
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "dob",
+      "label": "Date of Birth",
+      "labels": {
+        "hi": "जन्म तिथि"
+      },
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "place_of_birth",
+      "label": "Place of Birth",
+      "labels": {
+        "hi": "जन्म स्थान"
+      },
+      "displayOrder": 7,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "occupation",
+      "label": "Occupation",
+      "labels": {
+        "hi": "व्यवसाय"
+      },
+      "displayOrder": 8,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "date_of_issue",
+      "label": "Date of Issue",
+      "labels": {
+        "hi": "जारी करने की तिथि"
+      },
+      "displayOrder": 9,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "place_of_issue",
+      "label": "Place of Issue",
+      "labels": {
+        "hi": "जारी करने का स्थान"
+      },
+      "displayOrder": 10,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "valid_till",
+      "label": "Valid Till",
+      "labels": {
+        "hi": "वैधता तिथि"
+      },
+      "displayOrder": 11,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "foreign_passport_number",
+      "label": "Passport Number",
+      "labels": {
+        "hi": "पासपोर्ट संख्या"
+      },
+      "sensitive": true,
+      "maskPattern": "••••••##",
+      "displayOrder": 12,
+      "cardFaceSlot": "secondary",
+      "inputType": "masked_id"
+    },
+    {
+      "key": "father_name",
+      "label": "Father's Name",
+      "labels": {
+        "hi": "पिता का नाम"
+      },
+      "displayOrder": 13,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "mother_name",
+      "label": "Mother's Name",
+      "labels": {
+        "hi": "माता का नाम"
+      },
+      "displayOrder": 14,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "spouse_name",
+      "label": "Spouse's Name",
+      "labels": {
+        "hi": "जीवनसाथी का नाम"
+      },
+      "displayOrder": 15,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "address",
+      "label": "Address",
+      "labels": {
+        "hi": "पता"
+      },
+      "displayOrder": 16,
+      "cardFaceSlot": "secondary",
+      "inputType": "multiline"
+    },
+    {
+      "key": "file_number",
+      "label": "File Number",
+      "labels": {
+        "hi": "फाइल संख्या"
+      },
+      "displayOrder": 17,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    }
+  ],
+  "extractions": {
+    "document_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "strip": "[ \\t-]",
+          "patterns": [
+            "\\bOCI\\s+Number\\b[:.\\- \\t]*\\r?\\n?[ \\t]*([A-Z][0-9]{6,9})\\b",
+            "\\bSr\\.?\\s*No\\.?\\b[:.\\- \\t]*\\r?\\n?[ \\t]*([A-Z][ \\t-]?[0-9]{6,9})\\b"
+          ]
+        }
+      ]
+    },
+    "place_of_birth": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\bPlace\\s+of\\s+Birth\\b[:.\\- \\t]*\\r?\\n?[ \\t]*([A-Za-z][A-Za-z ,.'()-]{1,45}?)(?=[ \\t]+(?:Date|Place|Sex|Occupation|Authority|Nationality)\\b|\\r?\\n|$)",
+            "\\bPlace\\s+of\\s+Birth\\b[^\\r\\n]*\\r?\\n[ \\t]*([A-Za-z][A-Za-z ,.'()-]{1,45})"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 2,
+          "maxLength": 45,
+          "noDigits": true
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\baddress\\b",
+            "\\bnationality\\b",
+            "\\boccupation\\b",
+            "\\bdate\\s+of\\b",
+            "\\bplace\\s+of\\s+issue\\b"
+          ]
+        }
+      ]
+    },
+    "occupation": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\bOccupation\\b[:.\\- \\t]*\\r?\\n?[ \\t]*([A-Za-z][A-Za-z ,.'()/-]{1,45}?)(?=[ \\t]+(?:Date|Place|Sex|Nationality)\\b|\\r?\\n|$)",
+            "\\bOccupation\\b[^\\r\\n]*\\r?\\n[ \\t]*([A-Za-z][A-Za-z ,.'()/-]{1,45})"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 2,
+          "maxLength": 45,
+          "noDigits": true
+        }
+      ]
+    },
+    "date_of_issue": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\bDate\\s+of\\s+Issue\\b[:.\\- \\t]*\\r?\\n?[ \\t]*\\b((?:0[1-9]|[12][0-9]|3[01])[/.-](?:0[1-9]|1[0-2])[/.-]\\d{2,4})\\b",
+            "\\bDate\\s+of\\s+Issue\\b[:.\\- \\t]*\\r?\\n?[ \\t]*\\b(\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01]))\\b",
+            "\\bDate\\s+of\\s+Issue\\b[:.\\- \\t]*\\r?\\n?[ \\t]*\\b((?:0[1-9]|[12][0-9]|3[01])[ \\t]+[A-Za-z]{3,9}[ \\t]+\\d{4})\\b"
+          ]
+        }
+      ]
+    },
+    "place_of_issue": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\bPlace\\s+of\\s+Issue\\b[:.\\- \\t]*\\r?\\n?[ \\t]*([A-Za-z][A-Za-z ,.'()-]{1,45}?)(?=[ \\t]+(?:Date|Authority|Occupation|Nationality)\\b|\\r?\\n|$)",
+            "\\bPlace\\s+of\\s+Issue\\b[^\\r\\n]*\\r?\\n[ \\t]*([A-Za-z][A-Za-z ,.'()-]{1,45})"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 2,
+          "maxLength": 45,
+          "noDigits": true
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\bdate\\s+of\\b",
+            "\\bplace\\s+of\\s+birth\\b"
+          ]
+        }
+      ]
+    },
+    "valid_till": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\bValid\\s+(?:Till|Until)\\b[:.\\- \\t]*\\r?\\n?[ \\t]*([A-Za-z0-9][A-Za-z0-9/.-]{2,20})\\b"
+          ]
+        }
+      ]
+    },
+    "foreign_passport_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": false,
+          "captureGroup": 1,
+          "patterns": [
+            "\\bPassport\\s+Number\\b[:.\\- \\t]*\\r?\\n?[ \\t]*([A-Z0-9][A-Z0-9/-]{4,12})\\b"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "regex",
+          "pattern": "^[A-Z0-9/-]{5,13}$"
+        }
+      ]
+    },
+    "father_name": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\b(?:Name\\s+of\\s+Father(?:\\s*/\\s*Legal\\s+Guardian)?|Father(?:'s)?\\s+Name)\\b[:.\\- \\t]*\\r?\\n?[ \\t]*([A-Za-z][A-Za-z .'-]{2,50})",
+            "\\b(?:Name\\s+of\\s+Father(?:\\s*/\\s*Legal\\s+Guardian)?|Father(?:'s)?\\s+Name)\\b[^\\r\\n]*\\r?\\n[ \\t]*([A-Za-z][A-Za-z .'-]{2,50})"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 2,
+          "maxLength": 50,
+          "noDigits": true
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\bmother\\b",
+            "\\bspouse\\b",
+            "\\baddress\\b",
+            "\\bfile\\s+no"
+          ]
+        }
+      ]
+    },
+    "mother_name": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\b(?:Name\\s+of\\s+Mother|Mother(?:'s)?\\s+Name)\\b[:.\\- \\t]*\\r?\\n?[ \\t]*([A-Za-z][A-Za-z .'-]{2,50})",
+            "\\b(?:Name\\s+of\\s+Mother|Mother(?:'s)?\\s+Name)\\b[^\\r\\n]*\\r?\\n[ \\t]*([A-Za-z][A-Za-z .'-]{2,50})"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 2,
+          "maxLength": 50,
+          "noDigits": true
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\bfather\\b",
+            "\\bspouse\\b",
+            "\\baddress\\b",
+            "\\bfile\\s+no"
+          ]
+        }
+      ]
+    },
+    "spouse_name": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\b(?:Name\\s+of\\s+Spouse|Spouse(?:'s)?\\s+Name)\\b[:.\\- \\t]*\\r?\\n?[ \\t]*([A-Za-z][A-Za-z .'-]{2,50})",
+            "\\b(?:Name\\s+of\\s+Spouse|Spouse(?:'s)?\\s+Name)\\b[^\\r\\n]*\\r?\\n[ \\t]*([A-Za-z][A-Za-z .'-]{2,50})"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 2,
+          "maxLength": 50,
+          "noDigits": true
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\bfather\\b",
+            "\\bmother\\b",
+            "\\baddress\\b",
+            "\\bfile\\s+no"
+          ]
+        }
+      ]
+    },
+    "address": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\b(?:Present\\s+)?Address\\b[:.\\- \\t]*\\r?\\n?[ \\t]*([A-Za-z0-9][A-Za-z0-9 ,./#&();\\-]{4,140})",
+            "\\b(?:Present\\s+)?Address\\b[^\\r\\n]*\\r?\\n[ \\t]*([A-Za-z0-9][A-Za-z0-9 ,./#&();\\-]{4,140})"
+          ]
+        }
+      ]
+    },
+    "file_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\bFile\\s+(?:No\\.?|Number)\\b[:.\\- \\t]*\\r?\\n?[ \\t]*([A-Z0-9][A-Z0-9 /-]{4,24})",
+            "\\bFile\\s+(?:No\\.?|Number)\\b[^\\r\\n]*\\r?\\n[ \\t]*([A-Z0-9][A-Z0-9 /-]{4,24})"
+          ]
+        }
+      ]
+    }
+  }
+}

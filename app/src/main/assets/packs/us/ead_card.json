@@ -1,0 +1,255 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "ead_card",
+  "category": "identity",
+  "displayName": "Employment Authorization (EAD)",
+  "cardColorToken": "emerald",
+  "captureModes": [
+    "icao_mrz",
+    "mlkit_text",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo"
+  ],
+  "hasBackSide": true,
+  "supportsExtraPages": false,
+  "requiredCapabilities": [
+    "icao_mrz"
+  ],
+  "extractionSchemaVersion": 2,
+  "fields": [
+    {
+      "key": "uscis_number",
+      "label": "USCIS Number",
+      "sensitive": true,
+      "maskPattern": "***-***-###",
+      "required": true,
+      "displayOrder": 0,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "full_name",
+      "label": "Full Name",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "card_number",
+      "label": "Card Number",
+      "sensitive": true,
+      "maskPattern": "XXX*******###",
+      "displayOrder": 2,
+      "cardFaceSlot": "secondary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "category_code",
+      "label": "Category",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "date_of_birth",
+      "label": "Date of Birth",
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "valid_from",
+      "label": "Valid From",
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "expiry_date",
+      "label": "Card Expires",
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    }
+  ],
+  "extractions": {
+    "uscis_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b(\\d{3}[-\\s]?\\d{3}[-\\s]?\\d{3})\\b",
+          "strip": "[\\s-]",
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "USCIS#",
+            "USCIS"
+          ],
+          "preferredDirections": [
+            "ABOVE",
+            "LEFT"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "regex",
+          "pattern": "^\\d{9}$"
+        }
+      ]
+    },
+    "card_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b([A-Z]{3}\\d{10})\\b",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "Card#",
+            "CARD NO"
+          ],
+          "preferredDirections": [
+            "ABOVE",
+            "LEFT"
+          ]
+        },
+        { "op": "validate", "rule": "regex", "pattern": "^[A-Z]{3}\\d{10}$" }
+      ]
+    },
+    "category_code": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b([A-Z]\\d{2}[A-Z]?)\\b",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "Category"
+          ],
+          "preferredDirections": [
+            "ABOVE",
+            "LEFT"
+          ]
+        }
+      ]
+    },
+    "date_of_birth": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12]\\d|3[01])[/-]\\d{4})\\b",
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "Date of Birth",
+            "DOB"
+          ],
+          "preferredDirections": [
+            "ABOVE",
+            "LEFT"
+          ]
+        }
+      ]
+    },
+    "valid_from": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12]\\d|3[01])[/-]\\d{4})\\b",
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "Valid From"
+          ],
+          "preferredDirections": [
+            "ABOVE",
+            "LEFT"
+          ]
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_field",
+          "refField": "date_of_birth"
+        }
+      ]
+    },
+    "expiry_date": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12]\\d|3[01])[/-]\\d{4})\\b",
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "Card Expires",
+            "Expires"
+          ],
+          "preferredDirections": [
+            "ABOVE",
+            "LEFT"
+          ]
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_field",
+          "refField": "date_of_birth"
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_field",
+          "refField": "valid_from"
+        }
+      ]
+    }
+  }
+}

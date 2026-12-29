@@ -1,0 +1,136 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "student_id",
+  "category": "identity",
+  "displayName": "Student / Campus ID",
+  "cardColorToken": "amber",
+  "captureModes": [
+    "mlkit_text",
+    "barcode_passthrough",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo",
+    "barcode",
+    "qr"
+  ],
+  "hasBackSide": true,
+  "supportsExtraPages": false,
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
+  "fields": [
+    {
+      "key": "student_id_number",
+      "label": "Student ID Number",
+      "sensitive": true,
+      "maskPattern": "****####",
+      "required": true,
+      "displayOrder": 0,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "scanAction": "barcode",
+      "quickCopy": true
+    },
+    {
+      "key": "institution_name",
+      "label": "Institution Name",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text",
+      "searchIssuer": true
+    },
+    {
+      "key": "student_name",
+      "label": "Student Name",
+      "required": true,
+      "displayOrder": 2,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "expiry_date",
+      "label": "Expiration Date",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    }
+  ],
+  "extractions": {
+    "student_id_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b([A-Z]?\\d{6,12})\\b",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "STUDENT ID",
+            "CAMPUS ID",
+            "ID#",
+            "UID",
+            "ID"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        }
+      ]
+    },
+    "institution_name": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "position_filter",
+          "region": "upper_portion"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b([A-Za-z&.'\\s]{3,45}(?:UNIVERSITY|COLLEGE|INSTITUTE|SCHOOL))\\b",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        }
+      ]
+    },
+    "expiry_date": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b((?:0[1-9]|1[0-2])[/-](?:0[1-9]|[12]\\d|3[01])[/-]\\d{2,4})\\b",
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "EXP",
+            "EXPIRES",
+            "VALID THRU"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        }
+      ]
+    }
+  }
+}

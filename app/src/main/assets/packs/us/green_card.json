@@ -1,0 +1,90 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "green_card",
+  "category": "travel",
+  "displayName": "Green Card (PR)",
+  "cardColorToken": "forest_green",
+  "captureModes": [
+    "icao_mrz",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo"
+  ],
+  "requiredCapabilities": [
+    "icao_mrz"
+  ],
+  "searchAliases": [
+    "gc"
+  ],
+  "fields": [
+    {
+      "key": "uscis_number",
+      "label": "USCIS #",
+      "sensitive": true,
+      "maskPattern": "•••••####",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "surname",
+      "label": "Surname",
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "given_name",
+      "label": "Given Name",
+      "displayOrder": 3,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "category",
+      "label": "Category",
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "expiry_date",
+      "label": "Card Expires",
+      "displayOrder": 5,
+      "cardFaceSlot": "primary",
+      "inputType": "date"
+    },
+    {
+      "key": "country_of_birth",
+      "label": "Country of Birth",
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "dob",
+      "label": "Date of Birth",
+      "displayOrder": 7,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "sex",
+      "label": "Sex",
+      "displayOrder": 8,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "resident_since",
+      "label": "Resident Since",
+      "displayOrder": 9,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    }
+  ]
+}

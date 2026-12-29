@@ -1,0 +1,387 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "voter_id",
+  "category": "identity",
+  "displayName": "Voter ID (EPIC)",
+  "labels": {
+    "en": "Voter ID (EPIC)",
+    "hi": "मतदाता पहचान पत्र"
+  },
+  "cardColorToken": "indigo",
+  "captureModes": [
+    "mlkit_text",
+    "barcode_passthrough",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo",
+    "barcode"
+  ],
+  "fields": [
+    {
+      "key": "epic_number",
+      "label": "EPIC Number",
+      "labels": {
+        "hi": "ईपीआईसी संख्या"
+      },
+      "sensitive": true,
+      "maskPattern": "XXX••••###",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "scanAction": "barcode",
+      "quickCopy": true
+    },
+    {
+      "key": "holder_name",
+      "label": "Elector's Name",
+      "labels": {
+        "hi": "मतदाता का नाम"
+      },
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "relation_name",
+      "label": "Relation's Name",
+      "labels": {
+        "hi": "संबंधी का नाम"
+      },
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "dob",
+      "label": "Date of Birth",
+      "labels": {
+        "hi": "जन्म तिथि"
+      },
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "gender",
+      "label": "Gender",
+      "labels": {
+        "hi": "लिंग"
+      },
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "constituency",
+      "label": "Constituency",
+      "labels": {
+        "hi": "निर्वाचन क्षेत्र"
+      },
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "address",
+      "label": "Address",
+      "labels": {
+        "hi": "पता"
+      },
+      "displayOrder": 7,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "notes",
+      "label": "Notes",
+      "labels": {
+        "hi": "नोट्स"
+      },
+      "displayOrder": 8,
+      "inputType": "multiline"
+    }
+  ],
+  "extractions": {
+    "epic_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "patterns": [
+            "(?<![A-Za-z0-9+/=])([A-Z]{3}[0-9]{7}|[A-Z]{2,3}/[0-9]{2}/[0-9]{2,3}/[0-9]{6,7}|[A-Z]{2,3}/[0-9]{2}/[0-9]{5,7})(?![A-Za-z0-9+/=])"
+          ],
+          "captureGroup": 1
+        },
+        {
+          "op": "validate",
+          "rule": "regex",
+          "pattern": "^(?:[A-Z]{3}[0-9]{7}|[A-Z]{2,3}/[0-9]{2}/[0-9]{2,3}/[0-9]{6,7}|[A-Z]{2,3}/[0-9]{2}/[0-9]{5,7})$"
+        }
+      ]
+    },
+    "holder_name": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\bElector(?:['\\u2019\\u2018`\\s]?s)?\\s+Name[:.\\- \\t]+(?!Name\\b)([A-Za-z][A-Za-z .'-]{2,45})",
+            "\\bElector(?:['\\u2019\\u2018`\\s]?s)?\\s+Name[:.\\- \\t]*\\r?\\n[ \\t]*([A-Za-z][A-Za-z .'-]{2,45})"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 3,
+          "maxLength": 45,
+          "noDigits": true
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\belection\\b",
+            "\\bcommission\\b",
+            "\\bindia\\b",
+            "\\bidentity\\b",
+            "\\bcard\\b",
+            "\\belector",
+            "\\bfather",
+            "\\bhusband",
+            "\\bmother",
+            "\\brelation",
+            "\\brelative",
+            "\\bgender\\b",
+            "\\bmale\\b",
+            "\\bfemale\\b",
+            "\\baddress\\b",
+            "\\bconstituency\\b",
+            "\\bassembly\\b",
+            "\\bsignature\\b",
+            "\\bepic\\b",
+            "\\bbirth\\b",
+            "\\bage\\b",
+            "\\bpart\\b"
+          ]
+        }
+      ],
+      "fallback": {
+        "onStepFail": "validate",
+        "fallbackSteps": [
+          {
+            "op": "ocr",
+            "engine": "mlkit_text",
+            "scope": "full"
+          },
+          {
+            "op": "regex",
+            "caseInsensitive": true,
+            "captureGroup": 1,
+            "patterns": [
+              "(?<!Father's )(?<!Father\\u2019s )(?<!Fathers )(?<!Father )(?<!Husband's )(?<!Husband\\u2019s )(?<!Husbands )(?<!Husband )(?<!Mother's )(?<!Mother\\u2019s )(?<!Mothers )(?<!Mother )(?<!Relation's )(?<!Relation\\u2019s )(?<!Relations )(?<!Relation )(?<!Relative's )(?<!Relative\\u2019s )(?<!Relatives )(?<!Relative )(?<!Other's )(?<!Other\\u2019s )(?<!Others )(?<!Other )(?<!Part )(?<!Station )(?<!Constituency )\\bName[:.\\- \\t]+(?!Name\\b)([A-Za-z][A-Za-z .'-]{2,45})",
+              "(?<!Father's )(?<!Father\\u2019s )(?<!Fathers )(?<!Father )(?<!Husband's )(?<!Husband\\u2019s )(?<!Husbands )(?<!Husband )(?<!Mother's )(?<!Mother\\u2019s )(?<!Mothers )(?<!Mother )(?<!Relation's )(?<!Relation\\u2019s )(?<!Relations )(?<!Relation )(?<!Relative's )(?<!Relative\\u2019s )(?<!Relatives )(?<!Relative )(?<!Other's )(?<!Other\\u2019s )(?<!Others )(?<!Other )(?<!Part )(?<!Station )(?<!Constituency )\\bName[:.\\- \\t]*\\r?\\n[ \\t]*([A-Za-z][A-Za-z .'-]{2,45})"
+            ]
+          },
+          {
+            "op": "validate",
+            "rule": "text_constraints",
+            "minLength": 3,
+            "maxLength": 45,
+            "noDigits": true
+          },
+          {
+            "op": "reject_if",
+            "rule": "matches_any",
+            "caseInsensitive": true,
+            "patterns": [
+              "\\belection\\b",
+              "\\bcommission\\b",
+              "\\bindia\\b",
+              "\\bidentity\\b",
+              "\\bcard\\b",
+              "\\belector",
+              "\\bfather",
+              "\\bhusband",
+              "\\bmother",
+              "\\brelation",
+              "\\brelative",
+              "\\bgender\\b",
+              "\\bmale\\b",
+              "\\bfemale\\b",
+              "\\baddress\\b",
+              "\\bconstituency\\b",
+              "\\bassembly\\b",
+              "\\bsignature\\b",
+              "\\bepic\\b",
+              "\\bbirth\\b",
+              "\\bage\\b",
+              "\\bpart\\b"
+            ]
+          }
+        ]
+      },
+      "maxRetries": 1
+    },
+    "relation_name": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\b(?:Father|Husband|Mother|Relation|Relative)(?:['\\u2019\\u2018`\\s]?s)?(?:\\s*/\\s*(?:Father|Husband|Mother|Other)(?:['\\u2019\\u2018`\\s]?s)?)?(?:\\s+Name)?[:.\\- \\t]+(?!Name\\b)([A-Za-z][A-Za-z .'-]{2,45})",
+            "\\b(?:Father|Husband|Mother|Relation|Relative)(?:['\\u2019\\u2018`\\s]?s)?(?:\\s*/\\s*(?:Father|Husband|Mother|Other)(?:['\\u2019\\u2018`\\s]?s)?)?(?:\\s+Name)?[:.\\- \\t]*\\r?\\n[ \\t]*([A-Za-z][A-Za-z .'-]{2,45})",
+            "\\bOther(?:['\\u2019\\u2018`\\s]?s)?\\s+Name[:.\\- \\t]+([A-Za-z][A-Za-z .'-]{2,45})",
+            "\\bOther(?:['\\u2019\\u2018`\\s]?s)?\\s+Name[:.\\- \\t]*\\r?\\n[ \\t]*([A-Za-z][A-Za-z .'-]{2,45})"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 3,
+          "maxLength": 45,
+          "noDigits": true
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\belection\\b",
+            "\\bcommission\\b",
+            "\\bindia\\b",
+            "\\bidentity\\b",
+            "\\bcard\\b",
+            "\\belector",
+            "\\bgender\\b",
+            "\\bmale\\b",
+            "\\bfemale\\b",
+            "\\baddress\\b",
+            "\\bconstituency\\b",
+            "\\bassembly\\b",
+            "\\bsignature\\b",
+            "\\bepic\\b",
+            "\\bbirth\\b",
+            "\\bage\\b",
+            "\\bpart\\b"
+          ]
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_field",
+          "refField": "holder_name"
+        }
+      ]
+    },
+    "dob": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "(?:Date\\s+of\\s+Birth(?:\\s*/\\s*Age)?|DOB)[: \\t]*\\b((?:0[1-9]|[12][0-9]|3[01])[/-](?:0[1-9]|1[0-2])[/-]\\d{4})\\b",
+            "\\b((?:0[1-9]|[12][0-9]|3[01])[/-](?:0[1-9]|1[0-2])[/-]\\d{4})\\b"
+          ]
+        }
+      ]
+    },
+    "gender": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "(?:Gender|Sex)[: \\t]+\\b(THIRD\\s+GENDER|FEMALE|MALE)\\b",
+            "\\b(THIRD\\s+GENDER|FEMALE|MALE)\\b"
+          ],
+          "normalizeMap": {
+            "MALE": "Male",
+            "FEMALE": "Female",
+            "THIRD GENDER": "Third Gender"
+          }
+        }
+      ]
+    },
+    "constituency": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\bAssembly\\s+Constituency(?:\\s+No\\.?\\s*(?:&|and)\\s*Name)?[: \\t]+([^\\r\\n]{3,80})",
+            "\\bAssembly\\s+Constituency(?:\\s+No\\.?\\s*(?:&|and)\\s*Name)?[: \\t]*\\r?\\n[ \\t]*([^\\r\\n]{3,80})",
+            "\\bConstituency[: \\t]+([^\\r\\n]{3,80})",
+            "\\bConstituency[: \\t]*\\r?\\n[ \\t]*([^\\r\\n]{3,80})"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 3,
+          "maxLength": 80
+        }
+      ]
+    },
+    "address": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\bAddress[: \\t]+([^\\r\\n]{5,140})",
+            "\\bAddress[: \\t]*\\r?\\n[ \\t]*([^\\r\\n]{5,140})"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 5,
+          "maxLength": 140
+        }
+      ]
+    }
+  }
+}

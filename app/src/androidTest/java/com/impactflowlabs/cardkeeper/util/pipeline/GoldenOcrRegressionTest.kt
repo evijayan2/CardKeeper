@@ -18,7 +18,7 @@ import java.io.File
 /**
  * KARDS-114 Expanded Golden-Image OCR Regression Suite (Schema v2 — 7 Fields).
  *
- * Executes bundled `assets/pipelines/credit_card.json` through [AndroidPipelineInterpreter]
+ * Executes bundled `assets/packs/global/credit_card.json` through [AndroidPipelineInterpreter]
  * across 36 synthetic card fixtures and asserts all Wave 1.5 exit gates:
  * - card_number + cvv combined accuracy >= 95.0%
  * - card_scheme accuracy == 100.0% on valid PANs
@@ -32,12 +32,7 @@ class GoldenOcrRegressionTest {
     @Test
     fun goldenCardDatasetMeetsWave15SevenFieldExitGates() = runBlocking {
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        val rawJson = appContext.assets
-            .open("pipelines/credit_card.json")
-            .bufferedReader()
-            .use { it.readText() }
-
-        val spec = PipelineJsonParser.parse(rawJson)
+        val spec = loadAssetPipelineSpec(appContext, "packs/global/credit_card.json")
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         val interpreter = AndroidPipelineInterpreter(recognizer)
 

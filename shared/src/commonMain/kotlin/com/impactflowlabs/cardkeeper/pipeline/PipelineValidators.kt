@@ -7,25 +7,70 @@ private const val MAX_REGEX_CACHE_SIZE = 64
 private data class RegexKey(val pattern: String, val ignoreCase: Boolean)
 
 /**
- * Lock-free bounded cache for compiled regexes using copy-on-write immutable map swaps.
+ * Pure-Kotlin bounded LRU cache for compiled regexes using copy-on-write immutable map swaps.
+ * Cache hits only update a per-entry access stamp (no map allocation); misses copy the small
+ * snapshot and evict the single least-recently-used entry (never flush the whole cache).
+ * Concurrent misses can race and drop one newly compiled entry (benign: it is simply recompiled),
+ * but never corrupt the map, observe a partially built map, or throw
+ * `ConcurrentModificationException` without JVM-only APIs in `commonMain`.
  */
-private object CompiledRegexCache {
+internal class BoundedRegexLruCache(private val maxSize: Int = MAX_REGEX_CACHE_SIZE) {
+    init {
+        require(maxSize > 0) { "maxSize must be positive" }
+    }
+
+    private class Entry(val regex: Regex) {
+        @Volatile
+        var lastUsed: Long = 0L
+    }
+
+    private val stampCounter = AtomicStampCounter()
+
     @Volatile
-    private var cache: Map<RegexKey, Regex> = emptyMap()
+    private var cache: Map<RegexKey, Entry> = emptyMap()
+
+    private fun nextStamp(): Long = stampCounter.next()
 
     fun get(pattern: String, ignoreCase: Boolean = false): Regex {
         val key = RegexKey(pattern, ignoreCase)
-        cache[key]?.let { return it }
+        val current = cache
+        current[key]?.let { hit ->
+            // Monotonic atomic stamps guarantee hit recency updates never duplicate/regress
+            // across concurrent readers, while the volatile map swap remains benign on miss.
+            hit.lastUsed = nextStamp()
+            return hit.regex
+        }
 
         val compiled = if (ignoreCase) Regex(pattern, RegexOption.IGNORE_CASE) else Regex(pattern)
-        val current = cache
-        cache = if (current.size >= MAX_REGEX_CACHE_SIZE) {
-            mapOf(key to compiled)
+        val next = LinkedHashMap<RegexKey, Entry>(minOf(current.size + 1, maxSize))
+        if (current.size + 1 > maxSize && current.isNotEmpty()) {
+            var oldestKey: RegexKey? = null
+            var oldestStamp = Long.MAX_VALUE
+            current.forEach { (k, entry) ->
+                if (entry.lastUsed < oldestStamp) {
+                    oldestStamp = entry.lastUsed
+                    oldestKey = k
+                }
+            }
+            current.forEach { (k, entry) ->
+                if (k != oldestKey) next[k] = entry
+            }
         } else {
-            current + (key to compiled)
+            current.forEach { (k, entry) -> if (k != key) next[k] = entry }
         }
+        next[key] = Entry(compiled).also { it.lastUsed = nextStamp() }
+        cache = next
         return compiled
     }
+
+    internal fun size(): Int = cache.size
+    internal fun containsPattern(pattern: String, ignoreCase: Boolean = false): Boolean =
+        RegexKey(pattern, ignoreCase) in cache
+}
+
+private object CompiledRegexCache {
+    private val lru = BoundedRegexLruCache(MAX_REGEX_CACHE_SIZE)
+    fun get(pattern: String, ignoreCase: Boolean = false): Regex = lru.get(pattern, ignoreCase)
 }
 
 object LuhnValidator {
@@ -177,51 +222,75 @@ object RegexExtractor {
 
 object ValidateEvaluator {
     private val WHITESPACE_REGEX = Regex("\\s+")
+    private val CHECKSUM_RULES = setOf("luhn", "aba_routing", "verhoeff")
+
+    fun isChecksumRule(rule: String): Boolean = rule.lowercase() in CHECKSUM_RULES
+
+    /**
+     * Validates [candidate] against [step], optionally applying bounded checksum-gated
+     * OCR character repair when [PipelineStep.Validate.ocrRepair] is enabled.
+     * Returns the accepted (possibly repaired) value or `null` when validation fails.
+     */
+    fun evaluateWithRepair(
+        candidate: String,
+        step: PipelineStep.Validate,
+        extractedFields: Map<String, String> = emptyMap()
+    ): String? {
+        val validator: (String) -> Boolean = when (step.rule.lowercase()) {
+            "luhn" -> { value -> LuhnValidator.isValid(value) }
+            "aba_routing" -> { value -> AbaRoutingValidator.isValid(value) }
+            "verhoeff" -> { value -> VerhoeffValidator.isValid(value, step.minLength ?: VerhoeffValidator.DEFAULT_MIN_LENGTH, step.maxLength) }
+            "regex" -> {
+                val pattern = step.pattern
+                    ?: throw UnsupportedPipelineException("Validate rule 'regex' requires a pattern.")
+                val compiled = CompiledRegexCache.get(pattern)
+                val matcher: (String) -> Boolean = { value -> compiled.matches(value) }
+                matcher
+            }
+            "length_by_type" -> { value -> matchesLengthByType(value, step, extractedFields) }
+            "text_constraints" -> { value -> matchesTextConstraints(value, step) }
+            else -> throw UnsupportedPipelineException("Unsupported validate rule: '${step.rule}'.")
+        }
+
+        val repair = step.ocrRepair
+        return if (repair != null && repair.enabled) {
+            if (!isChecksumRule(step.rule)) {
+                throw UnsupportedPipelineException("ocrRepair requires a checksum rule, not '${step.rule}'.")
+            }
+            OcrRepairEngine.repairAndValidate(candidate, repair, validator)
+        } else if (validator(candidate)) candidate else null
+    }
 
     fun isValid(
         candidate: String,
         step: PipelineStep.Validate,
         extractedFields: Map<String, String> = emptyMap()
+    ): Boolean = evaluateWithRepair(candidate, step, extractedFields) != null
+
+    private fun matchesLengthByType(
+        candidate: String,
+        step: PipelineStep.Validate,
+        extractedFields: Map<String, String>
     ): Boolean {
-        return when (step.rule.lowercase()) {
-            "luhn" -> LuhnValidator.isValid(candidate)
-
-            "aba_routing" -> AbaRoutingValidator.isValid(candidate)
-
-            "regex" -> {
-                val pattern = step.pattern
-                    ?: throw UnsupportedPipelineException("Validate rule 'regex' requires a pattern.")
-                CompiledRegexCache.get(pattern).matches(candidate)
-            }
-
-            "length_by_type" -> {
-                val scheme = step.refField?.let { extractedFields[it] }
-                val expectedLen = if (scheme != null) {
-                    step.lengths.entries.firstOrNull { it.key.equals(scheme, ignoreCase = true) }?.value
-                        ?: step.defaultLength
-                } else {
-                    step.defaultLength
-                }
-                if (expectedLen != null) {
-                    candidate.length == expectedLen
-                } else {
-                    candidate.length in 3..4
-                }
-            }
-
-            "text_constraints" -> {
-                val trimmed = candidate.trim()
-                if (step.minLength != null && trimmed.length < step.minLength) return false
-                if (step.maxLength != null && trimmed.length > step.maxLength) return false
-                if (step.noDigits && trimmed.any { it.isDigit() }) return false
-                val words = trimmed.split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
-                if (step.minWords != null && words.size < step.minWords) return false
-                if (step.maxWords != null && words.size > step.maxWords) return false
-                true
-            }
-
-            else -> throw UnsupportedPipelineException("Unsupported validate rule: '${step.rule}'.")
+        val scheme = step.refField?.let { extractedFields[it] }
+        val expectedLen = if (scheme != null) {
+            step.lengths.entries.firstOrNull { it.key.equals(scheme, ignoreCase = true) }?.value
+                ?: step.defaultLength
+        } else {
+            step.defaultLength
         }
+        return if (expectedLen != null) candidate.length == expectedLen else candidate.length in 3..4
+    }
+
+    private fun matchesTextConstraints(candidate: String, step: PipelineStep.Validate): Boolean {
+        val trimmed = candidate.trim()
+        if (step.minLength != null && trimmed.length < step.minLength) return false
+        if (step.maxLength != null && trimmed.length > step.maxLength) return false
+        if (step.noDigits && trimmed.any { it.isDigit() }) return false
+        val words = trimmed.split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
+        if (step.minWords != null && words.size < step.minWords) return false
+        if (step.maxWords != null && words.size > step.maxWords) return false
+        return true
     }
 }
 

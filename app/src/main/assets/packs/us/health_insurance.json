@@ -1,0 +1,345 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "health_insurance",
+  "category": "finance",
+  "displayName": "Health, Dental & Vision",
+  "cardColorToken": "ocean_teal",
+  "captureModes": [
+    "mlkit_text",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo"
+  ],
+  "hasBackSide": true,
+  "supportsExtraPages": false,
+  "requiredCapabilities": [],
+  "extractionSchemaVersion": 2,
+  "fields": [
+    {
+      "key": "provider_name",
+      "label": "Provider",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "text",
+      "searchIssuer": true
+    },
+    {
+      "key": "member_id",
+      "label": "Member ID",
+      "sensitive": true,
+      "maskPattern": "•••••####",
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "group_number",
+      "label": "Group Number",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "text",
+      "quickCopy": true
+    },
+    {
+      "key": "policy_number",
+      "label": "Policy Number",
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "text",
+      "quickCopy": true
+    },
+    {
+      "key": "plan_name",
+      "label": "Plan Name",
+      "displayOrder": 5,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "policy_holder_name",
+      "label": "Policy Holder",
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "expiry_date",
+      "label": "Expiry Date",
+      "displayOrder": 7,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "customer_service_number",
+      "label": "Support Number",
+      "displayOrder": 8,
+      "cardFaceSlot": "secondary",
+      "inputType": "phone"
+    },
+    {
+      "key": "website",
+      "label": "Website",
+      "displayOrder": 9,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "insurance_type",
+      "label": "Insurance Type",
+      "displayOrder": 10,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "notes",
+      "label": "Notes",
+      "displayOrder": 11,
+      "cardFaceSlot": "secondary",
+      "inputType": "multiline"
+    }
+  ],
+  "extractions": {
+    "provider_name": {
+      "steps": [
+        {
+          "op": "position_filter",
+          "region": "upper_portion"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\b(?:Blue\\s*Cross(?:\\s*Blue\\s*Shield)?|Blue\\s*Shield|Aetna|United\\s*Healthcare|Cigna|Humana|Kaiser(?:\\s*Permanente)?|Anthem|Medicare|Medicaid|MetLife|Delta\\s*Dental|Guardian|VSP|EyeMed|Davis\\s*Vision|Superior\\s*Vision|Ameritas|Principal)\\b"
+          ],
+          "normalizeMap": {
+            "BLUECROSS": "Blue Cross",
+            "BLUECROSSBLUESHIELD": "Blue Cross Blue Shield",
+            "BLUESHIELD": "Blue Shield",
+            "UNITEDHEALTHCARE": "UnitedHealthcare",
+            "DELTADENTAL": "Delta Dental",
+            "EYEMED": "EyeMed",
+            "DAVISVISION": "Davis Vision",
+            "SUPERIORVISION": "Superior Vision"
+          }
+        }
+      ],
+      "fallback": {
+        "onStepFail": "regex",
+        "fallbackSteps": [
+          {
+            "op": "position_filter",
+            "region": "upper_portion"
+          },
+          {
+            "op": "regex",
+            "patterns": [
+              "^[A-Za-z][A-Za-z0-9 &.,'-]{3,50}$"
+            ]
+          },
+          {
+            "op": "reject_if",
+            "rule": "matches_any",
+            "caseInsensitive": true,
+            "patterns": [
+              "\\bmember\\b",
+              "\\bgroup\\b",
+              "\\bpolicy\\b",
+              "\\bsubscriber\\b",
+              "\\bplan\\b",
+              "\\bnetwork\\b",
+              "\\bid\\b"
+            ]
+          }
+        ]
+      },
+      "maxRetries": 1
+    },
+    "member_id": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\b(?:Member\\s*(?:ID|No\\.?|#)|Enrollee\\s*ID|Subscriber\\s*ID|Identification)[: \\t#]+([A-Z0-9][A-Z0-9-]{3,29})\\b",
+            "\\b(?:Member\\s*(?:ID|No\\.?|#)|Enrollee\\s*ID|Subscriber\\s*ID|Identification)[: \\t#]*\\n[ \\t]*([A-Z0-9][A-Z0-9-]{3,29})\\b",
+            "\\bID[: \\t#]+([A-Z0-9][A-Z0-9-]{3,29})\\b"
+          ]
+        }
+      ]
+    },
+    "group_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\b(?:Group(?:\\s*(?:No\\.?|Number|#))?|Grp(?:\\s*(?:No\\.?|#))?)[: \\t#]+([A-Z0-9][A-Z0-9-]{2,24})\\b",
+            "\\b(?:Group(?:\\s*(?:No\\.?|Number|#))?|Grp(?:\\s*(?:No\\.?|#))?)[: \\t#]*\\n[ \\t]*([A-Z0-9][A-Z0-9-]{2,24})\\b"
+          ]
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_field",
+          "refField": "member_id"
+        }
+      ]
+    },
+    "policy_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\b(?:Policy(?:\\s*(?:No\\.?|Number|#))?|Pol(?:\\s*(?:No\\.?|#))?)[: \\t#]+([A-Z0-9][A-Z0-9-]{2,24})\\b",
+            "\\b(?:Policy(?:\\s*(?:No\\.?|Number|#))?|Pol(?:\\s*(?:No\\.?|#))?)[: \\t#]*\\n[ \\t]*([A-Z0-9][A-Z0-9-]{2,24})\\b"
+          ]
+        },
+        {
+          "op": "reject_if",
+          "rule": "equals_field",
+          "refField": "member_id"
+        }
+      ]
+    },
+    "plan_name": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "patterns": [
+            "^.*\\b(?:PPO|HMO|EPO|POS|Choice\\s+Plus|Open\\s+Access)\\b.*$"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 3,
+          "maxLength": 60
+        }
+      ],
+      "fallback": {
+        "onStepFail": "validate",
+        "fallbackSteps": [
+          {
+            "op": "ocr",
+            "engine": "mlkit_text",
+            "scope": "full"
+          },
+          {
+            "op": "regex",
+            "caseInsensitive": true,
+            "captureGroup": 1,
+            "patterns": [
+              "\\bPlan(?:\\s+Name)?[: \\t#]+([^\\n]{2,50})"
+            ]
+          }
+        ]
+      },
+      "maxRetries": 1
+    },
+    "policy_holder_name": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\b(?:Member\\s+Name|Subscriber(?:\\s+Name)?|Name)[: \\t#]+([A-Za-z][A-Za-z .'-]{2,45})",
+            "\\b(?:Member\\s+Name|Subscriber(?:\\s+Name)?|Name)[: \\t#]*\\n[ \\t]*([A-Za-z][A-Za-z .'-]{2,45})"
+          ]
+        },
+        {
+          "op": "validate",
+          "rule": "text_constraints",
+          "minLength": 3,
+          "maxLength": 45,
+          "noDigits": true
+        },
+        {
+          "op": "reject_if",
+          "rule": "matches_any",
+          "caseInsensitive": true,
+          "patterns": [
+            "\\bplan\\b",
+            "\\bgroup\\b",
+            "\\bpolicy\\b",
+            "\\bmember\\s+id\\b"
+          ]
+        }
+      ]
+    },
+    "customer_service_number": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b((?:1[-.\\s]?)?\\(?[2-9]\\d{2}\\)?[-.\\s]?[2-9]\\d{2}[-.\\s]?\\d{4})\\b",
+          "captureGroup": 1
+        },
+        {
+          "op": "anchor_score",
+          "keywords": [
+            "MEMBER SERVICES",
+            "CUSTOMER SERVICE",
+            "CALL"
+          ],
+          "preferredDirections": [
+            "LEFT",
+            "ABOVE"
+          ]
+        }
+      ]
+    },
+    "insurance_type": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "pattern": "\\b(Dental|Vision|Medical|Pharmacy|Rx)\\b",
+          "caseInsensitive": true,
+          "captureGroup": 1
+        }
+      ]
+    }
+  }
+}

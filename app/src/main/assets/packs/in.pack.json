@@ -1,0 +1,73 @@
+{
+  "$schema": "../../../../../docs/schemas/region-pack.schema.json",
+  "packId": "in",
+  "displayName": "India Pack",
+  "version": "1.0.0",
+  "minSchemaVersion": 2,
+  "requiredCapabilities": [
+    "aadhaar_secure_qr"
+  ],
+  "countryCode": "IN",
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "labels": {
+    "en": "India",
+    "hi": "भारत"
+  },
+  "documentTypeFiles": [
+    {
+      "file": "in/aadhaar.json",
+      "sha256": "sha256-55a2880d536bb9b2e622bceb13c1b2a3436e791a4622f5ff63b86de6be0a62ad"
+    },
+    {
+      "file": "in/pan.json",
+      "sha256": "sha256-3aacf8d1fe7d14800ab7b49089d0e15f80df7776530aeb9a94b8570117c28ef9"
+    },
+    {
+      "file": "in/voter_id.json",
+      "sha256": "sha256-ad9bc835bfe29d018cdf071fb4967a4f4393c5ad090cd37e720262e8e9e24455"
+    },
+    {
+      "file": "in/driving_license.json",
+      "sha256": "sha256-eba294057ccd77a0e2210a5edc1da5f7c65c52b45f40b01667fb5955a87f8a42"
+    },
+    {
+      "file": "in/oci.json",
+      "sha256": "sha256-9159e8458919f02bf0f1072887c280e00fc5cc8b2f01ca77544ce7fcd00ceb3d"
+    },
+    {
+      "file": "in/abha_card.json",
+      "sha256": "sha256-b3f6fd87bf27fbee8df01dfe382b703b7ae1f6099bb485a19740d52eab47d1e2"
+    },
+    {
+      "file": "in/ayushman_card.json",
+      "sha256": "sha256-a31f9b044960da361f07a8ab73c5d29e0f7a763eba1cefbc68f430adc0ddf7e9"
+    },
+    {
+      "file": "in/epfo_uan_card.json",
+      "sha256": "sha256-691546573dae65d181dd7e62e7f4c5a2cd148c5fc984b129504390a407362dfd"
+    },
+    {
+      "file": "in/fastag.json",
+      "sha256": "sha256-9ca3b9d9b7cc28039e8f950c27c2c882488e4c0eceab9d15d3b09db9f2185b4f"
+    },
+    {
+      "file": "in/health_insurance_in.json",
+      "sha256": "sha256-fba54ddcc60f6e093dea2c25bc0dc715ebd4cc044ad6a66430fcdf528bb60368"
+    },
+    {
+      "file": "in/motor_insurance.json",
+      "sha256": "sha256-834fce1350a89f8c91a603bfe3582b1ffe1708a4364078207272a3583d716944"
+    },
+    {
+      "file": "in/ration_card.json",
+      "sha256": "sha256-6af251491187f245699267c521e1316324298bab64cd6ace65ace6f9a231d59d"
+    },
+    {
+      "file": "in/vehicle_rc.json",
+      "sha256": "sha256-bae14bad3150774512a131337627409d05ce1186e6e75f3ff4f604fe02465c29"
+    }
+  ]
+}

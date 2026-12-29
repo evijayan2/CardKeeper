@@ -1,5 +1,5 @@
 {
-  "template": "# Release Notes\n\n#{{CHANGELOG}}\n\n---\n*Full Changelog: https://github.com/evijayan2/CardKeeper/compare/#{{FROM_TAG}}...#{{TO_TAG}}*",
+  "template": "# Release Notes\n\n#{{CHANGELOG}}\n\n#{{UNCATEGORIZED}}\n\n---\n*Full Changelog: https://github.com/evijayan2/CardKeeper/compare/#{{FROM_TAG}}...#{{TO_TAG}}*",
   "empty_template": "# Release Notes\n\nNo major changes in this release.",
   "categories": [
     {
@@ -11,12 +11,12 @@
       "labels": ["fix", "bug"]
     },
     {
-      "title": "## ⚙️ CI/CD & internal",
-      "labels": ["ci", "chore", "build"]
+      "title": "## ♻️ Improvements & Refactors",
+      "labels": ["perf", "refactor"]
     },
     {
-      "title": "## 🔀 Other Changes",
-      "labels": ["uncategorized"]
+      "title": "## ⚙️ CI/CD & internal",
+      "labels": ["ci", "chore", "build", "docs", "test", "style", "revert"]
     }
   ],
   "label_extractor": [
@@ -25,6 +25,5 @@
       "target": "$1"
     }
   ],
-  "uncategorized_notice": "## 🔀 Other Changes",
   "sort": "ASC"
 }

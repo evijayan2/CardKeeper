@@ -40,4 +40,23 @@ class PassportExportUtilsTest {
             passportExportImagePaths(passport)
         )
     }
+
+    @Test
+    fun `extra export image paths omit blank paths and number remaining pages`() {
+        val passport = Passport(
+            passportNumber = "P123",
+            countryCode = "US",
+            frontImagePath = "/passport/front.enc",
+            backImagePath = "/passport/back.enc",
+            extraImagePaths = listOf(" ", "/passport/visa-1.enc", "", "/passport/visa-2.enc")
+        )
+
+        assertEquals(
+            listOf(
+                "Visa / Stamping Page 1" to "/passport/visa-1.enc",
+                "Visa / Stamping Page 2" to "/passport/visa-2.enc"
+            ),
+            passportExtraExportImagePaths(passport)
+        )
+    }
 }

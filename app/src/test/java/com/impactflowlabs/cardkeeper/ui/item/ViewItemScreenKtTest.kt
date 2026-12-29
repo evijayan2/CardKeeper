@@ -38,4 +38,32 @@ class ViewItemScreenKtTest {
         assertThat(mapToZXingFormat(Barcode.FORMAT_AZTEC)).isEqualTo(BarcodeFormat.AZTEC)
         assertThat(mapToZXingFormat(Barcode.FORMAT_UNKNOWN)).isEqualTo(BarcodeFormat.CODE_128)
     }
+
+    @Test
+    fun `barcodeDimensionsForFormat uses square dimensions for 2D square codes`() {
+        assertThat(barcodeDimensionsForFormat(BarcodeFormat.QR_CODE)).isEqualTo(512 to 512)
+        assertThat(barcodeDimensionsForFormat(BarcodeFormat.AZTEC)).isEqualTo(512 to 512)
+        assertThat(barcodeDimensionsForFormat(BarcodeFormat.DATA_MATRIX)).isEqualTo(512 to 512)
+        assertThat(barcodeDimensionsForFormat(BarcodeFormat.CODE_128)).isEqualTo(600 to 300)
+        assertThat(barcodeDimensionsForFormat(BarcodeFormat.EAN_13)).isEqualTo(600 to 300)
+        assertThat(barcodeDimensionsForFormat(BarcodeFormat.PDF_417)).isEqualTo(600 to 300)
+    }
+
+    @Test
+    fun `resolveBarcodeFormat forces QR for qr-only documents regardless of stored format`() {
+        assertThat(resolveBarcodeFormat(null, qrOnly = true)).isEqualTo(Barcode.FORMAT_QR_CODE)
+        assertThat(resolveBarcodeFormat(Barcode.FORMAT_CODE_128.toString(), qrOnly = true))
+            .isEqualTo(Barcode.FORMAT_QR_CODE)
+        assertThat(resolveBarcodeFormat("QR_CODE", qrOnly = true)).isEqualTo(Barcode.FORMAT_QR_CODE)
+    }
+
+    @Test
+    fun `resolveBarcodeFormat parses numeric and symbolic formats for mixed documents`() {
+        assertThat(resolveBarcodeFormat("256")).isEqualTo(Barcode.FORMAT_QR_CODE)
+        assertThat(resolveBarcodeFormat("QR_CODE")).isEqualTo(Barcode.FORMAT_QR_CODE)
+        assertThat(resolveBarcodeFormat(Barcode.FORMAT_PDF417.toString()))
+            .isEqualTo(Barcode.FORMAT_PDF417)
+        assertThat(resolveBarcodeFormat(null)).isNull()
+        assertThat(resolveBarcodeFormat("unknown-format")).isNull()
+    }
 }

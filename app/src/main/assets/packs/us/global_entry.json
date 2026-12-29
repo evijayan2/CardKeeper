@@ -1,0 +1,153 @@
+{
+  "$schema": "../../../../../../docs/schemas/document-type.schema.json",
+  "typeId": "global_entry",
+  "category": "travel",
+  "displayName": "Global Entry",
+  "labels": {
+    "en": "Global Entry"
+  },
+  "cardColorToken": "royal_navy",
+  "captureModes": [
+    "icao_mrz",
+    "mlkit_text",
+    "photo",
+    "manual"
+  ],
+  "supportedScans": [
+    "photo"
+  ],
+  "hasBackSide": true,
+  "requiredCapabilities": [
+    "icao_mrz"
+  ],
+  "fields": [
+    {
+      "key": "pass_id",
+      "label": "PASSID",
+      "sensitive": true,
+      "maskPattern": "•••••####",
+      "required": true,
+      "displayOrder": 1,
+      "cardFaceSlot": "primary",
+      "inputType": "masked_id",
+      "quickCopy": true
+    },
+    {
+      "key": "holder_name",
+      "label": "Full Name",
+      "displayOrder": 2,
+      "cardFaceSlot": "primary",
+      "inputType": "text"
+    },
+    {
+      "key": "card_number",
+      "label": "Card Number",
+      "sensitive": true,
+      "maskPattern": "•••••####",
+      "displayOrder": 3,
+      "cardFaceSlot": "secondary",
+      "inputType": "masked_id"
+    },
+    {
+      "key": "date_of_issue",
+      "label": "Date of Issue",
+      "displayOrder": 4,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "expiry_date",
+      "label": "Expiration Date",
+      "displayOrder": 5,
+      "cardFaceSlot": "primary",
+      "inputType": "date"
+    },
+    {
+      "key": "dob",
+      "label": "Date of Birth",
+      "displayOrder": 6,
+      "cardFaceSlot": "secondary",
+      "inputType": "date"
+    },
+    {
+      "key": "sex",
+      "label": "Sex",
+      "displayOrder": 7,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    },
+    {
+      "key": "nationality",
+      "label": "Nationality",
+      "displayOrder": 8,
+      "cardFaceSlot": "secondary",
+      "inputType": "text"
+    }
+  ],
+  "extractions": {
+    "pass_id": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\bPASSID\\b[^0-9\\r\\n]{0,60}\\r?\\n?[ \\t]*(\\d{9})\\b",
+            "\\b(?:Known\\s+Traveler(?:\\s+Number)?|KTN)\\b[^0-9\\r\\n]{0,40}\\r?\\n?[ \\t]*(\\d{9})\\b",
+            "\\b(\\d{9})\\b"
+          ],
+          "minDigits": 9,
+          "maxDigits": 9
+        },
+        {
+          "op": "validate",
+          "rule": "regex",
+          "pattern": "^\\d{9}$"
+        }
+      ]
+    },
+    "date_of_issue": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\bDate\\s+of\\s+Issue\\b[^0-9\\r\\n]{0,60}\\r?\\n?[ \\t]*\\b((?:0[1-9]|[12][0-9]|3[01])[/.-](?:0[1-9]|1[0-2])[/.-]\\d{2,4})\\b",
+            "\\bDate\\s+of\\s+Issue\\b[^0-9\\r\\n]{0,60}\\r?\\n?[ \\t]*\\b(\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01]))\\b",
+            "\\bDate\\s+of\\s+Issue\\b[^0-9\\r\\n]{0,60}\\r?\\n?[ \\t]*\\b((?:0[1-9]|[12][0-9]|3[01])[ \\t]+[A-Za-z]{3,9}[ \\t]+\\d{4})\\b"
+          ]
+        }
+      ]
+    },
+    "expiry_date": {
+      "steps": [
+        {
+          "op": "ocr",
+          "engine": "mlkit_text",
+          "scope": "full"
+        },
+        {
+          "op": "regex",
+          "caseInsensitive": true,
+          "captureGroup": 1,
+          "patterns": [
+            "\\b(?:Expiration|Expiry|Expires|Valid\\s+(?:Till|Until)|Date\\s+of\\s+Expir(?:ation|y))\\b[^0-9\\r\\n]{0,40}\\r?\\n?[ \\t]*\\b((?:0[1-9]|[12][0-9]|3[01])[/.-](?:0[1-9]|1[0-2])[/.-]\\d{2,4})\\b",
+            "\\b(?:Expiration|Expiry|Expires|Valid\\s+(?:Till|Until)|Date\\s+of\\s+Expir(?:ation|y))\\b[^0-9\\r\\n]{0,40}\\r?\\n?[ \\t]*\\b(\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01]))\\b",
+            "\\b(?:Expiration|Expiry|Expires|Valid\\s+(?:Till|Until)|Date\\s+of\\s+Expir(?:ation|y))\\b[^0-9\\r\\n]{0,40}\\r?\\n?[ \\t]*\\b((?:0[1-9]|[12][0-9]|3[01])[ \\t]+[A-Za-z]{3,9}[ \\t]+\\d{4})\\b"
+          ]
+        }
+      ]
+    }
+  }
+}

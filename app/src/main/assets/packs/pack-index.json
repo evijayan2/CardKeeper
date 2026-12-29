@@ -1,0 +1,57 @@
+{
+  "$schema": "../../../../../docs/schemas/pack-index.schema.json",
+  "indexVersion": 1,
+  "packs": [
+    {
+      "packId": "global",
+      "displayName": "Global Essentials",
+      "version": "1.0.0",
+      "file": "global.pack.json",
+      "sha256": "sha256-c046bb8f1f820f829cf0604ece5eab194865a3f705a730effe0f6b7111a82b0c",
+      "countryCode": "XX",
+      "languages": [
+        "en"
+      ],
+      "minSchemaVersion": 2,
+      "requiredCapabilities": [],
+      "bundled": true,
+      "labels": {}
+    },
+    {
+      "packId": "in",
+      "displayName": "India Pack",
+      "version": "1.0.0",
+      "file": "in.pack.json",
+      "sha256": "sha256-9545c40ae794d980847e7566094dc2a485c592139997131cf16ab6aad787fb28",
+      "countryCode": "IN",
+      "languages": [
+        "en",
+        "hi"
+      ],
+      "minSchemaVersion": 2,
+      "requiredCapabilities": [
+        "aadhaar_secure_qr"
+      ],
+      "bundled": true,
+      "labels": {
+        "en": "India",
+        "hi": "भारत"
+      }
+    },
+    {
+      "packId": "us",
+      "displayName": "United States Pack",
+      "version": "1.0.0",
+      "file": "us.pack.json",
+      "sha256": "sha256-5defec249b901c4e9ad21e5eb7a9aa64e4c12a39671604c93685555e2a68a018",
+      "countryCode": "US",
+      "languages": [
+        "en"
+      ],
+      "minSchemaVersion": 2,
+      "requiredCapabilities": [],
+      "bundled": true,
+      "labels": {}
+    }
+  ]
+}
