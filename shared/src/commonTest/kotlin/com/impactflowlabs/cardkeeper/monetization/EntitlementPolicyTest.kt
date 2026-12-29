@@ -34,6 +34,16 @@ class EntitlementPolicyTest {
     }
 
     @Test
+    fun `pinned document limit allows four for Free and ten for Pro`() {
+        assertEquals(4, EntitlementPolicy.maxPinnedDocuments(isPro = false))
+        assertEquals(10, EntitlementPolicy.maxPinnedDocuments(isPro = true))
+        assertTrue(EntitlementPolicy.canPinDocument(isPro = false, currentPinnedCount = 3))
+        assertFalse(EntitlementPolicy.canPinDocument(isPro = false, currentPinnedCount = 4))
+        assertTrue(EntitlementPolicy.canPinDocument(isPro = true, currentPinnedCount = 9))
+        assertFalse(EntitlementPolicy.canPinDocument(isPro = true, currentPinnedCount = 10))
+    }
+
+    @Test
     fun `selective PDF export is Pro only`() {
         assertFalse(EntitlementPolicy.canUseSelectivePdfExport(isPro = false))
         assertTrue(EntitlementPolicy.canUseSelectivePdfExport(isPro = true))

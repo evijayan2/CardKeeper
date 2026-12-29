@@ -48,7 +48,7 @@ Violating any rule below is a blocking PR defect:
 
 5. **Trust-First Freemium Boundary**
    - **Never** paywall security, biometric lock, SQLCipher encryption, offline local storage, or built-in region packs.
-   - Pro (one-time unlock via Google Play Billing, introduced in Wave 3 / `KARDS-303`) gates only the Option A limits: unlimited saved cards (Free = up to 10 total), multi-region packs (Free = `global` + 1 active pack), selective PDF image/page export, and multi-region selective `.kards` export. Restore/import is never gated. Custom card templates (Free cap = 3), community registry imports and Family Profiles are outside the Wave 3 release; templates and Family Profiles are deferred to Wave 3.1.
+   - Pro (one-time unlock via Google Play Billing, introduced in Wave 3 / `KARDS-303`) gates only the Option A limits: unlimited saved cards (Free = up to 10 total), pinned "Active Trip" cards (Free = up to 4, Pro = up to 10), multi-region packs (Free = `global` + 1 active pack), selective PDF image/page export, and multi-region selective `.kards` export. Restore/import is never gated. Custom card templates (Free cap = 3), community registry imports and Family Profiles are outside the Wave 3 release; templates and Family Profiles are deferred to Wave 3.1.
    - Verified Play Billing entitlements must be cached encrypted locally (e.g., DataStore/encrypted prefs) so Pro users never lose access offline.
 
 ---

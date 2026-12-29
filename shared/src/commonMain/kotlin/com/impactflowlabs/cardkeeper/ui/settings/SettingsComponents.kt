@@ -63,8 +63,9 @@ internal fun KardsProSection(
                 )
             } else {
                 Text(
-                    text = "Free includes 10 cards, global plus 1 region pack, and basic PDF export. " +
-                        "Pro unlocks every feature with a one-time purchase.",
+                    text = "Free includes 10 cards, 4 pinned cards, global plus 1 region pack, and basic PDF export. " +
+                        "Pro unlocks unlimited cards, 10 pinned cards, all region packs, selective PDF export, " +
+                        "and multi-region backup export with a one-time purchase.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

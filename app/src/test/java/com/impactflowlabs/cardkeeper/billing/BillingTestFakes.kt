@@ -45,10 +45,12 @@ internal class FakeBillingGateway : BillingGateway {
 internal class FakeCacheStore(var blob: String? = null) : EntitlementCacheStore {
     var writes = 0
     var deletes = 0
+    var failWrites = false
 
     override fun read(): String? = blob
 
     override fun write(blob: String): Boolean {
+        if (failWrites) return false
         this.blob = blob
         writes++
         return true

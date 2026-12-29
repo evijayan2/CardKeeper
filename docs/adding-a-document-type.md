@@ -69,6 +69,9 @@ Minimal manual/barcode template:
   - `cardFaceSlot`: `"primary"` or `"secondary"`.
   - `inputType`: `"text"`, `"multiline"`, `"date"`, `"phone"`, or `"masked_id"`.
   - `scanAction` (optional): `"barcode"`, `"qr"`, or `"pdf417"` to show a field-level scanner icon button in the dynamic form.
+  - `quickCopy` (optional): `true` marks the field as the card-face "Copy Number" target; the first quickCopy field with a value wins.
+  - `searchIssuer` (optional): `true` indexes this non-sensitive field value as the search issuer; sensitive fields must not set it.
+- **`searchAliases`** (optional): extra lowercase search terms indexed for this type (for example `["aadhar"]`).
 - **`supportedScans`**: `"photo"`, `"qr"`, `"barcode"`, `"pdf417"`.
 - **`extractions`** (optional, for `mlkit_text` OCR):
   - Supported `op` values: `crop`, `threshold`, `ocr`, `position_filter`, `regex`, `bin_lookup`, `validate`, `anchor_score`, `reject_if`.

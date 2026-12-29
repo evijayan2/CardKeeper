@@ -12,11 +12,11 @@
   "documentTypeFiles": [
     {
       "file": "global/credit_card.json",
-      "sha256": "sha256-167b00f38933dd3e921e226506cf22db2cb6ce825e4ea4ceb5e9410c6ded0e36"
+      "sha256": "sha256-6b2eda9182c50aeedf6a08874a171c5045ced721961b4cac3301952fc7b68d18"
     },
     {
       "file": "global/debit_card.json",
-      "sha256": "sha256-617d0013422ec52fd9f16f0b4f0a8fe48997b858d17c691fe73118c417df960e"
+      "sha256": "sha256-ffee36dcdf94b6e1db0445b4db4e0ce6957dcdae8d8baddd89a1801cd2fdc2b3"
     },
     {
       "file": "global/passport.json",
@@ -28,11 +28,11 @@
     },
     {
       "file": "global/gift_card.json",
-      "sha256": "sha256-a8de876f9fd568cddd3391f166fb44683475f921b7b3c53804cf3ff823640a5e"
+      "sha256": "sha256-d9ca1bc5cba51c5088df6a848df6f06c04bbef401138a3ed9e137d56e20d8885"
     },
     {
       "file": "global/cheque.json",
-      "sha256": "sha256-d8d913a11e19462dcfb4e6060947e9df0acf5a0065ab3a3bc74941d86a763c63"
+      "sha256": "sha256-c68bb7b92cc41ed02662b2ed2cb7f13a4e3a9be3d8b0fdcc110cdd5ef5c9f924"
     }
   ]
 }

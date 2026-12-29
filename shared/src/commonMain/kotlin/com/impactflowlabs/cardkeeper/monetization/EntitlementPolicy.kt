@@ -7,9 +7,19 @@ package com.impactflowlabs.cardkeeper.monetization
 object EntitlementPolicy {
     const val FREE_CARD_LIMIT: Int = 10
     const val FREE_ACTIVE_REGION_PACK_LIMIT: Int = 1
+    const val FREE_PINNED_DOCUMENT_LIMIT: Int = 4
+    const val PRO_PINNED_DOCUMENT_LIMIT: Int = 10
     const val FREE_CUSTOM_TEMPLATE_LIMIT: Int = 3
     const val FREE_FAMILY_PROFILE_LIMIT: Int = 1
     const val GLOBAL_PACK_ID: String = "global"
+
+    /** Maximum pinned cards in the Home Active Trip strip (Free = 4, Pro = 10). */
+    fun maxPinnedDocuments(isPro: Boolean): Int =
+        if (isPro) PRO_PINNED_DOCUMENT_LIMIT else FREE_PINNED_DOCUMENT_LIMIT
+
+    /** True when pinning another card stays within the Free (4) or Pro (10) Active Trip limit. */
+    fun canPinDocument(isPro: Boolean, currentPinnedCount: Int): Boolean =
+        currentPinnedCount < maxPinnedDocuments(isPro)
 
     /** Free can save up to 10 total cards; Pro has no limit. Existing cards stay editable. */
     fun canAddCard(isPro: Boolean, totalCards: Int): Boolean =

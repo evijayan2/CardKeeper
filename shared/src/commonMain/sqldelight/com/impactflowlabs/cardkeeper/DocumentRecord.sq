@@ -63,6 +63,9 @@ DELETE FROM document_records WHERE id = :id;
 countAll:
 SELECT COUNT(*) FROM document_records;
 
+countStandalone:
+SELECT COUNT(*) FROM document_records WHERE id NOT LIKE 'legacy:%';
+
 countByPackId:
 SELECT COUNT(*) FROM document_records WHERE packId = :packId;
 

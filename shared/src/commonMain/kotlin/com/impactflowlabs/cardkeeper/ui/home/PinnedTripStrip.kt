@@ -53,8 +53,7 @@ import com.impactflowlabs.cardkeeper.util.formatDocumentTypeLabel
 
 /**
  * Horizontal "Pinned / Active Trip" strip above the Home tabs (KARDS-307).
- * Shows up to [com.impactflowlabs.cardkeeper.ui.viewmodel.MAX_PINNED_DOCUMENTS] cards and
- * hides itself when nothing is pinned.
+ * Shows up to 4 cards for Free users (10 for Pro) and hides itself when nothing is pinned.
  */
 @Composable
 fun PinnedTripStrip(

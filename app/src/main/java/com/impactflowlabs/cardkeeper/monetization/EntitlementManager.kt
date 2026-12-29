@@ -25,7 +25,7 @@ class EntitlementManager(
     override suspend fun canAddCard(): Boolean {
         if (isPro.value) return true
         val total = try {
-            withContext(Dispatchers.IO) { documentRecordRepository.countAll() }
+            withContext(Dispatchers.IO) { documentRecordRepository.countStandalone() }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

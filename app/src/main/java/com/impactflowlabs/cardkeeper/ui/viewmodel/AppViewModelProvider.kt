@@ -12,7 +12,13 @@ object AppViewModelProvider {
             val app = cardKeeperApplication()
             HomeViewModel(
                 documentRecordRepository = app.container.documentRecordRepository,
-                reminderDays = app.container.userPreferencesRepository.reminderDays
+                reminderDays = app.container.userPreferencesRepository.reminderDays,
+                isPro = app.container.billingRepository.isPro,
+                onPinStatus = { step, ok ->
+                    if (com.impactflowlabs.cardkeeper.BuildConfig.DEBUG) {
+                        android.util.Log.w("HomeViewModel", "step=$step ok=$ok")
+                    }
+                }
             )
         }
         initializer { SearchViewModel(cardKeeperApplication().container.searchRepository) }

@@ -15,6 +15,9 @@
   "requiredCapabilities": [
     "icao_mrz"
   ],
+  "searchAliases": [
+    "gc"
+  ],
   "fields": [
     {
       "key": "uscis_number",

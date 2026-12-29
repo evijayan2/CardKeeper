@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.impactflowlabs.cardkeeper.monetization.EntitlementPolicy
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import kotlinx.coroutines.delay
 
@@ -210,6 +211,8 @@ fun AddItemSheet(
     enabledPackIds: Set<String>? = null,
     packDocumentTypes: List<ResolvedDocumentType> = emptyList(),
     localeTag: String = "en",
+    isPro: Boolean = true,
+    savedCardCount: Int = 0,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 ) {
     ModalBottomSheet(
@@ -245,6 +248,23 @@ fun AddItemSheet(
                 .padding(horizontal = 12.dp)
                 .padding(top = 4.dp, bottom = 16.dp)
         ) {
+            if (!isPro && savedCardCount >= EntitlementPolicy.FREE_CARD_LIMIT) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                ) {
+                    Text(
+                        text = "${EntitlementPolicy.FREE_CARD_LIMIT}/${EntitlementPolicy.FREE_CARD_LIMIT} free cards used. " +
+                            "Saving a new card requires Kards Pro.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
             Button(
                 onClick = onScanDocument,
                 modifier = Modifier

@@ -62,9 +62,9 @@ fun documentHasBarcode(record: DocumentRecord): Boolean =
     !record.barcodePayload.isNullOrBlank()
 
 /**
- * Resolves the number to copy for a card tile. Prefers schema-declared primary fields and
- * well-known number keys, then falls back to the first non-blank stored field. Returns `null`
- * when the record has no usable value.
+ * Resolves the number to copy for a card tile. With a schema, prefers fields marked `quickCopy`
+ * and then `cardFaceSlot == "primary"`; without a schema, checks [PRIMARY_NUMBER_KEYS]. Returns
+ * `null` rather than guessing an unrelated field (such as CVV, PIN, or notes).
  */
 fun resolvePrimaryNumber(
     docType: ResolvedDocumentType?,
@@ -72,37 +72,46 @@ fun resolvePrimaryNumber(
     localeTag: String = "en"
 ): PrimaryNumber? {
     val declared = docType?.orderedFields().orEmpty()
+    if (declared.isNotEmpty()) {
+        return resolveDeclaredPrimaryNumber(declared, fields, localeTag)
+    }
 
-    PRIMARY_NUMBER_KEYS.firstNotNullOfOrNull { key ->
+    return PRIMARY_NUMBER_KEYS.firstNotNullOfOrNull { key ->
         val raw = fields[key]?.takeIf { it.isNotBlank() } ?: return@firstNotNullOfOrNull null
-        val definition = declared.firstOrNull { it.key == key }
-        val fullValue = definition?.let { resolveRevealValue(it, raw, fields) } ?: raw
         PrimaryNumber(
-            value = fullValue.trim(),
-            label = definition?.localizedLabel(localeTag) ?: formatFieldLabel(key),
-            sensitive = definition?.sensitive ?: isSensitiveExtraFieldKey(key)
+            value = raw.trim(),
+            label = formatFieldLabel(key),
+            sensitive = isSensitiveExtraFieldKey(key)
         )
+    }
+}
+
+/** Resolves the primary number from schema-declared fields: `quickCopy`, then `primary` slot. */
+private fun resolveDeclaredPrimaryNumber(
+    declared: List<com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition>,
+    fields: Map<String, String>,
+    localeTag: String
+): PrimaryNumber? {
+    declared.firstNotNullOfOrNull { definition ->
+        if (definition.quickCopy) primaryNumberFor(definition, fields, localeTag) else null
     }?.let { return it }
 
-    declared.asSequence()
-        .filter { it.cardFaceSlot == "primary" }
-        .mapNotNull { definition ->
-            val raw = fields[definition.key]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val fullValue = resolveRevealValue(definition, raw, fields) ?: raw
-            PrimaryNumber(
-                value = fullValue.trim(),
-                label = definition.localizedLabel(localeTag),
-                sensitive = definition.sensitive
-            )
-        }
-        .firstOrNull()
-        ?.let { return it }
+    return declared.firstNotNullOfOrNull { definition ->
+        if (definition.cardFaceSlot == "primary") primaryNumberFor(definition, fields, localeTag) else null
+    }
+}
 
-    val fallback = fields.entries.firstOrNull { (_, value) -> value.isNotBlank() } ?: return null
+private fun primaryNumberFor(
+    definition: com.impactflowlabs.cardkeeper.pack.DocumentFieldDefinition,
+    fields: Map<String, String>,
+    localeTag: String
+): PrimaryNumber? {
+    val raw = fields[definition.key]?.takeIf { it.isNotBlank() } ?: return null
+    val fullValue = resolveRevealValue(definition, raw, fields) ?: raw
     return PrimaryNumber(
-        value = fallback.value.trim(),
-        label = formatFieldLabel(fallback.key),
-        sensitive = isSensitiveExtraFieldKey(fallback.key)
+        value = fullValue.trim(),
+        label = definition.localizedLabel(localeTag),
+        sensitive = definition.sensitive
     )
 }
 

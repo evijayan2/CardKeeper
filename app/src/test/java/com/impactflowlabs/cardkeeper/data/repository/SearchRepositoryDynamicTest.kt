@@ -1,6 +1,7 @@
 package com.impactflowlabs.cardkeeper.data.repository
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.impactflowlabs.cardkeeper.SqlDelightDatabase
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
@@ -27,7 +28,8 @@ class SearchRepositoryDynamicTest {
         fieldsJson: String = "{}",
         folderName: String? = null,
         tagsJson: String? = null,
-        profileId: String = "self"
+        profileId: String = "self",
+        schemaSnapshotJson: String? = null
     ) = DocumentRecord(
         id = id,
         profileId = profileId,
@@ -38,6 +40,7 @@ class SearchRepositoryDynamicTest {
         fieldsJson = fieldsJson,
         folderName = folderName,
         tagsJson = tagsJson,
+        schemaSnapshotJson = schemaSnapshotJson,
         createdAt = 1L,
         updatedAt = 2L
     )
@@ -91,7 +94,8 @@ class SearchRepositoryDynamicTest {
             id = "migrated:aadhaar:4",
             title = "Asha",
             typeId = "in:aadhaar",
-            category = "identity"
+            category = "identity",
+            schemaSnapshotJson = """{"typeId":"aadhaar","category":"identity","displayName":"Aadhaar Card","searchAliases":["aadhar"]}"""
         )
         val globalEntry = record(
             id = "doc:ge-1",
@@ -152,6 +156,110 @@ class SearchRepositoryDynamicTest {
         assertThat(repo.search("golden").first()).isEmpty()
         assertThat(repo.search("aadhaar").first().map { it.recordId }).containsExactly("doc:in-1")
         assertThat(database.documentRecordQueries.countByPackId("us").executeAsOne()).isEqualTo(0L)
+    }
+
+    @Test
+    fun `search flow stays live across upserts and deletes`() = runTest {
+        val (_, recordRepository) = newDatabase()
+        val repo = SearchRepository(recordRepository)
+
+        repo.search("live").test {
+            assertThat(awaitItem()).isEmpty()
+            recordRepository.upsert(record(id = "doc:live", title = "Live Card"))
+            assertThat(awaitItem().map { it.recordId }).containsExactly("doc:live")
+            recordRepository.deleteById("doc:live")
+            assertThat(awaitItem()).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `declarative searchIssuer field is indexed and sensitive fields are not`() = runTest {
+        val schema = """{"typeId":"credit_card","category":"finance","displayName":"Credit Card","fields":[{"key":"issuer","label":"Issuer","searchIssuer":true},{"key":"secret","label":"Secret","sensitive":true,"searchIssuer":true}]}"""
+        val repo = SearchRepository(newDatabase().second.apply {
+            upsert(record(
+                id = "doc:bank",
+                title = "Travel Card",
+                fieldsJson = """{"issuer":"Chase","secret":"TOPSECRET"}""",
+                schemaSnapshotJson = schema
+            ))
+        })
+
+        assertThat(repo.search("chase").first().map { it.recordId }).containsExactly("doc:bank")
+        assertThat(repo.search("TOPSECRET").first()).isEmpty()
+    }
+
+    @Test
+    fun `profileId self is not indexed into profileName before Wave 3_1`() = runTest {
+        val repo = SearchRepository(newDatabase().second.apply {
+            upsert(record(id = "doc:self-test", title = "Travel Card", profileId = "self"))
+        })
+
+        assertThat(repo.search("self").first()).isEmpty()
+    }
+
+    @Test
+    fun `search preserves FTS relevance order instead of sorting strictly by title`() = runTest {
+        val recordRepository = newDatabase().second.apply {
+            upsert(record(id = "doc:alpha", title = "Alpha Card", tagsJson = """["travel"]"""))
+            upsert(record(id = "doc:zeta", title = "Zeta Travel Travel", tagsJson = """["other"]"""))
+        }
+        val repo = SearchRepository(recordRepository)
+
+        assertThat(repo.search("travel").first().map { it.recordId })
+            .containsExactly("doc:zeta", "doc:alpha")
+            .inOrder()
+    }
+
+    @Test
+    fun `searchIssuer falls through to second declared field when first is blank and matches SQL`() = runTest {
+        val schema = """{"typeId":"custom_card","category":"finance","displayName":"Custom Card","fields":[{"key":"primary_bank","label":"Primary","searchIssuer":true},{"key":"secondary_bank","label":"Secondary","searchIssuer":true},{"key":"secret","label":"Secret","sensitive":true,"searchIssuer":true}]}"""
+        val doc = record(
+            id = "doc:parity",
+            title = "Parity Card",
+            fieldsJson = """{"primary_bank":"   ","secondary_bank":"Wells Fargo","secret":"TOPSECRET"}""",
+            schemaSnapshotJson = schema
+        )
+
+        // Kotlin indexing path
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        SqlDelightDatabase.Schema.create(driver)
+        val database = SqlDelightDatabase(driver)
+        val recordRepo = DocumentRecordRepository(database.documentRecordQueries, driver)
+        val searchRepo = SearchRepository(recordRepo)
+        recordRepo.upsert(doc)
+
+        assertThat(searchRepo.search("wells").first().map { it.recordId }).containsExactly("doc:parity")
+        assertThat(searchRepo.search("TOPSECRET").first()).isEmpty()
+
+        // SQL migration 37 path must agree with Kotlin indexing
+        SqlDelightDatabase.Schema.migrate(driver, 37, 38)
+        assertThat(searchRepo.search("wells").first().map { it.recordId }).containsExactly("doc:parity")
+        assertThat(searchRepo.search("TOPSECRET").first()).isEmpty()
+    }
+
+    @Test
+    fun `upsert succeeds when FTS table is missing and reports step status only`() {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        SqlDelightDatabase.Schema.create(driver)
+        driver.execute(null, "DROP TABLE document_search_fts", 0)
+        val database = SqlDelightDatabase(driver)
+        val statuses = mutableListOf<Pair<String, Boolean>>()
+        val recordRepo = DocumentRecordRepository(
+            queries = database.documentRecordQueries,
+            driver = driver,
+            onSearchIndexStatus = { step, ok -> statuses.add(step to ok) }
+        )
+
+        val saved = record(
+            id = "doc:safe-save",
+            title = "Must Save",
+            fieldsJson = """{"card_number":"4111111111111111"}"""
+        )
+        recordRepo.upsert(saved)
+
+        assertThat(recordRepo.getById("doc:safe-save")?.displayTitle).isEqualTo("Must Save")
+        assertThat(statuses).containsExactly("fts_index_upsert" to false)
     }
 
     @Test

@@ -1,0 +1,53 @@
+-- Rebuild the zero-PII FTS5 index so devices upgraded from v37 (original 36.sqm)
+-- drop stale profileId/legacy/raw-tags rows and gain searchAliases and declarative searchIssuer.
+DROP TABLE IF EXISTS document_search_fts;
+
+CREATE VIRTUAL TABLE document_search_fts USING fts5(
+    documentId UNINDEXED,
+    displayTitle,
+    issuer,
+    category,
+    profileName,
+    folderName,
+    tags,
+    typeText,
+    tokenize = 'unicode61'
+);
+
+INSERT INTO document_search_fts(documentId, displayTitle, issuer, category, profileName, folderName, tags, typeText)
+SELECT
+    id,
+    displayTitle,
+    CASE WHEN json_valid(fieldsJson) THEN COALESCE(
+        CASE WHEN json_valid(schemaSnapshotJson) AND json_type(schemaSnapshotJson, '$.fields') = 'array' THEN (
+            SELECT NULLIF(trim(json_extract(fieldsJson, '$."' || replace(json_extract(f.value, '$.key'), '"', '""') || '"')), '')
+            FROM json_each(schemaSnapshotJson, '$.fields') AS f
+            WHERE f.type = 'object'
+              AND json_extract(f.value, '$.searchIssuer') = 1
+              AND COALESCE(json_extract(f.value, '$.sensitive'), 0) = 0
+              AND json_type(f.value, '$.key') = 'text'
+              AND NULLIF(trim(json_extract(fieldsJson, '$."' || replace(json_extract(f.value, '$.key'), '"', '""') || '"')), '') IS NOT NULL
+            LIMIT 1
+        ) END,
+        NULLIF(trim(json_extract(fieldsJson, '$.issuer')), ''),
+        NULLIF(trim(json_extract(fieldsJson, '$.bank_name')), ''),
+        NULLIF(trim(json_extract(fieldsJson, '$.provider_name')), ''),
+        NULLIF(trim(json_extract(fieldsJson, '$.institution_name')), ''),
+        ''
+    ) ELSE '' END,
+    category,
+    '',
+    COALESCE(folderName, ''),
+    CASE WHEN json_valid(tagsJson) AND json_type(tagsJson) = 'array' THEN COALESCE((
+        SELECT group_concat(trim(value), ' ')
+        FROM json_each(tagsJson)
+        WHERE type = 'text' AND trim(value) <> ''
+    ), '') ELSE COALESCE(tagsJson, '') END,
+    lower(replace(replace(qualifiedTypeId, ':', ' '), '_', ' '))
+        || CASE WHEN json_valid(schemaSnapshotJson) AND json_type(schemaSnapshotJson, '$.searchAliases') = 'array' THEN COALESCE((
+            SELECT ' ' || lower(group_concat(trim(value), ' '))
+            FROM json_each(schemaSnapshotJson, '$.searchAliases')
+            WHERE type = 'text' AND trim(value) <> ''
+        ), '') ELSE '' END
+FROM document_records
+WHERE id NOT LIKE 'legacy:%';

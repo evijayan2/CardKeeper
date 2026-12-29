@@ -46,6 +46,34 @@ class EmvCardParserTest {
     }
 
     @Test
+    fun parsePdolAndBuildPdolDataStayWithinGpoBounds() {
+        val pdol = ByteArray(3000) { 0x9F.toByte() }.also { bytes ->
+            for (i in 0 until bytes.size step 3) {
+                bytes[i] = 0x9F.toByte()
+                if (i + 1 < bytes.size) bytes[i + 1] = 0x66
+                if (i + 2 < bytes.size) bytes[i + 2] = 4
+            }
+        }
+        val entries = EmvTlvParser.parsePdol(pdol)
+        assertTrue(entries.size <= 64)
+        assertTrue(entries.sumOf { it.length } <= EmvTlvParser.MAX_PDOL_DATA_LENGTH)
+
+        val hugeEntries = List(20) { EmvDolEntry("9F66", 64) }
+        val built = EmvTlvParser.buildPdolData(hugeEntries, byteArrayOf(1, 2, 3, 4))
+        assertEquals(EmvTlvParser.MAX_PDOL_DATA_LENGTH, built.size)
+    }
+
+    @Test
+    fun parsePdolBreaksOnFirstOverflowSoLaterSmallEntryIsNotAppended() {
+        // 4 entries of 60 bytes = 240 bytes; next entry of 20 bytes overflows 252; trailing 4-byte entry must NOT be parsed.
+        val hex = "9F663C".repeat(4) + "9F0214" + "9F3704"
+        val entries = EmvTlvParser.parsePdol(EmvTlvParser.hexToBytes(hex)!!)
+        assertEquals(4, entries.size)
+        assertEquals(240, entries.sumOf { it.length })
+        assertTrue(entries.none { it.tag == "9F37" })
+    }
+
+    @Test
     fun parseAflFiltersInvalidEntriesAndCapsRange() {
         // Entry 1: SFI 1 (0x08), records 1..2, 0 offline
         // Entry 2: Invalid SFI 0 (0x00)

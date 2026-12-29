@@ -5,7 +5,10 @@ import com.google.common.truth.Truth.assertThat
 import com.impactflowlabs.cardkeeper.monetization.KARDS_PRO_SKU
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlin.coroutines.ContinuationInterceptor
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -55,7 +58,8 @@ class BillingRepositoryTest {
         keyProvider = keyProvider,
         now = { clock },
         scope = this,
-        json = json
+        json = json,
+        ioDispatcher = coroutineContext[ContinuationInterceptor] as CoroutineDispatcher
     )
 
     @Test
@@ -154,6 +158,7 @@ class BillingRepositoryTest {
         assertThat(repo.state.value.isPro).isFalse()
         assertThat(repo.state.value.isPending).isTrue()
         assertThat(repo.state.value.canBuy).isFalse()
+        assertThat(repo.state.value.message).isEqualTo(BillingRepository.PENDING_PURCHASE_MESSAGE)
         assertThat(gateway.acknowledgedTokens).isEmpty()
         val pendingCache = EntitlementCacheCodec.decode(store.blob!!, cacheKey, json)!!
         assertThat(pendingCache.entitlement).isNull()
@@ -390,6 +395,12 @@ class BillingRepositoryTest {
         assertThat(repo.state.value.storeAvailable).isTrue()
         assertThat(repo.state.value.canBuy).isFalse()
         assertThat(repo.state.value.priceText).isNull()
+
+        // Product details failure must not throttle an immediate retry.
+        gateway.productResult = BillingGatewayResult.Success(BillingProduct(KARDS_PRO_SKU, "$4.99"))
+        repo.reconcile()
+        assertThat(repo.state.value.canBuy).isTrue()
+        assertThat(repo.state.value.priceText).isEqualTo("$4.99")
     }
 
     @Test
@@ -490,8 +501,9 @@ class BillingRepositoryTest {
         gateway.launchResult = BillingGatewayResult.Success(Unit)
         repo.startPurchase(activity)
         assertThat(gateway.launchCalls).isEqualTo(2)
-        assertThat(repo.state.value.isBusy).isFalse()
-        assertThat(repo.state.value.canBuy).isTrue()
+        // Busy stays true until the Play purchase callback closes the sheet.
+        assertThat(repo.state.value.isBusy).isTrue()
+        assertThat(repo.state.value.canBuy).isFalse()
 
         gateway.onPurchasesUpdated?.invoke(
             BillingGatewayResult.Failure(BillingFailureReason.USER_CANCELED)
@@ -499,7 +511,69 @@ class BillingRepositoryTest {
         advanceUntilIdle()
         assertThat(repo.state.value.message).isEqualTo("Purchase canceled.")
         assertThat(repo.state.value.isPro).isFalse()
+        assertThat(repo.state.value.isBusy).isFalse()
         assertThat(repo.state.value.canBuy).isTrue()
+    }
+
+    @Test
+    fun `cache persist failure is reported and keeps verified Pro in memory`() = runTest {
+        val gateway = FakeBillingGateway().apply {
+            purchasesResult = BillingGatewayResult.Success(
+                listOf(purchase(acknowledged = true))
+            )
+        }
+        val store = FakeCacheStore().apply { failWrites = true }
+        val repo = newRepository(gateway, store)
+
+        repo.reconcile()
+
+        assertThat(repo.state.value.isPro).isTrue()
+        assertThat(repo.state.value.message)
+            .isEqualTo(BillingRepository.PERSIST_FAILED_MESSAGE)
+        assertThat(store.blob).isNull()
+    }
+
+    @Test
+    fun `cache store read and write run on the injected io dispatcher`() = runTest {
+        val threads = mutableListOf<String>()
+        val store = object : EntitlementCacheStore {
+            override fun read(): String? {
+                threads += Thread.currentThread().name
+                return null
+            }
+
+            override fun write(blob: String): Boolean {
+                threads += Thread.currentThread().name
+                return true
+            }
+
+            override fun delete() = Unit
+        }
+        val ioDispatcher = java.util.concurrent.Executors
+            .newSingleThreadExecutor { runnable -> Thread(runnable, "billing-io") }
+            .asCoroutineDispatcher()
+        try {
+            val gateway = FakeBillingGateway().apply {
+                purchasesResult = BillingGatewayResult.Success(
+                    listOf(purchase(acknowledged = true))
+                )
+            }
+            val repo = BillingRepository(
+                gateway = gateway,
+                cacheStore = store,
+                keyProvider = { cacheKey.copyOf() },
+                now = { clock },
+                scope = this,
+                json = json,
+                ioDispatcher = ioDispatcher
+            )
+
+            repo.reconcile()
+        } finally {
+            ioDispatcher.close()
+        }
+        assertThat(threads).isNotEmpty()
+        assertThat(threads).containsExactlyElementsIn(threads.map { "billing-io" })
     }
 
     @Test
@@ -546,6 +620,44 @@ class BillingRepositoryTest {
         assertThat(state.message).isEqualTo("Kards Pro unlocked.")
         assertThat(gateway.acknowledgedTokens).isEmpty()
         assertThat(gateway.queryPurchasesCalls).isEqualTo(2)
+    }
+
+    @Test
+    fun `reconcile clears stuck busy state when purchase callback never arrives`() = runTest {
+        val gateway = FakeBillingGateway()
+        val repo = newRepository(gateway, FakeCacheStore())
+        repo.reconcile()
+        val activity = mockk<Activity>(relaxed = true)
+
+        gateway.launchResult = BillingGatewayResult.Success(Unit)
+        repo.startPurchase(activity)
+        assertThat(repo.state.value.isBusy).isTrue()
+        assertThat(repo.state.value.canBuy).isFalse()
+
+        // Callback never arrives; user returns and reconcile() runs even inside the throttle window.
+        clock += 200L
+        repo.reconcile()
+
+        assertThat(repo.state.value.isBusy).isFalse()
+        assertThat(repo.state.value.canBuy).isTrue()
+        assertThat(gateway.queryPurchasesCalls).isEqualTo(2)
+    }
+
+    @Test
+    fun `start purchase clears stuck busy state after timeout when callback never arrives`() = runTest {
+        val gateway = FakeBillingGateway()
+        val repo = newRepository(gateway, FakeCacheStore())
+        repo.reconcile()
+        val activity = mockk<Activity>(relaxed = true)
+
+        gateway.launchResult = BillingGatewayResult.Success(Unit)
+        repo.startPurchase(activity)
+        assertThat(repo.state.value.isBusy).isTrue()
+
+        clock += BillingRepository.PURCHASE_BUSY_TIMEOUT_MS
+        repo.startPurchase(activity)
+
+        assertThat(gateway.launchCalls).isEqualTo(2)
     }
 
     @Test

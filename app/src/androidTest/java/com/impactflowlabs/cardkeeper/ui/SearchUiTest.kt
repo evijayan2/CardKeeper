@@ -59,6 +59,7 @@ class SearchUiTest {
                 category = "identity",
                 displayTitle = "Aadhaar Card",
                 fieldsJson = """{"aadhaar_number":"999988887777"}""",
+                schemaSnapshotJson = """{"typeId":"aadhaar","category":"identity","displayName":"Aadhaar Card","searchAliases":["aadhar"]}""",
                 createdAt = 2L,
                 updatedAt = 2L
             )

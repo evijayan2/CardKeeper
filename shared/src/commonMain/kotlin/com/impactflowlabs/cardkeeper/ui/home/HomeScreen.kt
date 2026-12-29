@@ -4,10 +4,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Add
@@ -28,6 +31,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -42,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
@@ -49,12 +54,45 @@ import com.impactflowlabs.cardkeeper.ui.common.AddItemSheet
 import com.impactflowlabs.cardkeeper.ui.common.EmptyTabState
 import com.impactflowlabs.cardkeeper.ui.common.ExpiringSoonBanner
 import com.impactflowlabs.cardkeeper.ui.viewmodel.HomeViewModel
-import com.impactflowlabs.cardkeeper.ui.viewmodel.PIN_LIMIT_MESSAGE
+import com.impactflowlabs.cardkeeper.ui.viewmodel.pinLimitMessage
 import kards.shared.generated.resources.Res
 import kards.shared.generated.resources.ic_app_logo_1
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.painterResource
+
+/** App bar title showing the Kards wordmark and a subtle small "Pro" label when Pro is active. */
+@Composable
+fun KardsAppTitle(isPro: Boolean, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(
+            painter = painterResource(Res.drawable.ic_app_logo_1),
+            contentDescription = "Kards logo",
+            modifier = Modifier.size(32.dp).padding(end = 8.dp)
+        )
+        Text("Kards")
+        if (isPro) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Text(
+                    text = "Pro",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,6 +111,7 @@ fun HomeScreen(
     packCountriesByPackId: Map<String, String> = emptyMap(),
     packDocumentTypes: List<ResolvedDocumentType> = emptyList(),
     localeTag: String = "en",
+    isPro: Boolean = false,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val homeState by viewModel.uiState.collectAsState()
@@ -89,6 +128,12 @@ fun HomeScreen(
     var collapsedGroupKeys by rememberSaveable { mutableStateOf(listOf<String>()) }
     var showAddSheet by remember { mutableStateOf(false) }
     var quickActionsRecordId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(viewModel, snackbarHostState) {
+        viewModel.pinErrors.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(initialTab) {
@@ -150,16 +195,7 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(Res.drawable.ic_app_logo_1),
-                            contentDescription = "Kards logo",
-                            modifier = Modifier.size(32.dp).padding(end = 8.dp)
-                        )
-                        Text("Kards")
-                    }
-                },
+                title = { KardsAppTitle(isPro = isPro) },
                 actions = {
                     IconButton(onClick = navigateToSearch) {
                         Icon(Icons.Filled.Search, contentDescription = "Search")
@@ -364,10 +400,10 @@ fun HomeScreen(
                 navigateToDocumentExport(quickActionsRecord.id)
             },
             onTogglePin = {
-                val pinned = viewModel.togglePin(quickActionsRecord)
+                val pinned = viewModel.togglePin(quickActionsRecord, isPro = isPro)
                 quickActionsRecordId = null
                 if (!pinned) {
-                    scope.launch { snackbarHostState.showSnackbar(PIN_LIMIT_MESSAGE) }
+                    scope.launch { snackbarHostState.showSnackbar(pinLimitMessage(isPro)) }
                 }
             },
             onDismiss = { quickActionsRecordId = null }
@@ -387,7 +423,9 @@ fun HomeScreen(
             },
             enabledPackIds = enabledPackIds,
             packDocumentTypes = packDocumentTypes,
-            localeTag = localeTag
+            localeTag = localeTag,
+            isPro = isPro,
+            savedCardCount = dynamicDocuments.size
         )
     }
 }
