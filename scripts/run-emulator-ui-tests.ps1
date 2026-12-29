@@ -278,6 +278,107 @@ function Install-Apk([string]$ApkPath) {
     }
 }
 
+function Show-TestSummary([string]$CleanText) {
+    $results = New-Object System.Collections.Generic.List[object]
+    $current = @{}
+    $inStack = $false
+    $stackLines = New-Object System.Collections.Generic.List[string]
+
+    foreach ($line in ($CleanText -split "`n")) {
+        if ($line -match '^INSTRUMENTATION_STATUS:\s*(\w+)=(.*)$') {
+            $key = $Matches[1]
+            $val = $Matches[2]
+            if ($key -eq 'stack') {
+                $inStack = $true
+                $stackLines.Clear()
+                $stackLines.Add($val)
+            } else {
+                $inStack = $false
+                $current[$key] = $val
+            }
+        } elseif ($line -match '^INSTRUMENTATION_STATUS_CODE:\s*(-?\d+)$') {
+            $inStack = $false
+            $code = [int]$Matches[1]
+            $className = if ($current.ContainsKey('class')) { $current['class'] } else { '' }
+            $testName = if ($current.ContainsKey('test')) { $current['test'] } else { '' }
+            if ($code -ne 1 -and $className -and $testName) {
+                $outcome = switch ($code) {
+                    0  { 'PASS' }
+                    -3 { 'SKIP' }
+                    -4 { 'SKIP' }
+                    default { 'FAIL' }
+                }
+                $firstError = ($stackLines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -First 2) -join ' | '
+                $results.Add([pscustomobject]@{
+                    Class   = $className
+                    Short   = ($className -split '\.')[-1]
+                    Test    = $testName
+                    Outcome = $outcome
+                    Error   = $firstError
+                })
+            }
+            $current = @{}
+            $stackLines.Clear()
+        } elseif ($inStack) {
+            $stackLines.Add($line)
+        }
+    }
+
+    if ($results.Count -eq 0) {
+        return
+    }
+
+    Write-Step 'UI Test Summary'
+    $rows = @()
+    foreach ($group in ($results | Group-Object -Property Class)) {
+        $total = $group.Count
+        $passed = @($group.Group | Where-Object { $_.Outcome -eq 'PASS' }).Count
+        $failed = @($group.Group | Where-Object { $_.Outcome -eq 'FAIL' }).Count
+        $skipped = @($group.Group | Where-Object { $_.Outcome -eq 'SKIP' }).Count
+        $status = if ($failed -gt 0) { 'FAIL' } elseif ($skipped -eq $total) { 'SKIP' } else { 'PASS' }
+        $rows += [pscustomobject]@{
+            Class   = ($group.Name -split '\.')[-1]
+            Total   = $total
+            Passed  = $passed
+            Failed  = $failed
+            Skipped = $skipped
+            Status  = $status
+        }
+    }
+
+    $totalAll = $results.Count
+    $passedAll = @($results | Where-Object { $_.Outcome -eq 'PASS' }).Count
+    $failedAll = @($results | Where-Object { $_.Outcome -eq 'FAIL' }).Count
+    $skippedAll = @($results | Where-Object { $_.Outcome -eq 'SKIP' }).Count
+    $rows += [pscustomobject]@{
+        Class   = 'TOTAL'
+        Total   = $totalAll
+        Passed  = $passedAll
+        Failed  = $failedAll
+        Skipped = $skippedAll
+        Status  = if ($failedAll -gt 0) { 'FAIL' } else { 'PASS' }
+    }
+
+    $rows | Format-Table -AutoSize | Out-String | ForEach-Object { Write-Host $_.TrimEnd() }
+
+    $durationMatch = [regex]::Match($CleanText, '(?m)^Time:\s*([0-9.]+)')
+    if ($durationMatch.Success) {
+        Write-Host "Elapsed: $($durationMatch.Groups[1].Value)s"
+    }
+
+    $failures = @($results | Where-Object { $_.Outcome -eq 'FAIL' })
+    if ($failures.Count -gt 0) {
+        Write-Step "Failed Tests ($($failures.Count))"
+        $failures | ForEach-Object {
+            [pscustomobject]@{
+                Class = $_.Short
+                Test  = $_.Test
+                Error = if ($_.Error.Length -gt 120) { $_.Error.Substring(0, 120) + '...' } else { $_.Error }
+            }
+        } | Format-Table -AutoSize -Wrap | Out-String | ForEach-Object { Write-Host $_.TrimEnd() }
+    }
+}
+
 function Invoke-UiTests {
     Write-Step "Running UI tests on $($script:TargetSerial) (tests reset vault state)..."
     if (-not [string]::IsNullOrWhiteSpace($LogcatPattern)) {
@@ -296,6 +397,8 @@ function Invoke-UiTests {
             Select-String -Pattern $LogcatPattern |
             ForEach-Object { Write-Host $_.Line }
     }
+
+    Show-TestSummary $cleanText
 
     if ($status -ne 0) {
         Fail "Instrumentation command failed with exit code $status."
