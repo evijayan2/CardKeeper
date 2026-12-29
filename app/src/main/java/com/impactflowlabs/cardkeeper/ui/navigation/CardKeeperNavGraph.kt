@@ -60,6 +60,9 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         factory = com.impactflowlabs.cardkeeper.ui.viewmodel.AppViewModelProvider.Factory
                     )
                 val context = LocalContext.current
+                val isPro by remember(context) {
+                    (context.applicationContext as CardKeeperApplication).container.billingRepository.isPro
+                }.collectAsState()
                 val enabledPackIds = com.impactflowlabs.cardkeeper.pack.rememberEnabledRegionPackIds(context)
                 val packCountriesByPackId = com.impactflowlabs.cardkeeper.pack.rememberPackCountriesByPackId(context)
                 val packDocumentTypes = com.impactflowlabs.cardkeeper.pack.rememberBundledPackDocumentTypes(context, enabledPackIds)
@@ -151,6 +154,7 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                         packCountriesByPackId = packCountriesByPackId,
                         packDocumentTypes = packDocumentTypes,
                         localeTag = localeTag,
+                        isPro = isPro,
                         snackbarHostState = snackbarHostState
                     )
                 }
