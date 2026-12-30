@@ -3,6 +3,8 @@ package com.impactflowlabs.cardkeeper
 
 import android.Manifest
 import android.app.AlertDialog
+import android.app.KeyguardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -59,6 +61,22 @@ class AuthActivity : FragmentActivity() {
             // Proceed to main regardless of whether permissions were granted or denied
             proceedToMain()
         }
+
+    private val keyguardLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            if (shouldPersistInitialPack) {
+                SharedPrefsRegionPackPreferences(applicationContext)
+                    .applyInitialRegionSelection(pendingInitialPackId)
+                shouldPersistInitialPack = false
+                pendingInitialPackId = null
+            }
+            checkPermissionsAndProceed()
+        } else {
+            finish()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -202,26 +220,50 @@ class AuthActivity : FragmentActivity() {
                 biometricPrompt.authenticate(promptInfo)
             }
             BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> {
-                 Toast.makeText(this, "No biometric features available", Toast.LENGTH_LONG).show()
-                 // If no hardware, we MUST fall back to Device Credential (PIN/Pattern) check
-                 // However, canAuthenticate(BIOMETRIC_STRONG or DEVICE_CREDENTIAL) returns ERROR_NO_HARDWARE 
-                 // effectively only if NEITHER is available or supported correctly in this combo check? 
-                 // Actually, if DEVICE_CREDENTIAL is allowed, it should return SUCCESS if PIN is set.
-                 // If it returns NO_HARDWARE, it might mean the device has no biometrics AND maybe no PIN capability?
-                 // Safer to fail here for this strict security app.
-                 showSecurityRequiredDialog()
+                 // Device has no biometric hardware (no fingerprint sensor)
+                 // On API < 30, fall back to device credential (PIN/pattern) if available
+                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                     showDeviceCredentialFallback()
+                 } else {
+                     Toast.makeText(this, "No biometric features available", Toast.LENGTH_LONG).show()
+                     showSecurityRequiredDialog()
+                 }
             }
             BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> {
                 Toast.makeText(this, "Biometric features are currently unavailable.", Toast.LENGTH_SHORT).show()
                 finish()
             }
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
-                // Prompts the user to create credentials that your app accepts.
-                showSecurityRequiredDialog()
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                    showDeviceCredentialFallback()
+                } else {
+                    // Prompts the user to create credentials that your app accepts.
+                    showSecurityRequiredDialog()
+                }
             }
             else -> {
                 unlockAndProceed()
             }
+        }
+    }
+
+    /** Shows the system Device Credential dialog (PIN/pattern/password) for API < 30. */
+    private fun showDeviceCredentialFallback() {
+        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        if (!keyguardManager.isDeviceSecure) {
+            // Device has no PIN/pattern/password set — user must set one in Android Settings
+            showSecurityRequiredDialog()
+            return
+        }
+        val intent = keyguardManager.createConfirmDeviceCredentialIntent(
+            "Authenticate to access your Kards vault",
+            "Please enter your PIN, pattern, or password to continue."
+        )
+        if (intent != null) {
+            keyguardLauncher.launch(intent)
+        } else {
+            // Fallback if intent couldn't be created
+            showSecurityRequiredDialog()
         }
     }
 
