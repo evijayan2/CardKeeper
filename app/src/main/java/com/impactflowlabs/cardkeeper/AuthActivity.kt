@@ -103,10 +103,12 @@ class AuthActivity : FragmentActivity() {
                 }
             })
 
+        val allowedAuthenticators = allowedAuthenticators()
+
         promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Biometric login for Kards")
             .setSubtitle("Log in using your biometric credential")
-            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+            .setAllowedAuthenticators(allowedAuthenticators)
             .build()
 
 
@@ -188,8 +190,9 @@ class AuthActivity : FragmentActivity() {
     }
 
     private fun checkAndAuthenticate() {
+        val allowedAuthenticators = allowedAuthenticators()
         val biometricManager = BiometricManager.from(this)
-        when (biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)) {
+        when (biometricManager.canAuthenticate(allowedAuthenticators)) {
             BiometricManager.BIOMETRIC_SUCCESS -> {
                 biometricPrompt.authenticate(promptInfo)
             }
@@ -214,6 +217,17 @@ class AuthActivity : FragmentActivity() {
             else -> {
                 unlockAndProceed()
             }
+        }
+    }
+
+    private fun allowedAuthenticators(): Int {
+        // DEVICE_CREDENTIAL (PIN/pattern/password) combined with BIOMETRIC_STRONG is only supported on API 30+.
+        // On API 29 and below, fall back to biometrics only; PIN-only devices will fail canAuthenticate
+        // and be routed to the device-security-setup dialog (matching existing behavior).
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        } else {
+            BiometricManager.Authenticators.BIOMETRIC_STRONG
         }
     }
 
