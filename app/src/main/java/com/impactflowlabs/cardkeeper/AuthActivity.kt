@@ -105,11 +105,16 @@ class AuthActivity : FragmentActivity() {
 
         val allowedAuthenticators = allowedAuthenticators()
 
-        promptInfo = BiometricPrompt.PromptInfo.Builder()
+        val promptBuilder = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Biometric login for Kards")
             .setSubtitle("Log in using your biometric credential")
             .setAllowedAuthenticators(allowedAuthenticators)
-            .build()
+
+        if ((allowedAuthenticators and BiometricManager.Authenticators.DEVICE_CREDENTIAL) == 0) {
+            promptBuilder.setNegativeButtonText("Cancel")
+        }
+
+        promptInfo = promptBuilder.build()
 
 
         val regionPrefs = SharedPrefsRegionPackPreferences(this)
