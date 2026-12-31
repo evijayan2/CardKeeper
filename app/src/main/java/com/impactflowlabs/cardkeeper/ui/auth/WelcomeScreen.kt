@@ -20,7 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -130,6 +130,8 @@ fun WelcomeScreen(
             }
 
             if (!suggestedPackLabel.isNullOrBlank()) {
+                // Drop the trailing " Pack" so the title does not repeat "Region Pack".
+                val packBaseName = suggestedPackLabel.orEmpty().removeSuffix(" Pack").trim()
                 Spacer(modifier = Modifier.height(16.dp))
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -151,7 +153,7 @@ fun WelcomeScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = stringResource(R.string.ui_enable_pack_title, suggestedPackLabel.orEmpty()),
+                                text = stringResource(R.string.ui_enable_pack_title, packBaseName),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -161,6 +163,12 @@ fun WelcomeScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        // Visual selection state; the whole row handles the toggle click.
+                        Checkbox(
+                            checked = suggestedPackSelected,
+                            onCheckedChange = null,
+                            enabled = onSuggestedPackToggle != null
+                        )
                     }
                 }
             }

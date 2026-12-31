@@ -190,6 +190,14 @@ internal fun rememberDynamicDocumentCapture(
         }
     }
 
+    // The scanner launcher unregisters when this composable leaves composition. Play Services
+    // callbacks can arrive after that, so track registration and fall back to the in-app camera.
+    var isScannerLauncherActive by remember { mutableStateOf(false) }
+    DisposableEffect(scannerLauncher) {
+        isScannerLauncherActive = true
+        onDispose { isScannerLauncherActive = false }
+    }
+
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
@@ -240,7 +248,13 @@ internal fun rememberDynamicDocumentCapture(
                 scanner.getStartScanIntent(activity)
                     .addOnSuccessListener { intentSender ->
                         (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
-                        scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+                        if (!isScannerLauncherActive) {
+                            state.showDocumentCamera = true
+                            return@addOnSuccessListener
+                        }
+                        runCatching {
+                            scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+                        }.onFailure { state.showDocumentCamera = true }
                     }
                     .addOnFailureListener { state.showDocumentCamera = true }
             }.onFailure { state.showDocumentCamera = true }
@@ -252,6 +266,9 @@ internal fun rememberDynamicDocumentCapture(
             startScanner()
         } else {
             pendingScanAction = startScanner
+            // The system permission dialog is an external screen: skip auto-lock once so
+            // granting camera access does not lock or close this route before the scan starts.
+            (context.applicationContext as? CardKeeperApplication)?.isExternalActionActive = true
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }

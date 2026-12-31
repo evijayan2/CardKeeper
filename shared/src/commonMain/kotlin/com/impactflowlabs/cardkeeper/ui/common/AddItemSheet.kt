@@ -230,6 +230,7 @@ fun AddItemSheet(
     localeTag: String = "en",
     isPro: Boolean = true,
     savedCardCount: Int = 0,
+    initialGroupTitle: String? = null,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 ) {
     ModalBottomSheet(
@@ -248,7 +249,10 @@ fun AddItemSheet(
         var selectedPackId by rememberSaveable(initialPackId) { mutableStateOf(initialPackId) }
         // Search clears on every open so a previous query never re-triggers auto-selection.
         var searchQuery by remember { mutableStateOf("") }
-        var expandedGroup by remember { mutableStateOf<String?>("Finance") }
+        // Open the group that matches the active Home tab (defaults to Finance).
+        var expandedGroup by remember(initialGroupTitle) {
+            mutableStateOf<String?>(initialGroupTitle ?: "Finance")
+        }
         // Searching ignores the region filter so every enabled pack is reachable.
         val allGroups = remember(enabledPackIds, packDocumentTypes, localeTag, selectedPackId, searchQuery) {
             val packId = if (searchQuery.isBlank()) selectedPackId else null

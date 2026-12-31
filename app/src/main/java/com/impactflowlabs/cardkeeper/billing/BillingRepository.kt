@@ -216,7 +216,8 @@ class BillingRepository(
             }
             storeAvailable = true
             buyReady = false
-            if (!userInitiated) message = null
+            // A silent reconcile must not wipe a purchase error message. It runs on resume
+            // right after the Play sheet closes, so clearing here hides a declined payment.
             val purchases = (purchasesResult as BillingGatewayResult.Success).value
 
             val purchase = purchases.firstOrNull { KARDS_PRO_SKU in it.products }

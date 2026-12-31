@@ -463,7 +463,13 @@ fun HomeScreen(
             packDocumentTypes = packDocumentTypes,
             localeTag = activeLocaleTag,
             isPro = isPro,
-            savedCardCount = dynamicDocuments.size
+            savedCardCount = dynamicDocuments.size,
+            initialGroupTitle = when (selectedTab) {
+                0 -> "Finance"
+                1 -> "Identity"
+                2 -> "Travel"
+                else -> "Gift & Rewards"
+            }
         )
     }
 }
