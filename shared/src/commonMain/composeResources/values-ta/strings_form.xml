@@ -10,7 +10,7 @@
     <string name="form_back_cd">பின்பக்கம்</string>
     <string name="form_copy">நகலெடு</string>
     <string name="form_clear_search">தேடலை அழி</string>
-    <string name="form_no_documents_match">\"%1$s\" உடன் பொருந்தும் ஆவணங்கள் இல்லை</string>
+    <string name="form_no_documents_match">"%1$s" உடன் பொருந்தும் ஆவணங்கள் இல்லை</string>
     <string name="form_free_limit_banner">%1$d/%2$d இலவச அட்டைகள் பயன்படுத்தப்பட்டுள்ளன. புதிய அட்டையைச் சேமிக்க Kards Pro தேவை.</string>
     <string name="form_group_finance">நிதி</string>
     <string name="form_group_identity">அடையாளம்</string>

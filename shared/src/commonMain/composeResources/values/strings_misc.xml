@@ -6,7 +6,7 @@
     <string name="misc_back">Back</string>
     <string name="misc_filtering_by">Filtering by %1$s — enter at least 2 characters to search</string>
     <string name="misc_enter_two_chars">Enter at least 2 characters or choose a category</string>
-    <string name="misc_no_results">No cards or documents match \'%1$s\'.</string>
+    <string name="misc_no_results">No cards or documents match '%1$s'.</string>
     <string name="misc_category_finance">Finance</string>
     <string name="misc_category_identity">Identity</string>
     <string name="misc_category_travel">Travel</string>

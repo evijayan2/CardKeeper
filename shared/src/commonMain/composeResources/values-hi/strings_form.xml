@@ -10,7 +10,7 @@
     <string name="form_back_cd">पीछे</string>
     <string name="form_copy">कॉपी करें</string>
     <string name="form_clear_search">खोज साफ़ करें</string>
-    <string name="form_no_documents_match">\"%1$s\" से कोई दस्तावेज़ मेल नहीं खाता</string>
+    <string name="form_no_documents_match">"%1$s" से कोई दस्तावेज़ मेल नहीं खाता</string>
     <string name="form_free_limit_banner">%1$d/%2$d मुफ्त कार्ड उपयोग किए गए। नया कार्ड सहेजने के लिए Kards Pro चाहिए।</string>
     <string name="form_group_finance">वित्त</string>
     <string name="form_group_identity">पहचान</string>

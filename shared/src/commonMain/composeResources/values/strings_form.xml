@@ -11,7 +11,7 @@
     <string name="form_back_cd">Back</string>
     <string name="form_copy">Copy</string>
     <string name="form_clear_search">Clear search</string>
-    <string name="form_no_documents_match">No documents match \"%1$s\"</string>
+    <string name="form_no_documents_match">No documents match "%1$s"</string>
     <string name="form_free_limit_banner">%1$d/%2$d free cards used. Saving a new card requires Kards Pro.</string>
     <string name="form_group_finance">Finance</string>
     <string name="form_group_identity">Identity</string>
@@ -179,7 +179,7 @@
     <string name="form_pan_invalid">Invalid PAN format. Expected: ABCDE1234F</string>
     <string name="form_pan_format">Format: 5 letters + 4 digits + 1 letter</string>
     <string name="form_name_as_pan">Name (as on PAN card)</string>
-    <string name="form_father_name">Father\'s Name</string>
+    <string name="form_father_name">Father's Name</string>
 
     <!-- Passport -->
     <string name="form_visa_pages_count">Visa &amp; Stamping Pages (%1$d)</string>
@@ -196,8 +196,8 @@
     <string name="form_place_of_issue">Place of Issue</string>
     <string name="form_authority">Authority</string>
     <string name="form_additional_details">Additional details</string>
-    <string name="form_mother_name">Mother\'s Name</string>
-    <string name="form_spouse_name">Spouse\'s Name</string>
+    <string name="form_mother_name">Mother's Name</string>
+    <string name="form_spouse_name">Spouse's Name</string>
     <string name="form_file_number">File Number</string>
 
     <!-- Rewards -->

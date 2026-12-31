@@ -6,7 +6,7 @@
     <string name="misc_back">वापस</string>
     <string name="misc_filtering_by">%1$s द्वारा फ़िल्टर — खोजने के लिए कम से कम 2 अक्षर दर्ज करें</string>
     <string name="misc_enter_two_chars">कम से कम 2 अक्षर दर्ज करें या एक श्रेणी चुनें</string>
-    <string name="misc_no_results">कोई कार्ड या दस्तावेज़ \'%1$s\' से मेल नहीं खाता।</string>
+    <string name="misc_no_results">कोई कार्ड या दस्तावेज़ '%1$s' से मेल नहीं खाता।</string>
     <string name="misc_category_finance">वित्त</string>
     <string name="misc_category_identity">पहचान</string>
     <string name="misc_category_travel">यात्रा</string>
