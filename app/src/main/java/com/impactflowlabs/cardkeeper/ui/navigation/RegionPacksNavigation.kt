@@ -14,6 +14,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.R
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
 import com.impactflowlabs.cardkeeper.ui.settings.PasswordDialog
 import com.impactflowlabs.cardkeeper.ui.settings.RegionPacksRoute
@@ -51,7 +52,7 @@ internal fun NavGraphBuilder.regionPacksDestination(
                 if (uri == null && request != null) {
                     Toast.makeText(
                         context,
-                        "Backup canceled. Region pack was not disabled.",
+                        context.getString(R.string.ui_backup_canceled_pack_not_disabled),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -61,7 +62,7 @@ internal fun NavGraphBuilder.regionPacksDestination(
             val (_, onVerified) = request
             scope.launch {
                 try {
-                    Toast.makeText(context, "Backing up before disabling...", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.ui_backing_up_before_disable), Toast.LENGTH_SHORT).show()
                     val app = context.applicationContext as CardKeeperApplication
                     // Full v1 backup includes legacy repositories plus non-legacy dynamic records,
                     // so a backup-before-disable can restore every card in the app.
@@ -69,20 +70,20 @@ internal fun NavGraphBuilder.regionPacksDestination(
                     val nonEmpty = result.isSuccess &&
                         withContext(Dispatchers.IO) { isBackupOutputNonEmpty(context, uri) }
                     if (nonEmpty) {
-                        Toast.makeText(context, "Backup verified. Disabling region pack.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.ui_backup_verified_disabling), Toast.LENGTH_LONG).show()
                         onVerified()
                     } else {
                         val reason = if (result.isSuccess) {
-                            "backup file was empty"
+                            context.getString(R.string.ui_backup_file_empty)
                         } else {
                             userFacingBackupError(
                                 result.exceptionOrNull(),
-                                "backup could not be created"
+                                context.getString(R.string.ui_backup_not_created)
                             )
                         }
                         Toast.makeText(
                             context,
-                            "Backup failed ($reason). Region pack was not disabled.",
+                            context.getString(R.string.ui_backup_failed_pack_not_disabled, reason),
                             Toast.LENGTH_LONG
                         ).show()
                     }

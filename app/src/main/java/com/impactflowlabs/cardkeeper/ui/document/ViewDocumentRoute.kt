@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -66,6 +67,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.R
 import com.impactflowlabs.cardkeeper.data.mapper.LegacyDocumentTypeMapper
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
@@ -162,7 +164,8 @@ fun ViewDocumentRoute(
     }
     var extraImagePaths by remember(recordId) { mutableStateOf<List<String>>(emptyList()) }
     var extraExportImages by remember(recordId) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-    var extraPagesLabel by remember(recordId) { mutableStateOf("Additional pages") }
+    val defaultExtraPagesLabel = stringResource(R.string.ui_additional_pages)
+    var extraPagesLabel by remember(recordId) { mutableStateOf(defaultExtraPagesLabel) }
     var showFullscreenBarcode by remember(recordId) { mutableStateOf(initialShowBarcode) }
     var fullscreenQrBitmap by remember(recordId) { mutableStateOf<Bitmap?>(null) }
     val isQrOnly = remember(resolvedType) {
@@ -208,14 +211,16 @@ fun ViewDocumentRoute(
 
     LaunchedEffect(record, resolvedType, reloadTick) {
         val defaultPagesLabel = resolvedType?.definition?.extraPagesLabel?.takeIf { it.isNotBlank() }
-            ?: "Additional pages"
+            ?: context.getString(R.string.ui_additional_pages)
         // Legacy converters stored logoImagePath in extraImageRefsJson; only show extra pages
         // for document types that actually support multi-page attachments (e.g. passport, custom).
         val supportsExtraPages = resolvedType?.definition?.supportsExtraPages == true ||
             record?.qualifiedTypeId == "custom:card"
         val extras = if (supportsExtraPages) record?.extraImageRefs().orEmpty() else emptyList()
         extraImagePaths = extras
-        extraExportImages = extras.mapIndexed { idx, path -> "Page ${idx + 1}" to path }
+        extraExportImages = extras.mapIndexed { idx, path ->
+            context.getString(R.string.ui_page_number, idx + 1) to path
+        }
         extraPagesLabel = defaultPagesLabel
     }
 
@@ -242,11 +247,15 @@ fun ViewDocumentRoute(
     }
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) {
+    ) { grants ->
         val pending = pendingPdfExport
         pendingPdfExport = null
         if (pending != null) {
-            launchPdfExport(pending.first, pending.second)
+            val granted = grants.values.any { it }
+            launchPdfExport(
+                pending.first,
+                if (granted) pending.second else pending.second.copy(includeLocation = false)
+            )
         }
     }
 
@@ -280,8 +289,8 @@ fun ViewDocumentRoute(
     if (showDeleteConfirmation && record != null && repository != null) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirmation = false },
-            title = { Text("Delete Document") },
-            text = { Text("Are you sure you want to delete ${record.displayTitle}?") },
+            title = { Text(stringResource(R.string.ui_delete_document)) },
+            text = { Text(stringResource(R.string.ui_delete_document_confirm, record.displayTitle)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -313,10 +322,10 @@ fun ViewDocumentRoute(
                             navigateBack()
                         }
                     }
-                ) { Text("Delete") }
+                ) { Text(stringResource(R.string.ui_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirmation = false }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteConfirmation = false }) { Text(stringResource(R.string.ui_cancel)) }
             }
         )
     }
@@ -332,13 +341,14 @@ fun ViewDocumentRoute(
                     val detailTitle = remember(record, resolvedType, localeTag) {
                         record?.let { buildDocumentDetailTitle(it, resolvedType, localeTag) }
                     }
+                    val fallbackTitle = stringResource(R.string.ui_document_details)
                     Column {
                         Text(
                             text = buildAnnotatedString {
                                 withStyle(
                                     SpanStyle(fontWeight = FontWeight.SemiBold)
                                 ) {
-                                    append(detailTitle?.title ?: "Document Details")
+                                    append(detailTitle?.title ?: fallbackTitle)
                                 }
                                 detailTitle?.titleAccessory?.let { accessory ->
                                     append("  ")
@@ -371,28 +381,28 @@ fun ViewDocumentRoute(
                 },
                 navigationIcon = {
                     IconButton(onClick = navigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.ui_back))
                     }
                 },
                 actions = {
                     if (record != null && exportImages.isNotEmpty()) {
                         IconButton(onClick = { showExportOptionsDialog = true }) {
-                            Icon(Icons.Default.Share, contentDescription = "Share as PDF")
+                            Icon(Icons.Default.Share, contentDescription = stringResource(R.string.ui_share_as_pdf))
                         }
                     }
                     if (isQrOnly && barcodePayload != null) {
                         IconButton(onClick = { showFullscreenBarcode = true }) {
-                            Icon(Icons.Default.QrCode, contentDescription = "Show QR")
+                            Icon(Icons.Default.QrCode, contentDescription = stringResource(R.string.ui_show_qr))
                         }
                     }
                     if (record != null && editRoute != null && onEditRoute != null) {
                         IconButton(onClick = { onEditRoute(editRoute) }) {
-                            Icon(Icons.Filled.Edit, contentDescription = "Edit")
+                            Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.ui_edit))
                         }
                     }
                     if (record != null && repository != null) {
                         IconButton(onClick = { showDeleteConfirmation = true }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.ui_delete))
                         }
                     }
                 }
@@ -412,7 +422,7 @@ fun ViewDocumentRoute(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Document not found.",
+                    text = stringResource(R.string.document_not_found),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -423,7 +433,7 @@ fun ViewDocumentRoute(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Schema unavailable for this document type.",
+                    text = stringResource(R.string.schema_unavailable),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -442,7 +452,7 @@ fun ViewDocumentRoute(
                     {
                         Image(
                             bitmap = bmp.asImageBitmap(),
-                            contentDescription = "Document barcode",
+                            contentDescription = stringResource(R.string.ui_document_barcode),
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxWidth().height(120.dp)
                         )
@@ -457,7 +467,7 @@ fun ViewDocumentRoute(
                     try {
                         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
                     } catch (e: Exception) {
-                        Toast.makeText(context, "Could not dial number", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.ui_could_not_dial), Toast.LENGTH_SHORT).show()
                     }
                 },
                 onLaunchUrl = { url ->
@@ -465,7 +475,7 @@ fun ViewDocumentRoute(
                     try {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(normalizedUrl)))
                     } catch (e: Exception) {
-                        Toast.makeText(context, "Could not open URL", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.ui_could_not_open_url), Toast.LENGTH_SHORT).show()
                     }
                 },
                 onCopyField = { value, label, sensitive ->
@@ -479,17 +489,21 @@ fun ViewDocumentRoute(
                 onRequestBiometricReveal = { onSuccess ->
                     val activity = context.findFragmentActivity()
                     if (activity == null) {
-                        Toast.makeText(context, "Authentication unavailable", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.ui_auth_unavailable), Toast.LENGTH_SHORT).show()
                     } else {
                         BiometricAuthHelper(
                             activity = activity,
                             onSuccess = onSuccess,
                             onError = { err ->
-                                Toast.makeText(context, "Authentication failed: $err", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.ui_auth_failed_format, err),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         ).authenticate(
-                            title = "Authentication Required",
-                            subtitle = "Reveal sensitive field"
+                            title = context.getString(R.string.ui_auth_required),
+                            subtitle = context.getString(R.string.ui_reveal_sensitive_field)
                         )
                     }
                 },
@@ -536,13 +550,15 @@ fun ViewDocumentRoute(
                                 if (fullscreenBitmap != null) {
                                     Image(
                                         bitmap = fullscreenBitmap.asImageBitmap(),
-                                        contentDescription = if (isQrOnly) "Full screen QR code" else "Full screen barcode",
+                                        contentDescription = stringResource(
+                                            if (isQrOnly) R.string.ui_fullscreen_qr else R.string.ui_fullscreen_barcode
+                                        ),
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 } else {
                                     Text(
-                                        text = "Unable to generate QR code",
+                                        text = stringResource(R.string.unable_generate_qr),
                                         color = Color.Black
                                     )
                                 }
@@ -550,14 +566,14 @@ fun ViewDocumentRoute(
                             if (isQrOnly) {
                                 Spacer(modifier = Modifier.height(24.dp))
                                 Text(
-                                    text = "Scan this QR for verification",
+                                    text = stringResource(R.string.scan_qr_for_verification),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Color.White
                                 )
                             } else if (isStructuredBarcode) {
                                 Spacer(modifier = Modifier.height(24.dp))
                                 Text(
-                                    text = "Scan this barcode",
+                                    text = stringResource(R.string.scan_barcode),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Color.White
                                 )

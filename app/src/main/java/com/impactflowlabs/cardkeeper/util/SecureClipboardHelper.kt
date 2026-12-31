@@ -25,7 +25,9 @@ interface ClipboardBackend {
 class SecureClipboardController(
     private val backend: ClipboardBackend,
     private val scope: CoroutineScope,
-    private val autoClearDelayMs: Long = DEFAULT_AUTO_CLEAR_DELAY_MS
+    private val autoClearDelayMs: Long = DEFAULT_AUTO_CLEAR_DELAY_MS,
+    private val clearedMessage: String = CLIPBOARD_CLEARED_MESSAGE,
+    private val copiedMessage: (String) -> String = { "$it copied to clipboard" }
 ) {
     private var clearJob: Job? = null
     private var activeListener: (() -> Unit)? = null
@@ -55,7 +57,7 @@ class SecureClipboardController(
         ignoreNextClipChange = false
 
         if (showCopiedToast) {
-            backend.showToast("$label copied to clipboard")
+            backend.showToast(copiedMessage(label))
         }
 
         clearJob = scope.launch {
@@ -65,7 +67,7 @@ class SecureClipboardController(
             clearJob = null
             backend.clearPrimaryClip()
             if (backend.isAppInForeground()) {
-                backend.showToast(CLIPBOARD_CLEARED_MESSAGE)
+                backend.showToast(clearedMessage)
             }
         }
     }

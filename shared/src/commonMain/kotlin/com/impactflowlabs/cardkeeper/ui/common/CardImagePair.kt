@@ -23,6 +23,11 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.home_back
+import kards.shared.generated.resources.home_card_image_cd
+import kards.shared.generated.resources.home_front
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Returns true when at least one card image path is non-null and non-blank.
@@ -41,8 +46,8 @@ fun CardImagePair(
     backImagePath: String?,
     onImageClick: (String) -> Unit,
     modifier: Modifier = Modifier,
-    frontLabel: String = "Front",
-    backLabel: String = "Back"
+    frontLabel: String = stringResource(Res.string.home_front),
+    backLabel: String = stringResource(Res.string.home_back)
 ) {
     if (!shouldShowCardImagePair(frontImagePath, backImagePath)) return
 
@@ -97,7 +102,7 @@ private fun CardImageSlot(
                     .data(path)
                     .crossfade(true)
                     .build(),
-                contentDescription = "$label card image",
+                contentDescription = stringResource(Res.string.home_card_image_cd, label),
                 modifier = Modifier.matchParentSize(),
                 contentScale = ContentScale.Fit
             )

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kards</string>
+    <string name="pack_health">पैक स्वास्थ्य</string>
+    <string name="report_layout_change">लेआउट बदलाव की सूचना दें</string>
+    <string name="health_tracking_local">स्वास्थ्य ट्रैकिंग पूरी तरह से स्थानीय है और कोई व्यक्तिगत डेटा नहीं रखती।</string>
+    <string name="camera_access_needed">कैमरा एक्सेस आवश्यक है</string>
+    <string name="camera_unavailable">कैमरा उपलब्ध नहीं है</string>
+    <string name="camera_access_needed_msg">कार्ड स्कैन करने के लिए कैमरा एक्सेस आवश्यक है। आप विवरण मैन्युअल रूप से भी भर सकते हैं।</string>
+    <string name="could_not_verify_identity">आपकी पहचान सत्यापित नहीं हो सकी</string>
+    <string name="document_not_found">दस्तावेज़ नहीं मिला।</string>
+    <string name="document_type_schema_unavailable">दस्तावेज़ प्रकार स्कीमा उपलब्ध नहीं है।</string>
+    <string name="unable_generate_qr">QR कोड बनाया नहीं जा सका</string>
+    <string name="scan_qr_for_verification">सत्यापन के लिए यह QR स्कैन करें</string>
+    <string name="scan_barcode">यह बारकोड स्कैन करें</string>
+    <string name="schema_unavailable">इस दस्तावेज़ प्रकार के लिए स्कीमा उपलब्ध नहीं है।</string>
+    <string name="hold_card_steady">अपने कॉन्टैक्टलेस क्रेडिट या डेबिट कार्ड को फ़ोन के पीछे स्थिर रखें।</string>
+    <string name="protect_pdf_aes">इस PDF को AES-256 एन्क्रिप्शन से सुरक्षित करें (न्यूनतम %1$d अक्षर)। पासवर्ड किसी अलग चैनल से भेजें।</string>
+    <string name="stored_only_device">केवल इसी डिवाइस पर हार्डवेयर एन्क्रिप्शन के साथ संग्रहीत।</string>
+    <string name="suggested_pack_label">आपके डिवाइस से सुझाया गया। Global Essentials हमेशा सक्षम रहता है।</string>
+    <string name="tap_shutter_ready">तैयार होने पर शटर दबाएं</string>
+    <string name="unable_generate_qr_code">QR कोड बनाया नहीं जा सका</string>
+    <string name="unable_start_camera">इस डिवाइस पर कैमरा शुरू नहीं हो सका। आप इसके बजाय गैलरी से इमेज चुन सकते हैं।</string>
+    <string name="valid_chip_fields">चिप के मान्य फ़ील्ड मौजूदा मानों को बदल देंगे। कॉन्टैक्टलेस चिप में CVV कभी संग्रहीत नहीं होता, इसलिए इसे मैन्युअल रूप से भरें या पीछे की फ़ोटो स्कैन करें।</string>
+    <string name="fallback_master_password">आपका डिवाइस लॉक स्क्रीन या बायोमेट्रिक्स बदल गया है। Kards को अनलॉक करने के लिए अपना फ़ॉलबैक मास्टर पासवर्ड दर्ज करें।</string>
+</resources>

@@ -23,6 +23,19 @@ import com.impactflowlabs.cardkeeper.data.entity.InsuranceCardType
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperSaveButton
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperScanButtons
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperTextField
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.form_customer_service_number
+import kards.shared.generated.resources.form_expiry_date
+import kards.shared.generated.resources.form_group_number
+import kards.shared.generated.resources.form_member_id
+import kards.shared.generated.resources.form_notes
+import kards.shared.generated.resources.form_plan_name_hint
+import kards.shared.generated.resources.form_policy_holder_name
+import kards.shared.generated.resources.form_policy_number
+import kards.shared.generated.resources.form_provider_name_bluecross
+import kards.shared.generated.resources.form_type
+import kards.shared.generated.resources.save_insurance_card
+import org.jetbrains.compose.resources.stringResource
 
 class InsuranceCardFormState(
     initialCard: InsuranceCard? = null
@@ -73,7 +86,7 @@ fun InsuranceCardForm(
             onScanBack = onScanBack
         )
 
-        Text("Type", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(Res.string.form_type), style = MaterialTheme.typography.labelLarge)
 
         // Type Selection
         Row(
@@ -92,63 +105,63 @@ fun InsuranceCardForm(
         CardKeeperTextField(
             value = state.providerName,
             onValueChange = { state.providerName = it },
-            label = "Provider Name (e.g. Blue Cross)"
+            label = stringResource(Res.string.form_provider_name_bluecross)
         )
 
         CardKeeperTextField(
             value = state.policyNumber,
             onValueChange = { state.policyNumber = it },
-            label = "Policy Number"
+            label = stringResource(Res.string.form_policy_number)
         )
         
         CardKeeperTextField(
             value = state.groupNumber,
             onValueChange = { state.groupNumber = it },
-            label = "Group Number",
+            label = stringResource(Res.string.form_group_number),
         )
 
         CardKeeperTextField(
              value = state.memberId,
              onValueChange = { state.memberId = it },
-             label = "Member ID"
+             label = stringResource(Res.string.form_member_id)
         )
 
         CardKeeperTextField(
             value = state.policyHolderName,
             onValueChange = { state.policyHolderName = it },
-            label = "Policy Holder Name"
+            label = stringResource(Res.string.form_policy_holder_name)
         )
         
         CardKeeperTextField(
              value = state.planName,
              onValueChange = { state.planName = it },
-             label = "Plan Name (e.g. PPO)"
+             label = stringResource(Res.string.form_plan_name_hint)
         )
 
         CardKeeperTextField(
             value = state.expiryDate,
             onValueChange = { state.expiryDate = it },
-            label = "Expiry Date"
+            label = stringResource(Res.string.form_expiry_date)
         )
         
         CardKeeperTextField(
              value = state.customerServiceNumber,
              onValueChange = { state.customerServiceNumber = it },
-             label = "Customer Service Number",
+             label = stringResource(Res.string.form_customer_service_number),
              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
         )
 
         CardKeeperTextField(
             value = state.notes,
             onValueChange = { state.notes = it },
-            label = "Notes",
+            label = stringResource(Res.string.form_notes),
             minLines = 3,
             maxLines = 5
         )
 
         CardKeeperSaveButton(
             onClick = { onSave() },
-            text = "Save Insurance Card"
+            text = stringResource(Res.string.save_insurance_card)
         )
     }
 }

@@ -3,6 +3,7 @@ package com.impactflowlabs.cardkeeper.ui.auth
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -45,6 +47,11 @@ fun WelcomeScreen(
     suggestedPackSelected: Boolean = suggestedPackLabel != null,
     onSuggestedPackToggle: ((Boolean) -> Unit)? = null
 ) {
+    val privacyPoints = listOf(
+        stringResource(R.string.ui_privacy_on_device),
+        stringResource(R.string.ui_privacy_hardware_encrypted),
+        stringResource(R.string.ui_privacy_zero_cloud)
+    )
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -64,7 +71,7 @@ fun WelcomeScreen(
             // App Logo
             Image(
                 painter = painterResource(id = R.mipmap.ic_app_logo_1),
-                contentDescription = "App Logo",
+                contentDescription = null, // Decorative; the app name below describes the screen.
                 modifier = Modifier.size(logoSize)
             )
 
@@ -81,7 +88,7 @@ fun WelcomeScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Stored only on this device with hardware encryption.",
+                text = stringResource(id = R.string.stored_only_device),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -99,7 +106,7 @@ fun WelcomeScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    WELCOME_PRIVACY_POINTS.forEach { point ->
+                    privacyPoints.forEach { point ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -133,26 +140,25 @@ fun WelcomeScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clickable(
+                                role = Role.Checkbox,
+                                enabled = onSuggestedPackToggle != null,
+                                onClick = { onSuggestedPackToggle?.invoke(!suggestedPackSelected) }
+                            )
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Enable $suggestedPackLabel Region Pack",
+                                text = stringResource(R.string.ui_enable_pack_title, suggestedPackLabel.orEmpty()),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Suggested from your device. Global Essentials is always enabled.",
+                                text = stringResource(R.string.suggested_pack_label),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (onSuggestedPackToggle != null) {
-                            Checkbox(
-                                checked = suggestedPackSelected,
-                                onCheckedChange = onSuggestedPackToggle
                             )
                         }
                     }
@@ -161,12 +167,12 @@ fun WelcomeScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // Register Button
+            // Unlock Button
             Button(
                 onClick = onRegisterClick,
                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp)
             ) {
-                Text("Register Biometrics")
+                Text(stringResource(R.string.ui_unlock_with_biometrics))
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -176,7 +182,7 @@ fun WelcomeScreen(
                 onClick = onQuitClick,
                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp)
             ) {
-                Text("Quit")
+                Text(stringResource(R.string.ui_quit))
             }
         }
     }

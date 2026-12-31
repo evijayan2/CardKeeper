@@ -25,6 +25,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.monetization.EntitlementState
 import com.impactflowlabs.cardkeeper.monetization.priceLine
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.kards_pro
+import kards.shared.generated.resources.payment_pending
+import kards.shared.generated.resources.pro_is_active
+import kards.shared.generated.resources.set_please_wait
+import kards.shared.generated.resources.set_pro_free_full
+import kards.shared.generated.resources.set_restore_purchases
+import kards.shared.generated.resources.set_unlock_pro
+import kards.shared.generated.resources.store_unavailable
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
@@ -47,45 +57,41 @@ internal fun KardsProSection(
     onBuyPro: (() -> Unit)?,
     onRestorePurchases: (() -> Unit)?
 ) {
-    SettingsSection(title = "Kards Pro") {
-        if (proState.isPro) {
-            Text(
-                text = "Pro is active on this device.",
+    SettingsSection(title = stringResource(Res.string.kards_pro)) {
+        when {
+            proState.isPro -> Text(
+                text = stringResource(Res.string.pro_is_active),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-        } else {
-            if (proState.isPending) {
-                Text(
-                    text = "Payment pending — Pro will unlock automatically once Google Play confirms.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            } else {
-                Text(
-                    text = "Free includes 10 cards, 4 pinned cards, global plus 1 region pack, and basic PDF export. " +
-                        "Pro unlocks unlimited cards, 10 pinned cards, all region packs, selective PDF export, " +
-                        "and multi-region backup export with a one-time purchase.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            val priceSummary = proState.priceLine()
-            Text(
-                text = priceSummary,
+            proState.isPending -> Text(
+                text = stringResource(Res.string.payment_pending),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.primary
             )
-            if (proState.storeAvailable == false && proState.priceText != null && proState.message == null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Store unavailable. Buying is disabled until Google Play is reachable.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            else -> Text(
+                text = stringResource(Res.string.set_pro_free_full),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = proState.priceLine(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        if (proState.storeAvailable == false && proState.priceText != null && proState.message == null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(Res.string.store_unavailable),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         proState.message?.let { status ->
             Spacer(modifier = Modifier.height(8.dp))
             Text(
@@ -94,6 +100,7 @@ internal fun KardsProSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+
         if (!proState.isPro) {
             Spacer(modifier = Modifier.height(12.dp))
             Button(
@@ -102,7 +109,7 @@ internal fun KardsProSection(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text(if (proState.isBusy) "Please wait…" else "Unlock Kards Pro")
+                Text(if (proState.isBusy) stringResource(Res.string.set_please_wait) else stringResource(Res.string.set_unlock_pro))
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -112,7 +119,7 @@ internal fun KardsProSection(
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             shape = RoundedCornerShape(14.dp)
         ) {
-            Text("Restore Purchases")
+            Text(stringResource(Res.string.set_restore_purchases))
         }
     }
 }

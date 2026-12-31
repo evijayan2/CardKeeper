@@ -1,6 +1,7 @@
 package com.impactflowlabs.cardkeeper.data.backup
 
 import com.google.common.truth.Truth.assertThat
+import com.impactflowlabs.cardkeeper.data.model.BackupPreferences
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -151,6 +152,27 @@ class KardsBackupV2Test {
         assertThrows<AEADBadTagException> {
             KardsBackupV2Codec.decodeInMemory(archive, "wrong-passphrase")
         }
+    }
+
+    @Test
+    fun `v2 round-trip keeps user preferences`() {
+        val prefs = BackupPreferences(
+            themeMode = "DARK",
+            dateFormat = "SYSTEM",
+            notificationsEnabled = false,
+            reminder1Days = 10,
+            autoLockTimeout = 5
+        )
+        val archive = KardsBackupV2Codec.encode(
+            records = listOf(globalCard),
+            selectedPackIds = setOf("global"),
+            passphrase = "correct horse battery staple",
+            userPreferences = prefs,
+            iterations = 1_000
+        )
+
+        val decoded = KardsBackupV2Codec.decodeInMemory(archive, "correct horse battery staple")
+        assertThat(decoded.payload.userPreferences).isEqualTo(prefs)
     }
 
     @Test

@@ -30,8 +30,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.R
 import com.impactflowlabs.cardkeeper.scanning.nfc.NfcEmvReader
 import com.impactflowlabs.cardkeeper.scanning.nfc.NfcFailureReason
 import com.impactflowlabs.cardkeeper.scanning.nfc.NfcReadResult
@@ -107,7 +109,7 @@ internal fun NfcCardScanDialog(
                     isReading = false
                 }
                 if (result is NfcReadResult.Failure && isRetryableNfcFailure(result.reason)) {
-                    retryMessage = nfcFailureMessage(result.reason)
+                    retryMessage = activity.getString(nfcFailureRes(result.reason))
                     inFlight.set(false)
                 } else {
                     if (result is NfcReadResult.Failure) {
@@ -155,15 +157,15 @@ internal fun NfcCardScanDialog(
                 tint = MaterialTheme.colorScheme.primary
             )
         },
-        title = { Text("Tap Card to Read") },
+        title = { Text(stringResource(R.string.ui_tap_card_to_read)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Hold your contactless credit or debit card steady against the back of your phone.",
+                    text = stringResource(R.string.hold_card_steady),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    text = "Valid chip fields will replace existing values. CVV is never stored on contactless chips, so enter it manually or scan the back photo.",
+                    text = stringResource(R.string.valid_chip_fields),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -174,7 +176,7 @@ internal fun NfcCardScanDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text("Reading chip...", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.ui_reading_chip), style = MaterialTheme.typography.bodySmall)
                     }
                 } else if (retryMessage != null) {
                     Text(
@@ -188,7 +190,7 @@ internal fun NfcCardScanDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.ui_cancel))
             }
         }
     )
@@ -206,9 +208,9 @@ internal fun NfcDisabledDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Filled.Nfc, contentDescription = null) },
-        title = { Text("Turn On NFC") },
+        title = { Text(stringResource(R.string.ui_turn_on_nfc)) },
         text = {
-            Text("NFC is currently turned off. Enable NFC in device settings to tap and read your card.")
+            Text(stringResource(R.string.ui_nfc_turned_off_message))
         },
         confirmButton = {
             TextButton(
@@ -224,12 +226,12 @@ internal fun NfcDisabledDialog(
                     onDismiss()
                 }
             ) {
-                Text("Open NFC Settings")
+                Text(stringResource(R.string.ui_open_nfc_settings))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.ui_cancel))
             }
         }
     )
@@ -237,6 +239,15 @@ internal fun NfcDisabledDialog(
 
 internal fun isRetryableNfcFailure(reason: NfcFailureReason): Boolean =
     reason == NfcFailureReason.TAG_LOST || reason == NfcFailureReason.IO_ERROR
+
+internal fun nfcFailureRes(reason: NfcFailureReason): Int = when (reason) {
+    NfcFailureReason.PERMISSION_DENIED -> R.string.ui_nfc_fail_permission
+    NfcFailureReason.UNAVAILABLE -> R.string.ui_nfc_fail_unavailable
+    NfcFailureReason.TAG_LOST -> R.string.ui_nfc_fail_tag_lost
+    NfcFailureReason.UNSUPPORTED_CARD -> R.string.ui_nfc_fail_unsupported
+    NfcFailureReason.NO_CARD_DATA -> R.string.ui_nfc_fail_no_data
+    NfcFailureReason.IO_ERROR -> R.string.ui_nfc_fail_io_error
+}
 
 internal fun nfcFailureMessage(reason: NfcFailureReason): String = when (reason) {
     NfcFailureReason.PERMISSION_DENIED -> "NFC permission is required to scan cards."

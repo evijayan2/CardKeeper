@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="misc_search_placeholder">அட்டைகள், ஆவணங்கள், கணக்குகளைத் தேடுங்கள்...</string>
+    <string name="misc_search">தேடு</string>
+    <string name="misc_clear_search">தேடலை அழி</string>
+    <string name="misc_back">பின்னால்</string>
+    <string name="misc_filtering_by">%1$s மூலம் வடிகட்டப்படுகிறது — தேட குறைந்தது 2 எழுத்துகளை உள்ளிடவும்</string>
+    <string name="misc_enter_two_chars">தேட குறைந்தது 2 எழுத்துகளை உள்ளிடவும் அல்லது ஒரு வகையைத் தேர்ந்தெடுக்கவும்</string>
+    <string name="misc_no_results">\'%1$s\' உடன் எந்த அட்டையும் ஆவணமும் பொருந்தவில்லை.</string>
+    <string name="misc_category_finance">நிதி</string>
+    <string name="misc_category_identity">அடையாளம்</string>
+    <string name="misc_category_travel">பயணம்</string>
+    <string name="misc_category_rewards">வெகுமதிகள்</string>
+    <string name="misc_item_content_description">%1$s %2$s</string>
+
+    <string name="misc_update_details">உங்கள் விவரங்களைப் புதுப்பிக்கவும்</string>
+    <string name="misc_add_securely">உங்கள் பெட்டகத்தில் பாதுகாப்பாகச் சேர்க்கவும்</string>
+    <string name="misc_scan_mrz">MRZ ஸ்கேன் செய்</string>
+    <string name="misc_scan_qr_code">QR குறியீட்டை ஸ்கேன் செய்</string>
+    <string name="misc_tap_card_nfc">அட்டையைத் தட்டவும் (NFC)</string>
+    <string name="misc_nfc_not_supported">இந்தச் சாதனத்தில் NFC ஆதரிக்கப்படவில்லை</string>
+    <string name="misc_extracting_fields">சாதனத்திலேயே புலங்கள் எடுக்கப்படுகின்றன...</string>
+    <string name="misc_additional_pages">கூடுதல் பக்கங்கள்</string>
+    <string name="misc_add_page">பக்கம் சேர்</string>
+    <string name="misc_page_n">பக்கம் %1$d</string>
+    <string name="misc_delete_page">பக்கம் %1$d ஐ நீக்கு</string>
+    <string name="misc_no_additional_pages">இன்னும் கூடுதல் பக்கங்கள் சேர்க்கப்படவில்லை.</string>
+    <string name="misc_save_document">ஆவணத்தைச் சேமி</string>
+    <string name="misc_scan_qr_code_desc">QR குறியீட்டை ஸ்கேன் செய்</string>
+    <string name="misc_scan_pdf417_desc">PDF417 பார்கோடை ஸ்கேன் செய்</string>
+    <string name="misc_scan_barcode_desc">பார்கோடை ஸ்கேன் செய்</string>
+    <string name="misc_date_placeholder">YYYY-MM-DD</string>
+    <string name="misc_hide_value">மதிப்பை மறை</string>
+    <string name="misc_show_value">மதிப்பைக் காட்டு</string>
+    <string name="misc_field_required">%1$s தேவை</string>
+    <string name="misc_tap_full_screen">முழுத்திரையில் பார்க்கத் தட்டவும்</string>
+    <string name="misc_full_number_not_stored">முழு எண் சேமிக்கப்படவில்லை</string>
+    <string name="misc_call_field">%1$s ஐ அழை</string>
+    <string name="misc_open_field">%1$s ஐத் திற</string>
+    <string name="misc_hide">மறை</string>
+    <string name="misc_reveal">காட்டு</string>
+    <string name="misc_copy">நகலெடு</string>
+
+    <string name="misc_export_title">%1$s ஐ ஏற்றுமதி செய்</string>
+    <string name="misc_pages_to_include">சேர்க்க வேண்டிய பக்கங்கள்</string>
+    <string name="misc_pages_to_include_pro">சேர்க்க வேண்டிய பக்கங்கள் (ப்ரோ)</string>
+    <string name="misc_clear">அழி</string>
+    <string name="misc_select_all">அனைத்தையும் தேர்வு செய்</string>
+    <string name="misc_unlock_selective_export">Kards Pro மூலம் தேர்ந்த பக்க ஏற்றுமதியைத் திறக்கவும்</string>
+    <string name="misc_password_protect_pdf">PDF ஐ கடவுச்சொல்லால் பாதுகாக்கவும்</string>
+    <string name="misc_export_password">ஏற்றுமதி கடவுச்சொல்</string>
+    <string name="misc_share_password_hint">இந்தக் கடவுச்சொல்லை PDF கோப்பிலிருந்து தனி வழியில் பகிரவும்.</string>
+    <string name="misc_include_location">இருப்பிட மேனிலைத் தரவைச் சேர்</string>
+    <string name="misc_export_pdf">PDF ஐ ஏற்றுமதி செய்</string>
+    <string name="misc_cancel">ரத்து செய்</string>
+
+    <string name="misc_export_selected_regions">தேர்ந்த பிராந்தியங்களை ஏற்றுமதி செய்</string>
+    <string name="misc_card_count_one">%1$d அட்டை</string>
+    <string name="misc_card_count_many">%1$d அட்டைகள்</string>
+    <string name="misc_multi_region_pro">பல பிராந்திய ஏற்றுமதி Kards Pro அம்சம். ஒரு பிராந்தியத்தைத் தேர்வு செய்யவும் அல்லது ப்ரோவைத் திறக்கவும்.</string>
+    <string name="misc_free_one_region">இலவசப் பதிப்பில் ஒரு நேரத்தில் ஒரு பிராந்தியம் ஏற்றுமதியாகும். ப்ரோவில் பல பிராந்தியங்கள் ஒன்றாக ஏற்றுமதியாகும்.</string>
+    <string name="misc_unlock_kards_pro">Kards Pro ஐத் திறக்கவும்</string>
+    <string name="misc_continue">தொடரவும்</string>
+</resources>

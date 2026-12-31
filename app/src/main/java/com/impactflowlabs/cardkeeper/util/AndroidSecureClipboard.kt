@@ -8,6 +8,7 @@ import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
 import android.widget.Toast
+import com.impactflowlabs.cardkeeper.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,9 +31,12 @@ object SecureClipboardHelper {
         showCopiedToast: Boolean = true
     ) {
         val activeController = controller ?: synchronized(this) {
+            val appContext = context.applicationContext
             controller ?: SecureClipboardController(
-                backend = AndroidClipboardBackend(context.applicationContext),
-                scope = appScope
+                backend = AndroidClipboardBackend(appContext),
+                scope = appScope,
+                clearedMessage = appContext.getString(R.string.ui_clipboard_cleared),
+                copiedMessage = { label -> appContext.getString(R.string.ui_clipboard_copied, label) }
             ).also { controller = it }
         }
         activeController.copy(

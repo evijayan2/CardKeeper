@@ -7,6 +7,11 @@ import com.impactflowlabs.cardkeeper.data.entity.Passport
 import com.impactflowlabs.cardkeeper.ui.common.VaultListItem
 import com.impactflowlabs.cardkeeper.ui.common.formatVaultLastFour
 import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.home_expires_prefix
+import kards.shared.generated.resources.home_passport_cd
+import kards.shared.generated.resources.home_passport_title
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun PassportItem(passport: Passport, onClick: () -> Unit) {
@@ -20,11 +25,13 @@ fun PassportItem(passport: Passport, onClick: () -> Unit) {
     ).joinToString(" • ")
 
     VaultListItem(
-        title = "Passport - ${passport.countryCode}",
+        title = stringResource(Res.string.home_passport_title, passport.countryCode),
         subtitle = subtitle,
-        secondaryText = passport.dateOfExpiry?.takeIf { it.isNotBlank() }?.let { "Expires: $it" },
+        secondaryText = passport.dateOfExpiry?.takeIf { it.isNotBlank() }?.let {
+            stringResource(Res.string.home_expires_prefix, it)
+        },
         fallbackIcon = Icons.Filled.AccountBox,
-        iconContentDescription = "Passport ${passport.countryCode}",
+        iconContentDescription = stringResource(Res.string.home_passport_cd, passport.countryCode),
         imagePath = passport.frontImagePath,
         regionTag = resolveRegionTag(passport.countryCode),
         onClick = onClick,

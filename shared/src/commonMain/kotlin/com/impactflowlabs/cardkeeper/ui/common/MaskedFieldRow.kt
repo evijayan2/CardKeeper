@@ -30,6 +30,11 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.ui.theme.CardNumberTextStyle
 import com.impactflowlabs.cardkeeper.ui.theme.LightInkPrimary
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.home_copy_field
+import kards.shared.generated.resources.home_hide_field
+import kards.shared.generated.resources.home_reveal_field
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Masks sensitive numbers by default while preserving the last 4 characters for long values
@@ -108,7 +113,11 @@ fun MaskedFieldRow(
             ) {
                 Icon(
                     imageVector = if (revealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                    contentDescription = if (revealed) "Hide $label" else "Reveal $label",
+                    contentDescription = if (revealed) {
+                        stringResource(Res.string.home_hide_field, label)
+                    } else {
+                        stringResource(Res.string.home_reveal_field, label)
+                    },
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
@@ -119,7 +128,7 @@ fun MaskedFieldRow(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.ContentCopy,
-                        contentDescription = "Copy $label",
+                        contentDescription = stringResource(Res.string.home_copy_field, label),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }

@@ -245,3 +245,32 @@ Kards is published under the **ImpactFlow Labs Source-Available License (Non-Com
 - **Commercial & App Store Distribution Rights**: Reserved exclusively to **ImpactFlow Labs LLC**. You may not distribute, host, or publish forks/derivative works on any app store or commercial platform.
 - **Licensing Enquiries**: For commercial or enterprise licensing, contact ImpactFlow Labs LLC at `support@impactflowlabs.com`.
 
+---
+## What's New (v2.0.1-beta Wave 3)
+
+### Language Support
+- In-app language selection in **Settings → Appearance**: System default, English, हिन्दी (Hindi), and தமிழ் (Tamil)
+- Hindi and Tamil translations cover the app and shared Compose UI strings
+- The language is applied per app with AppCompat and stored on the device; it is not part of backups
+- Region pack labels follow the selected app language
+- Supported tags are read from `res/xml/locales_config.xml`; unknown tags fall back to System default
+- To add a language later: add the locale entry, the translated string files, and a selector option
+
+### Region Export & Backup
+- **One Export button** in **Settings → Data Backup**: opens the region picker when regions are available
+- **Filtered Region List**: the export picker shows only regions that have saved cards; regions with 0 cards are hidden
+- **Entitlement Logic Preserved**: Free users can export 1 region; Pro users can export multiple regions
+- **Backup v2 preferences**: v2 backup saves user preferences and restores them on import
+- Preferences are restored only when at least one region from the archive is imported; if all regions are skipped, local settings stay unchanged
+- Default selection pre-selects regions with data
+
+### Security & Privacy
+- **Zero-Knowledge Privacy**: All data remains on-device; no cloud telemetry or analytics
+- **Hardware‑Backed Encryption**: SQLCipher AES‑256 with Android Keystore‑backed master keys
+- **Biometric/Device Credential Protection**: Strict lock enforcement with `FLAG_SECURE`
+- **Sensitive Field Masking**: One‑tap reveal/mask for card numbers/PINs
+- **Zero-PII FTS5 Search**: Search over metadata only; sensitive numbers never indexed
+- **Encrypted Backup**: AES‑256-GCM encrypted ZIP archives with user password
+
+---
+*For full change history, see [releases/](releases/) directory.*

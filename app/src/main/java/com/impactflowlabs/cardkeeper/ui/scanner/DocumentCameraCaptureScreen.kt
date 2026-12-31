@@ -57,11 +57,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.impactflowlabs.cardkeeper.R
 import java.util.concurrent.Executors
 
 private const val TAG = "DocumentCameraCapture"
@@ -77,12 +79,13 @@ private val CaptureScrimColor = Color(0xB30B0F17)
  */
 @Composable
 fun DocumentCameraCaptureScreen(
-    title: String = "Position the card within the frame",
+    title: String? = null,
     onImageCaptured: (Bitmap) -> Unit,
     onPickFromGallery: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val displayTitle = title ?: stringResource(R.string.ui_position_card_in_frame)
     val lifecycleOwner = LocalLifecycleOwner.current
     val executor = remember { Executors.newSingleThreadExecutor() }
 
@@ -185,14 +188,14 @@ fun DocumentCameraCaptureScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = title,
+                text = displayTitle,
                 color = Color.White,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Tap the shutter when ready",
+                text = stringResource(R.string.tap_shutter_ready),
                 color = Color.White.copy(alpha = 0.75f),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center
@@ -210,7 +213,7 @@ fun DocumentCameraCaptureScreen(
         ) {
             Icon(
                 imageVector = Icons.Filled.Close,
-                contentDescription = "Close camera",
+                contentDescription = stringResource(R.string.ui_close_camera),
                 tint = Color.White
             )
         }
@@ -234,7 +237,7 @@ fun DocumentCameraCaptureScreen(
             ) {
                 Icon(
                     imageVector = Icons.Filled.PhotoLibrary,
-                    contentDescription = "Choose from gallery",
+                    contentDescription = stringResource(R.string.ui_choose_from_gallery),
                     tint = Color.White
                 )
             }
@@ -322,13 +325,13 @@ private fun CameraUnavailableFallback(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Camera Unavailable",
+                    text = stringResource(R.string.camera_unavailable),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "Unable to start the camera on this device. You can choose an image from your gallery instead.",
+                    text = stringResource(R.string.unable_start_camera),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -340,7 +343,7 @@ private fun CameraUnavailableFallback(
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text("Choose from Gallery")
+                    Text(stringResource(R.string.ui_choose_from_gallery))
                 }
                 OutlinedButton(
                     onClick = onDismiss,
@@ -348,7 +351,7 @@ private fun CameraUnavailableFallback(
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.ui_cancel))
                 }
             }
         }

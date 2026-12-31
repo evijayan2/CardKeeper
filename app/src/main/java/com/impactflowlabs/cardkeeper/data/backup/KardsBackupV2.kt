@@ -1,5 +1,6 @@
 package com.impactflowlabs.cardkeeper.data.backup
 
+import com.impactflowlabs.cardkeeper.data.model.BackupPreferences
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.pack.PackValidationException
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
@@ -92,7 +93,8 @@ data class BackupEnvelopeHeader(
 @Serializable
 data class BackupV2Payload(
     val createdAtEpochMs: Long,
-    val regions: Map<String, List<DocumentRecord>>
+    val regions: Map<String, List<DocumentRecord>>,
+    val userPreferences: BackupPreferences? = null
 )
 
 /** In-memory decrypted `.kards` v2 archive (zero plaintext files written to disk). */
@@ -269,6 +271,7 @@ object KardsBackupV2Codec {
         selectedPackIds: Set<String>,
         passphrase: String,
         images: Map<String, ByteArray> = emptyMap(),
+        userPreferences: BackupPreferences? = null,
         createdAtEpochMs: Long = System.currentTimeMillis(),
         iterations: Int = BackupEnvelopeHeader.DEFAULT_PBKDF2_ITERATIONS
     ): ByteArray {
@@ -280,7 +283,11 @@ object KardsBackupV2Codec {
         val partitioned = records
             .filter { it.packId in selectedPackIds }
             .groupBy { it.packId }
-        val payload = BackupV2Payload(createdAtEpochMs = createdAtEpochMs, regions = partitioned)
+        val payload = BackupV2Payload(
+            createdAtEpochMs = createdAtEpochMs,
+            regions = partitioned,
+            userPreferences = userPreferences
+        )
 
         val zipBytes = ByteArrayOutputStream().use { baos ->
             ZipOutputStream(baos).use { zip ->

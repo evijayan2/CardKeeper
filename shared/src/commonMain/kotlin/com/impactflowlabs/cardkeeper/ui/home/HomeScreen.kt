@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
@@ -54,12 +55,32 @@ import com.impactflowlabs.cardkeeper.ui.common.AddItemSheet
 import com.impactflowlabs.cardkeeper.ui.common.EmptyTabState
 import com.impactflowlabs.cardkeeper.ui.common.ExpiringSoonBanner
 import com.impactflowlabs.cardkeeper.ui.viewmodel.HomeViewModel
-import com.impactflowlabs.cardkeeper.ui.viewmodel.pinLimitMessage
+import com.impactflowlabs.cardkeeper.ui.viewmodel.PIN_UPDATE_FAILED_MESSAGE
 import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.app_name
+import kards.shared.generated.resources.home_pin_limit_free
+import kards.shared.generated.resources.home_pin_limit_pro
+import kards.shared.generated.resources.home_pin_update_failed
+import kards.shared.generated.resources.home_add_item_cd
+import kards.shared.generated.resources.home_empty_filtered
+import kards.shared.generated.resources.home_empty_finance
+import kards.shared.generated.resources.home_empty_identity
+import kards.shared.generated.resources.home_empty_rewards
+import kards.shared.generated.resources.home_empty_travel
+import kards.shared.generated.resources.home_filter_all
+import kards.shared.generated.resources.home_logo_cd
+import kards.shared.generated.resources.home_pro_badge
+import kards.shared.generated.resources.home_search_cd
+import kards.shared.generated.resources.home_settings_cd
+import kards.shared.generated.resources.home_tab_finance
+import kards.shared.generated.resources.home_tab_identity
+import kards.shared.generated.resources.home_tab_rewards
+import kards.shared.generated.resources.home_tab_travel
 import kards.shared.generated.resources.ic_app_logo_1
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 /** App bar title showing the Kards wordmark and a subtle small "Pro" label when Pro is active. */
 @Composable
@@ -70,10 +91,10 @@ fun KardsAppTitle(isPro: Boolean, modifier: Modifier = Modifier) {
     ) {
         Image(
             painter = painterResource(Res.drawable.ic_app_logo_1),
-            contentDescription = "Kards logo",
+            contentDescription = stringResource(Res.string.home_logo_cd),
             modifier = Modifier.size(32.dp).padding(end = 8.dp)
         )
-        Text("Kards")
+        Text(stringResource(Res.string.app_name))
         if (isPro) {
             Spacer(modifier = Modifier.width(6.dp))
             Surface(
@@ -81,7 +102,7 @@ fun KardsAppTitle(isPro: Boolean, modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 Text(
-                    text = "Pro",
+                    text = stringResource(Res.string.home_pro_badge),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -110,10 +131,11 @@ fun HomeScreen(
     enabledPackIds: Set<String>? = null,
     packCountriesByPackId: Map<String, String> = emptyMap(),
     packDocumentTypes: List<ResolvedDocumentType> = emptyList(),
-    localeTag: String = "en",
+    localeTag: String? = null,
     isPro: Boolean = false,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
+    val activeLocaleTag = localeTag ?: Locale.current.toLanguageTag()
     val homeState by viewModel.uiState.collectAsState()
     val dynamicDocuments = homeState.dynamicDocuments
     val expiringSoonItems = homeState.expiringSoonItems
@@ -128,9 +150,14 @@ fun HomeScreen(
     var collapsedGroupKeys by rememberSaveable { mutableStateOf(listOf<String>()) }
     var showAddSheet by remember { mutableStateOf(false) }
     var quickActionsRecordId by remember { mutableStateOf<String?>(null) }
+    val pinLimitFreeMessage = stringResource(Res.string.home_pin_limit_free)
+    val pinLimitProMessage = stringResource(Res.string.home_pin_limit_pro)
+    val pinUpdateFailedMessage = stringResource(Res.string.home_pin_update_failed)
     LaunchedEffect(viewModel, snackbarHostState) {
         viewModel.pinErrors.collect { message ->
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showSnackbar(
+                if (message == PIN_UPDATE_FAILED_MESSAGE) pinUpdateFailedMessage else message
+            )
         }
     }
 
@@ -142,7 +169,12 @@ fun HomeScreen(
         }
     }
 
-    val tabs = listOf("Finance", "Identity", "Travel", "Rewards")
+    val tabs = listOf(
+        stringResource(Res.string.home_tab_finance),
+        stringResource(Res.string.home_tab_identity),
+        stringResource(Res.string.home_tab_travel),
+        stringResource(Res.string.home_tab_rewards)
+    )
     val availableRegions = remember(dynamicDocuments, packCountriesByPackId) {
         collectAvailableRegionTags(
             dynamicDocuments = dynamicDocuments,
@@ -198,10 +230,10 @@ fun HomeScreen(
                 title = { KardsAppTitle(isPro = isPro) },
                 actions = {
                     IconButton(onClick = navigateToSearch) {
-                        Icon(Icons.Filled.Search, contentDescription = "Search")
+                        Icon(Icons.Filled.Search, contentDescription = stringResource(Res.string.home_search_cd))
                     }
                     IconButton(onClick = navigateToSettings) {
-                        Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                        Icon(Icons.Filled.Settings, contentDescription = stringResource(Res.string.home_settings_cd))
                     }
                 }
             )
@@ -209,7 +241,7 @@ fun HomeScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddSheet = true }) {
-                Icon(Icons.Filled.Add, contentDescription = "Add Item")
+                Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.home_add_item_cd))
             }
         }
     ) { innerPadding ->
@@ -220,7 +252,8 @@ fun HomeScreen(
                 onUnpin = { document -> viewModel.togglePin(document) },
                 modifier = Modifier.padding(top = 8.dp),
                 packDocumentTypesById = packDocumentTypesById,
-                packCountriesByPackId = packCountriesByPackId
+                packCountriesByPackId = packCountriesByPackId,
+                localeTag = activeLocaleTag
             )
             PrimaryTabRow(selectedTabIndex = selectedTab) {
                 tabs.forEachIndexed { index, title ->
@@ -264,7 +297,7 @@ fun HomeScreen(
                             selectedFolder = null
                             selectedTag = null
                         },
-                        label = { Text("All") }
+                        label = { Text(stringResource(Res.string.home_filter_all)) }
                     )
                     availableRegions.forEach { region ->
                         FilterChip(
@@ -307,41 +340,42 @@ fun HomeScreen(
                 )
             }
 
+            val filteredEmptyMessage = stringResource(Res.string.home_empty_filtered)
             val (tabItems, emptyIcon, emptyMessage) = when (selectedTab) {
                 0 -> Triple(
                     dynamicForFinance,
                     Icons.Filled.CreditCard,
                     if (hasActiveOrganizationFilter) {
-                        "No items match these filters. Tap All to clear the filters."
+                        filteredEmptyMessage
                     } else {
-                        "No financial cards yet. Scan or add a card to get started."
+                        stringResource(Res.string.home_empty_finance)
                     }
                 )
                 1 -> Triple(
                     dynamicForIdentity,
                     Icons.Filled.Badge,
                     if (hasActiveOrganizationFilter) {
-                        "No items match these filters. Tap All to clear the filters."
+                        filteredEmptyMessage
                     } else {
-                        "No identity documents yet. Scan or add a document to get started."
+                        stringResource(Res.string.home_empty_identity)
                     }
                 )
                 2 -> Triple(
                     dynamicForTravel,
                     Icons.Filled.Book,
                     if (hasActiveOrganizationFilter) {
-                        "No items match these filters. Tap All to clear the filters."
+                        filteredEmptyMessage
                     } else {
-                        "No travel documents or passports yet. Scan or add a document to get started."
+                        stringResource(Res.string.home_empty_travel)
                     }
                 )
                 else -> Triple(
                     dynamicForRewards,
                     Icons.Filled.CardGiftcard,
                     if (hasActiveOrganizationFilter) {
-                        "No items match these filters. Tap All to clear the filters."
+                        filteredEmptyMessage
                     } else {
-                        "No rewards or gift cards yet. Scan or add a card to get started."
+                        stringResource(Res.string.home_empty_rewards)
                     }
                 )
             }
@@ -373,7 +407,7 @@ fun HomeScreen(
                     packDocumentTypesById = packDocumentTypesById,
                     packCountriesByPackId = packCountriesByPackId,
                     onQuickActions = { document -> quickActionsRecordId = document.id },
-                    localeTag = localeTag
+                    localeTag = activeLocaleTag
                 )
             }
         }
@@ -386,7 +420,7 @@ fun HomeScreen(
         DocumentQuickActionsSheet(
             record = quickActionsRecord,
             docType = packDocumentTypesById[quickActionsRecord.qualifiedTypeId],
-            localeTag = localeTag,
+            localeTag = activeLocaleTag,
             onCopyNumber = { number ->
                 quickActionsRecordId = null
                 onCopyPrimaryNumber(quickActionsRecord, number)
@@ -403,7 +437,11 @@ fun HomeScreen(
                 val pinned = viewModel.togglePin(quickActionsRecord, isPro = isPro)
                 quickActionsRecordId = null
                 if (!pinned) {
-                    scope.launch { snackbarHostState.showSnackbar(pinLimitMessage(isPro)) }
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            if (isPro) pinLimitProMessage else pinLimitFreeMessage
+                        )
+                    }
                 }
             },
             onDismiss = { quickActionsRecordId = null }
@@ -423,7 +461,7 @@ fun HomeScreen(
             },
             enabledPackIds = enabledPackIds,
             packDocumentTypes = packDocumentTypes,
-            localeTag = localeTag,
+            localeTag = activeLocaleTag,
             isPro = isPro,
             savedCardCount = dynamicDocuments.size
         )

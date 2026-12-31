@@ -36,11 +36,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.R
 import com.impactflowlabs.cardkeeper.capture.EmvCardParser
 import com.impactflowlabs.cardkeeper.data.entity.CustomCardCategories
 import com.impactflowlabs.cardkeeper.monetization.FeatureGate
@@ -139,12 +141,12 @@ fun DynamicAddDocumentRoute(
                 NfcHardwareStatus.ENABLED -> state.showNfcScanDialog = true
                 NfcHardwareStatus.DISABLED -> state.showNfcDisabledDialog = true
                 NfcHardwareStatus.UNSUPPORTED -> scope.launch {
-                    snackbarHostState.showSnackbar("NFC not supported on this device.")
+                    snackbarHostState.showSnackbar(context.getString(R.string.ui_nfc_not_supported))
                 }
             }
         } else {
             scope.launch {
-                snackbarHostState.showSnackbar("NFC permission is required to scan cards.")
+                snackbarHostState.showSnackbar(context.getString(R.string.ui_nfc_permission_required))
             }
         }
     }
@@ -273,15 +275,27 @@ fun DynamicAddDocumentRoute(
             topBar = {
                 TopAppBar(
                     title = {
-                        val verb = if (existingRecord != null || !recordId.isNullOrBlank()) "Edit" else "Add"
-                        Text(docType?.localizedDisplayName(localeTag)?.let { "$verb $it" } ?: "$verb Document")
+                        val isEdit = existingRecord != null || !recordId.isNullOrBlank()
+                        val typeName = docType?.localizedDisplayName(localeTag)
+                        Text(
+                            if (typeName != null) {
+                                stringResource(
+                                    if (isEdit) R.string.ui_title_edit_named else R.string.ui_title_add_named,
+                                    typeName
+                                )
+                            } else {
+                                stringResource(
+                                    if (isEdit) R.string.ui_title_edit_document else R.string.ui_title_add_document
+                                )
+                            }
+                        )
                     },
                     navigationIcon = {
                         IconButton(onClick = {
                             cleanupSessionImages()
                             navigateBack(null)
                         }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.ui_back))
                         }
                     },
                     actions = {
@@ -289,7 +303,7 @@ fun DynamicAddDocumentRoute(
                             onClick = onSave,
                             enabled = !state.isScanning && docType != null
                         ) {
-                            Text("Save")
+                            Text(stringResource(R.string.ui_save))
                         }
                     }
                 )
@@ -309,7 +323,7 @@ fun DynamicAddDocumentRoute(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Document type schema unavailable.",
+                        text = stringResource(R.string.document_type_schema_unavailable),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -346,11 +360,10 @@ fun DynamicAddDocumentRoute(
                     isScanning = state.isScanning,
                     isEditing = existingRecord != null,
                     validationErrors = state.validationErrors,
-                    saveButtonLabel = if (existingRecord != null) {
-                        "Update ${docType.localizedDisplayName(localeTag)}"
-                    } else {
-                        "Save ${docType.localizedDisplayName(localeTag)}"
-                    },
+                    saveButtonLabel = stringResource(
+                        if (existingRecord != null) R.string.ui_update_named else R.string.ui_save_named,
+                        docType.localizedDisplayName(localeTag)
+                    ),
                     organizationFolder = organizationFolder,
                     onOrganizationFolderChange = { organizationFolder = it },
                     organizationTags = organizationTagsText,
@@ -366,7 +379,7 @@ fun DynamicAddDocumentRoute(
                                     Log.w(DYNAMIC_ADD_TAG, "NFC permission launch failed: ${e.javaClass.simpleName}")
                                 }
                                 scope.launch {
-                                    snackbarHostState.showSnackbar("NFC permission is required to scan cards.")
+                                    snackbarHostState.showSnackbar(context.getString(R.string.ui_nfc_permission_required))
                                 }
                             }
                         } else {
@@ -401,11 +414,27 @@ fun DynamicAddDocumentRoute(
                             state.validationErrors = state.validationErrors - merge.updatedKeys
                             val hasCvvField = docType?.definition?.fields?.any { it.key == "cvv" } == true
                             val needsCvvReminder = hasCvvField && merge.merged["cvv"].isNullOrBlank()
-                            val message = formatNfcMergeMessage(merge, needsCvvReminder)
+                            val base = when {
+                                merge.totalUpdated == 0 ->
+                                    context.getString(R.string.ui_nfc_merge_matches)
+                                merge.replacedCount > 0 ->
+                                    context.getString(
+                                        R.string.ui_nfc_merge_updated,
+                                        merge.totalUpdated,
+                                        merge.replacedCount
+                                    )
+                                else ->
+                                    context.getString(R.string.ui_nfc_merge_filled, merge.addedCount)
+                            }
+                            val message = if (needsCvvReminder) {
+                                base + " " + context.getString(R.string.ui_nfc_cvv_reminder)
+                            } else {
+                                base
+                            }
                             scope.launch { snackbarHostState.showSnackbar(message) }
                         }
                         is NfcReadResult.Failure -> {
-                            val message = nfcFailureMessage(result.reason)
+                            val message = context.getString(nfcFailureRes(result.reason))
                             scope.launch { snackbarHostState.showSnackbar(message) }
                         }
                     }
@@ -418,7 +447,7 @@ fun DynamicAddDocumentRoute(
                 context = context,
                 onSettingsLaunchFailed = {
                     scope.launch {
-                        snackbarHostState.showSnackbar("Could not open NFC settings. Enable NFC manually.")
+                        snackbarHostState.showSnackbar(context.getString(R.string.ui_nfc_settings_failed))
                     }
                 },
                 onDismiss = { state.showNfcDisabledDialog = false }

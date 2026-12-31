@@ -54,13 +54,30 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.monetization.EntitlementPolicy
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.form_clear_search
+import kards.shared.generated.resources.form_collapse_group
+import kards.shared.generated.resources.form_expand_group
+import kards.shared.generated.resources.form_free_limit_banner
+import kards.shared.generated.resources.form_group_custom
+import kards.shared.generated.resources.form_group_finance
+import kards.shared.generated.resources.form_group_identity
+import kards.shared.generated.resources.form_group_other
+import kards.shared.generated.resources.form_group_rewards
+import kards.shared.generated.resources.form_group_travel
+import kards.shared.generated.resources.form_no_documents_match
+import kards.shared.generated.resources.scan_document
+import kards.shared.generated.resources.search_documents
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Represents a selectable document/card tile inside [AddItemSheet].
@@ -257,8 +274,11 @@ fun AddItemSheet(
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                 ) {
                     Text(
-                        text = "${EntitlementPolicy.FREE_CARD_LIMIT}/${EntitlementPolicy.FREE_CARD_LIMIT} free cards used. " +
-                            "Saving a new card requires Kards Pro.",
+                        text = stringResource(
+                            Res.string.form_free_limit_banner,
+                            EntitlementPolicy.FREE_CARD_LIMIT,
+                            EntitlementPolicy.FREE_CARD_LIMIT
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -278,12 +298,12 @@ fun AddItemSheet(
             ) {
                 Icon(
                     imageVector = Icons.Filled.QrCodeScanner,
-                    contentDescription = "Scan Document",
+                    contentDescription = stringResource(Res.string.scan_document),
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Scan Document",
+                    text = stringResource(Res.string.scan_document),
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     softWrap = false,
@@ -298,7 +318,7 @@ fun AddItemSheet(
                 modifier = Modifier.fillMaxWidth().testTag("add_sheet_search"),
                 placeholder = {
                     Text(
-                        text = "Search documents",
+                        text = stringResource(Res.string.search_documents),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
@@ -316,7 +336,7 @@ fun AddItemSheet(
                         IconButton(onClick = { searchQuery = "" }) {
                             Icon(
                                 imageVector = Icons.Filled.Clear,
-                                contentDescription = "Clear search",
+                                contentDescription = stringResource(Res.string.form_clear_search),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -360,7 +380,7 @@ fun AddItemSheet(
             if (groups.isEmpty() && searchQuery.isNotBlank()) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "No documents match \"${searchQuery.trim()}\"",
+                    text = stringResource(Res.string.form_no_documents_match, searchQuery.trim()),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -399,6 +419,15 @@ private fun AddSheetGroupSection(
         targetValue = if (isExpanded) 180f else 0f,
         label = "group_chevron_rotation"
     )
+    val displayTitle = when (group.title) {
+        "Finance" -> stringResource(Res.string.form_group_finance)
+        "Identity" -> stringResource(Res.string.form_group_identity)
+        "Travel" -> stringResource(Res.string.form_group_travel)
+        "Gift & Rewards" -> stringResource(Res.string.form_group_rewards)
+        "Other" -> stringResource(Res.string.form_group_other)
+        "Custom Card" -> stringResource(Res.string.form_group_custom)
+        else -> group.title
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -410,7 +439,7 @@ private fun AddSheetGroupSection(
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
-            text = group.title,
+            text = displayTitle,
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -429,7 +458,11 @@ private fun AddSheetGroupSection(
         }
         Icon(
             imageVector = Icons.Filled.ExpandMore,
-            contentDescription = if (isExpanded) "Collapse ${group.title}" else "Expand ${group.title}",
+            contentDescription = if (isExpanded) {
+                stringResource(Res.string.form_collapse_group, displayTitle)
+            } else {
+                stringResource(Res.string.form_expand_group, displayTitle)
+            },
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .size(18.dp)
@@ -472,7 +505,9 @@ private fun AddSheetTile(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.sizeIn(minHeight = 42.dp),
+        modifier = modifier
+            .sizeIn(minHeight = 48.dp)
+            .semantics { contentDescription = item.label },
         shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
@@ -484,7 +519,7 @@ private fun AddSheetTile(
         ) {
             Icon(
                 imageVector = item.icon,
-                contentDescription = item.label,
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(16.dp)
             )

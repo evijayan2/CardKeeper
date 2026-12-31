@@ -1,12 +1,10 @@
 
 package com.impactflowlabs.cardkeeper
 
-import android.Manifest
 import android.app.AlertDialog
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.security.keystore.KeyPermanentlyInvalidatedException
@@ -15,20 +13,32 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.fragment.app.FragmentActivity
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences
 import com.impactflowlabs.cardkeeper.ui.settings.FallbackPasswordDialog
@@ -47,7 +57,7 @@ private enum class AuthFallbackDialogState {
     RECOVERY
 }
 
-class AuthActivity : FragmentActivity() {
+class AuthActivity : AppCompatActivity() {
 
     private lateinit var executor: Executor
     private lateinit var biometricPrompt: BiometricPrompt
@@ -55,12 +65,8 @@ class AuthActivity : FragmentActivity() {
     private var pendingInitialPackId: String? = null
     private var shouldPersistInitialPack: Boolean = false
     private var fallbackDialogState by mutableStateOf(AuthFallbackDialogState.NONE)
-
-    private val requestPermissionsLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
-            // Proceed to main regardless of whether permissions were granted or denied
-            proceedToMain()
-        }
+    private var authError by mutableStateOf<String?>(null)
+    private var authAttempt by mutableIntStateOf(0)
 
     private val keyguardLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -72,14 +78,24 @@ class AuthActivity : FragmentActivity() {
                 shouldPersistInitialPack = false
                 pendingInitialPackId = null
             }
-            checkPermissionsAndProceed()
+            proceedToMain()
         } else {
             finish()
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_FALLBACK_DIALOG_STATE, fallbackDialogState.name)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Restore the fallback dialog across rotation and process death.
+        savedInstanceState?.getString(KEY_FALLBACK_DIALOG_STATE)?.let { saved ->
+            fallbackDialogState = runCatching { AuthFallbackDialogState.valueOf(saved) }
+                .getOrDefault(AuthFallbackDialogState.NONE)
+        }
         window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
         if (BuildConfig.DEBUG) {
             android.util.Log.i("CardKeeperLifecycle", "AuthActivity: onCreate")
@@ -91,31 +107,31 @@ class AuthActivity : FragmentActivity() {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     super.onAuthenticationError(errorCode, errString)
-                    Toast.makeText(applicationContext,
-                        "Authentication error: $errString", Toast.LENGTH_SHORT)
-                        .show()
-                    // If error is fatal (like user canceled), maybe close app?
-                    if (errorCode == BiometricPrompt.ERROR_USER_CANCELED || 
+                    if (errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
                         errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
                         finish()
+                        return
                     }
+                    // Lockout, timeout and other errors must not leave the user on a dead-end spinner.
+                    authError = getString(R.string.ui_auth_error_format, errString)
                 }
 
                 override fun onAuthenticationSucceeded(
                     result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
+                    authError = null
                     if (shouldPersistInitialPack) {
                         SharedPrefsRegionPackPreferences(applicationContext)
                             .applyInitialRegionSelection(pendingInitialPackId)
                         shouldPersistInitialPack = false
                         pendingInitialPackId = null
                     }
-                    checkPermissionsAndProceed()
+                    proceedToMain()
                 }
 
                 override fun onAuthenticationFailed() {
                     super.onAuthenticationFailed()
-                    Toast.makeText(applicationContext, "Authentication failed",
+                    Toast.makeText(applicationContext, getString(R.string.ui_auth_failed),
                         Toast.LENGTH_SHORT)
                         .show()
                 }
@@ -124,12 +140,12 @@ class AuthActivity : FragmentActivity() {
         val allowedAuthenticators = allowedAuthenticators()
 
         val promptBuilder = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Biometric login for Kards")
-            .setSubtitle("Log in using your biometric credential")
+            .setTitle(getString(R.string.ui_biometric_login_title))
+            .setSubtitle(getString(R.string.ui_biometric_login_subtitle))
             .setAllowedAuthenticators(allowedAuthenticators)
 
         if ((allowedAuthenticators and BiometricManager.Authenticators.DEVICE_CREDENTIAL) == 0) {
-            promptBuilder.setNegativeButtonText("Cancel")
+            promptBuilder.setNegativeButtonText(getString(R.string.ui_cancel))
         }
 
         promptInfo = promptBuilder.build()
@@ -157,12 +173,49 @@ class AuthActivity : FragmentActivity() {
                     val isKeyCreated = remember { KeyManager.isKeyCreated(this) }
                     
                     if (isKeyCreated) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text("Verifying Security...")
+                        val error = authError
+                        if (error != null) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(24.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.could_not_verify_identity),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = error,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Spacer(modifier = Modifier.height(24.dp))
+                                Button(
+                                    onClick = {
+                                        authError = null
+                                        authAttempt += 1
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                ) {
+                                    Text(stringResource(R.string.ui_try_again))
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                TextButton(
+                                    onClick = { finishAffinity() },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                ) {
+                                    Text(stringResource(R.string.ui_exit))
+                                }
+                            }
+                        } else {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(stringResource(R.string.ui_verifying_security))
+                            }
                         }
-                        
-                        LaunchedEffect(Unit) {
-                            if (fallbackDialogState == AuthFallbackDialogState.NONE) {
+
+                        LaunchedEffect(authAttempt) {
+                            if (fallbackDialogState == AuthFallbackDialogState.NONE && authError == null) {
                                 checkAndAuthenticate()
                             }
                         }
@@ -187,7 +240,7 @@ class AuthActivity : FragmentActivity() {
 
                     when (fallbackDialogState) {
                         AuthFallbackDialogState.SETUP -> FallbackPasswordDialog(
-                            dismissLabel = "Later",
+                            dismissLabel = stringResource(R.string.ui_later),
                             allowOutsideDismiss = false,
                             onDismiss = {
                                 fallbackDialogState = AuthFallbackDialogState.NONE
@@ -225,13 +278,12 @@ class AuthActivity : FragmentActivity() {
                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
                      showDeviceCredentialFallback()
                  } else {
-                     Toast.makeText(this, "No biometric features available", Toast.LENGTH_LONG).show()
+                     Toast.makeText(this, getString(R.string.ui_no_biometrics), Toast.LENGTH_LONG).show()
                      showSecurityRequiredDialog()
                  }
             }
             BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> {
-                Toast.makeText(this, "Biometric features are currently unavailable.", Toast.LENGTH_SHORT).show()
-                finish()
+                showAuthError(getString(R.string.ui_biometrics_unavailable))
             }
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
@@ -242,7 +294,8 @@ class AuthActivity : FragmentActivity() {
                 }
             }
             else -> {
-                unlockAndProceed()
+                // Unknown status: fail closed instead of skipping authentication.
+                showAuthError(getString(R.string.ui_device_security_error))
             }
         }
     }
@@ -256,8 +309,8 @@ class AuthActivity : FragmentActivity() {
             return
         }
         val intent = keyguardManager.createConfirmDeviceCredentialIntent(
-            "Authenticate to access your Kards vault",
-            "Please enter your PIN, pattern, or password to continue."
+            getString(R.string.ui_device_credential_title),
+            getString(R.string.ui_device_credential_subtitle)
         )
         if (intent != null) {
             keyguardLauncher.launch(intent)
@@ -278,32 +331,6 @@ class AuthActivity : FragmentActivity() {
         }
     }
 
-    private fun checkPermissionsAndProceed() {
-        val permissionsToRequest = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-        if (ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.CAMERA
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            permissionsToRequest.add(Manifest.permission.CAMERA)
-        }
-
-        if (permissionsToRequest.isNotEmpty()) {
-            requestPermissionsLauncher.launch(permissionsToRequest.toTypedArray())
-        } else {
-            proceedToMain()
-        }
-    }
-
     private fun proceedToMain() {
         try {
             // This will either generate new key or fetch existing one
@@ -320,7 +347,7 @@ class AuthActivity : FragmentActivity() {
         } catch (e: UnrecoverableKeyException) {
             showFallbackRecoveryDialog()
         } catch (_: Exception) {
-            Toast.makeText(this, "Failed to unlock secure storage. Please try again.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.ui_unlock_failed), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -333,7 +360,7 @@ class AuthActivity : FragmentActivity() {
         if (!KeyManager.hasFallbackPassword(applicationContext)) {
             Toast.makeText(
                 this,
-                "Device security key was invalidated and no fallback password was set.",
+                getString(R.string.ui_key_invalidated_no_fallback),
                 Toast.LENGTH_LONG
             ).show()
             showSecurityRequiredDialog()
@@ -342,18 +369,22 @@ class AuthActivity : FragmentActivity() {
         fallbackDialogState = AuthFallbackDialogState.RECOVERY
     }
 
-    private fun unlockAndProceed() {
-        checkPermissionsAndProceed()
+    private fun showAuthError(message: String) {
+        authError = message
     }
 
     private fun showSecurityRequiredDialog() {
         AlertDialog.Builder(this)
-            .setTitle("Device Security Required")
-            .setMessage("To secure your data, Kards requires your device to be protected by a Lock Screen (PIN, Pattern, or Password) or Biometrics.\n\nPlease set up security in Android Settings and try again.")
-            .setPositiveButton("Exit") { _, _ ->
+            .setTitle(getString(R.string.ui_device_security_required))
+            .setMessage(getString(R.string.ui_device_security_required_message))
+            .setPositiveButton(getString(R.string.ui_exit)) { _, _ ->
                 finishAffinity()
             }
             .setCancelable(false)
             .show()
+    }
+
+    companion object {
+        private const val KEY_FALLBACK_DIALOG_STATE = "fallback_dialog_state"
     }
 }

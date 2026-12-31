@@ -8,12 +8,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.form_all
+import kards.shared.generated.resources.form_global
+import org.jetbrains.compose.resources.stringResource
 
 private const val GLOBE = "\uD83C\uDF10"
 
@@ -22,8 +25,12 @@ private data class RegionChip(
     val label: String
 )
 
-private fun regionChips(choices: List<AddSheetPackChoice>): List<RegionChip> =
-    listOf(RegionChip(null, "$GLOBE All"), RegionChip("global", "$GLOBE Global")) +
+private fun regionChips(
+    choices: List<AddSheetPackChoice>,
+    allLabel: String,
+    globalLabel: String
+): List<RegionChip> =
+    listOf(RegionChip(null, "$GLOBE $allLabel"), RegionChip("global", "$GLOBE $globalLabel")) +
         choices.map { choice ->
             val flag = countryFlagEmoji(choice.countryCode)
             RegionChip(choice.packId, if (flag.isEmpty()) choice.code else "$flag ${choice.code}")
@@ -66,7 +73,9 @@ internal fun AddSheetRegionChips(
     onSelect: (String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val chips = remember(choices) { regionChips(choices) }
+    val allLabel = stringResource(Res.string.form_all)
+    val globalLabel = stringResource(Res.string.form_global)
+    val chips = regionChips(choices, allLabel, globalLabel)
     Layout(
         modifier = modifier,
         content = {

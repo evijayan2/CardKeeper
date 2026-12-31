@@ -27,6 +27,15 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.security.PasswordStrength
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.set_fair
+import kards.shared.generated.resources.set_good
+import kards.shared.generated.resources.set_hide_password
+import kards.shared.generated.resources.set_show_password
+import kards.shared.generated.resources.set_strength
+import kards.shared.generated.resources.set_strong
+import kards.shared.generated.resources.set_weak
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Shared password input field with visibility toggle and keyboard hardening
@@ -61,7 +70,9 @@ fun HardenedPasswordField(
                 IconButton(onClick = toggle, enabled = enabled) {
                     Icon(
                         imageVector = if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                        contentDescription = if (showPassword) "Hide password" else "Show password"
+                        contentDescription = stringResource(
+                            if (showPassword) Res.string.set_hide_password else Res.string.set_show_password
+                        )
                     )
                 }
             }
@@ -97,12 +108,19 @@ fun PasswordStrengthMeter(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Strength",
+                text = stringResource(Res.string.set_strength),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = strength.label,
+                text = stringResource(
+                    when (strength) {
+                        PasswordStrength.WEAK -> Res.string.set_weak
+                        PasswordStrength.FAIR -> Res.string.set_fair
+                        PasswordStrength.GOOD -> Res.string.set_good
+                        PasswordStrength.STRONG -> Res.string.set_strong
+                    }
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = barColor
             )

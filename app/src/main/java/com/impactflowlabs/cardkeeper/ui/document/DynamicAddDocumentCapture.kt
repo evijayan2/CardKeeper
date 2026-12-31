@@ -26,6 +26,7 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.R
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.scanning.DynamicDocumentScanner
@@ -150,15 +151,17 @@ internal fun rememberDynamicDocumentCapture(
                     state.validationErrors = state.validationErrors - extractedKeys
                 }
                 if (totalFilled > 0) {
-                    snackbarHostState.showSnackbar("Extracted $totalFilled field(s)")
+                    snackbarHostState.showSnackbar(
+                        context.getString(R.string.ui_extracted_fields, totalFilled)
+                    )
                 } else if (targetType != null && supportsMrzCapture(targetType) && target == DynamicCaptureTarget.FRONT && targetType.definition.extractions == null) {
-                    snackbarHostState.showSnackbar("No MRZ detected. Capture the full MRZ lines clearly.")
+                    snackbarHostState.showSnackbar(context.getString(R.string.ui_no_mrz_detected))
                 } else if (targetType != null && (targetType.definition.extractions != null || supportsMrzCapture(targetType))) {
-                    snackbarHostState.showSnackbar("No new fields detected from this image.")
+                    snackbarHostState.showSnackbar(context.getString(R.string.ui_no_new_fields))
                 }
             } catch (e: Exception) {
                 Log.w(DYNAMIC_ADD_TAG, "Capture failed for $qualifiedTypeId: ${e.javaClass.simpleName}")
-                snackbarHostState.showSnackbar("Could not process image")
+                snackbarHostState.showSnackbar(context.getString(R.string.ui_could_not_process_image))
             } finally {
                 state.isScanning = false
             }
@@ -215,7 +218,7 @@ internal fun rememberDynamicDocumentCapture(
             action?.invoke()
         } else {
             scope.launch {
-                snackbarHostState.showSnackbar("Camera permission is required to scan documents.")
+                snackbarHostState.showSnackbar(context.getString(R.string.ui_camera_permission_required))
             }
         }
     }

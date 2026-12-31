@@ -22,6 +22,20 @@ import com.impactflowlabs.cardkeeper.data.entity.GiftCard
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperSaveButton
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperScanButtons
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperTextField
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.form_barcode_content
+import kards.shared.generated.resources.form_gift_card_code_optional
+import kards.shared.generated.resources.form_notes_optional
+import kards.shared.generated.resources.form_pin_optional
+import kards.shared.generated.resources.form_provider_name_hint
+import kards.shared.generated.resources.form_qr_code_content
+import kards.shared.generated.resources.form_required
+import kards.shared.generated.resources.form_scan_code
+import kards.shared.generated.resources.form_scan_data
+import kards.shared.generated.resources.form_scan_to_populate
+import kards.shared.generated.resources.qr_code_format_detected
+import kards.shared.generated.resources.save_gift_card
+import org.jetbrains.compose.resources.stringResource
 
 class GiftCardFormState(initialItem: GiftCard?) {
     var providerName by mutableStateOf(initialItem?.providerName ?: "")
@@ -84,9 +98,9 @@ fun GiftCardForm(
                 state.providerName = it 
                 state.providerNameError = false
             },
-            label = "Provider Name (e.g., Amazon)",
+            label = stringResource(Res.string.form_provider_name_hint),
             isError = state.providerNameError,
-            supportingText = { if (state.providerNameError) Text("Required") }
+            supportingText = { if (state.providerNameError) Text(stringResource(Res.string.form_required)) }
         )
 
         // 3. Card Number (Manual Entry, No Scanner)
@@ -96,7 +110,7 @@ fun GiftCardForm(
                 state.cardNumber = it
                 state.cardNumberError = false
             },
-            label = "Gift Card Code (Optional)",
+            label = stringResource(Res.string.form_gift_card_code_optional),
             isError = state.cardNumberError,
             // supportingText = { if (state.cardNumberError) Text("Required") } // Optional now
         )
@@ -106,13 +120,13 @@ fun GiftCardForm(
         CardKeeperTextField(
             value = state.pin,
             onValueChange = { state.pin = it },
-            label = "PIN (Optional)"
+            label = stringResource(Res.string.form_pin_optional)
         )
         
         Spacer(modifier = Modifier.height(8.dp))
 
         // 5. Scan Data (Barcode/QR)
-        Text("Scan data", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(stringResource(Res.string.form_scan_data), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
         
         CardKeeperTextField(
             value = state.barcode ?: state.qrCode ?: "",
@@ -120,18 +134,19 @@ fun GiftCardForm(
                 // Mostly read-only from scan, but allowing edit if specifically barcode
                 state.barcode = it 
             },
-            label = if (state.qrCode != null) "QR Code Content" else "Barcode Content",
-            placeholder = { Text("Scan to populate") },
+            label = if (state.qrCode != null) stringResource(Res.string.form_qr_code_content)
+            else stringResource(Res.string.form_barcode_content),
+            placeholder = { Text(stringResource(Res.string.form_scan_to_populate)) },
             trailingIcon = {
                 IconButton(
                     onClick = onScanBarcode
-                ) { Icon(Icons.Filled.PhotoCamera, "Scan Code") }
+                ) { Icon(Icons.Filled.PhotoCamera, stringResource(Res.string.form_scan_code)) }
             }
         )
         
         if (state.qrCode != null) {
             Text(
-                text = "QR Code Format Detected", 
+                text = stringResource(Res.string.qr_code_format_detected), 
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary
             )
@@ -142,7 +157,7 @@ fun GiftCardForm(
         CardKeeperTextField(
             value = state.notes,
             onValueChange = { state.notes = it },
-            label = "Notes (Optional)",
+            label = stringResource(Res.string.form_notes_optional),
             minLines = 2
         )
         
@@ -150,7 +165,7 @@ fun GiftCardForm(
 
         CardKeeperSaveButton(
             onClick = { onSave() },
-            text = "Save Gift Card"
+            text = stringResource(Res.string.save_gift_card)
         )
     }
 }

@@ -50,6 +50,18 @@ import com.impactflowlabs.cardkeeper.ui.common.FullScreenImageViewer
 import com.impactflowlabs.cardkeeper.ui.common.RegionTagBadge
 import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
 import com.impactflowlabs.cardkeeper.ui.common.shouldShowCardImagePair
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.extra_pages_label
+import kards.shared.generated.resources.misc_additional_pages
+import kards.shared.generated.resources.misc_call_field
+import kards.shared.generated.resources.misc_copy
+import kards.shared.generated.resources.misc_full_number_not_stored
+import kards.shared.generated.resources.misc_hide
+import kards.shared.generated.resources.misc_open_field
+import kards.shared.generated.resources.misc_page_n
+import kards.shared.generated.resources.misc_reveal
+import kards.shared.generated.resources.misc_tap_full_screen
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Resolves declarative `cardColorToken` values from Region Packs to Compose colors.
@@ -104,7 +116,7 @@ fun DynamicDocumentDetailView(
     frontImagePath: String? = null,
     backImagePath: String? = null,
     extraImagePaths: List<String> = emptyList(),
-    extraPagesLabel: String = "Additional pages",
+    extraPagesLabel: String? = null,
     modifier: Modifier = Modifier
 ) {
     val platformContext = LocalPlatformContext.current
@@ -225,7 +237,11 @@ fun DynamicDocumentDetailView(
         if (extraImagePaths.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "$extraPagesLabel (${extraImagePaths.size})",
+                    text = stringResource(
+                        Res.string.extra_pages_label,
+                        extraPagesLabel ?: stringResource(Res.string.misc_additional_pages),
+                        extraImagePaths.size
+                    ),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -241,12 +257,12 @@ fun DynamicDocumentDetailView(
                         ) {
                             AsyncImage(
                                 model = ImageRequest.Builder(platformContext).data(path).crossfade(true).build(),
-                                contentDescription = "Page ${index + 1}",
+                                contentDescription = stringResource(Res.string.misc_page_n, index + 1),
                                 modifier = Modifier.size(90.dp, 120.dp),
                                 contentScale = ContentScale.Crop
                             )
                             Text(
-                                text = "Page ${index + 1}",
+                                text = stringResource(Res.string.misc_page_n, index + 1),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -278,7 +294,7 @@ fun DynamicDocumentDetailView(
                     if (onOpenFullscreenBarcode != null) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Tap to view full screen",
+                            text = stringResource(Res.string.misc_tap_full_screen),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFF475569)
                         )
@@ -397,7 +413,7 @@ private fun DynamicFieldRow(
             )
             if (field.sensitive && revealValue == null && !revealed) {
                 Text(
-                    text = "Full number not stored",
+                    text = stringResource(Res.string.misc_full_number_not_stored),
                     style = MaterialTheme.typography.labelSmall,
                     color = contentColor.copy(alpha = 0.7f)
                 )
@@ -408,7 +424,10 @@ private fun DynamicFieldRow(
                 IconButton(onClick = onDial) {
                     Icon(
                         imageVector = Icons.Filled.Call,
-                        contentDescription = "Call ${field.localizedLabel(localeTag)}",
+                        contentDescription = stringResource(
+                            Res.string.misc_call_field,
+                            field.localizedLabel(localeTag)
+                        ),
                         tint = contentColor
                     )
                 }
@@ -417,7 +436,10 @@ private fun DynamicFieldRow(
                 IconButton(onClick = onOpenUrl) {
                     Icon(
                         imageVector = Icons.Filled.OpenInBrowser,
-                        contentDescription = "Open ${field.localizedLabel(localeTag)}",
+                        contentDescription = stringResource(
+                            Res.string.misc_open_field,
+                            field.localizedLabel(localeTag)
+                        ),
                         tint = contentColor
                     )
                 }
@@ -426,7 +448,11 @@ private fun DynamicFieldRow(
                 IconButton(onClick = onToggleReveal) {
                     Icon(
                         imageVector = if (revealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                        contentDescription = if (revealed) "Hide" else "Reveal",
+                        contentDescription = if (revealed) {
+                            stringResource(Res.string.misc_hide)
+                        } else {
+                            stringResource(Res.string.misc_reveal)
+                        },
                         tint = contentColor
                     )
                 }
@@ -435,7 +461,7 @@ private fun DynamicFieldRow(
                 IconButton(onClick = onCopy) {
                     Icon(
                         imageVector = Icons.Filled.ContentCopy,
-                        contentDescription = "Copy",
+                        contentDescription = stringResource(Res.string.misc_copy),
                         tint = contentColor
                     )
                 }

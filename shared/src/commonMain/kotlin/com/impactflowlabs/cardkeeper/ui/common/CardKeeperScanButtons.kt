@@ -15,18 +15,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.form_back_captured
+import kards.shared.generated.resources.form_back_cd
+import kards.shared.generated.resources.form_document_images
+import kards.shared.generated.resources.form_front_captured
+import kards.shared.generated.resources.form_front_cd
+import kards.shared.generated.resources.form_scan_back
+import kards.shared.generated.resources.form_scan_front
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun CardKeeperScanButtons(
     hasFrontImage: Boolean,
     onScanFront: () -> Unit,
-    sectionTitle: String = "Document images",
-    frontLabel: String = "Scan Front",
-    frontCapturedLabel: String = "Front Captured",
+    sectionTitle: String = stringResource(Res.string.form_document_images),
+    frontLabel: String = stringResource(Res.string.form_scan_front),
+    frontCapturedLabel: String = stringResource(Res.string.form_front_captured),
     hasBackImage: Boolean = false,
     onScanBack: (() -> Unit)? = null,
-    backLabel: String = "Scan Back",
-    backCapturedLabel: String = "Back Captured",
+    backLabel: String = stringResource(Res.string.form_scan_back),
+    backCapturedLabel: String = stringResource(Res.string.form_back_captured),
     showBack: Boolean = true,
     modifier: Modifier = Modifier
 ) {
@@ -48,7 +57,7 @@ fun CardKeeperScanButtons(
                 else ButtonDefaults.buttonColors()
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Filled.PhotoCamera, "Front")
+                    Icon(Icons.Filled.PhotoCamera, stringResource(Res.string.form_front_cd))
                     Text(if (hasFrontImage) frontCapturedLabel else frontLabel)
                 }
             }
@@ -65,7 +74,7 @@ fun CardKeeperScanButtons(
                     else ButtonDefaults.buttonColors()
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Filled.PhotoCamera, "Back")
+                        Icon(Icons.Filled.PhotoCamera, stringResource(Res.string.form_back_cd))
                         Text(if (hasBackImage) backCapturedLabel else backLabel)
                     }
                 }

@@ -1,4 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Kards</string>
+    <string name="pack_health">Pack Health</string>
+    <string name="report_layout_change">Report Layout Change</string>
+    <string name="health_tracking_local">Health tracking stays strictly local and contains zero personal data.</string>
+    <string name="camera_access_needed">Camera Access Needed</string>
+    <string name="camera_unavailable">Camera Unavailable</string>
+    <string name="camera_access_needed_msg">Camera access is needed to scan cards. You can still enter details manually.</string>
+    <string name="could_not_verify_identity">Could not verify your identity</string>
+    <string name="document_not_found">Document not found.</string>
+    <string name="document_type_schema_unavailable">Document type schema unavailable.</string>
+    <string name="unable_generate_qr">Unable to generate QR code</string>
+    <string name="scan_qr_for_verification">Scan this QR for verification</string>
+    <string name="scan_barcode">Scan this barcode</string>
+    <string name="schema_unavailable">Schema unavailable for this document type.</string>
+    <string name="hold_card_steady">Hold your contactless credit or debit card steady against the back of your phone.</string>
+    <string name="protect_pdf_aes">Protect this PDF with AES-256 encryption (min %1$d characters). Share the password via a separate channel.</string>
+    <string name="stored_only_device">Stored only on this device with hardware encryption.</string>
+    <string name="suggested_pack_label">Suggested from your device. Global Essentials is always enabled.</string>
+    <string name="tap_shutter_ready">Tap the shutter when ready</string>
+    <string name="unable_generate_qr_code">Unable to generate QR code</string>
+    <string name="unable_start_camera">Unable to start the camera on this device. You can choose an image from your gallery instead.</string>
+    <string name="valid_chip_fields">Valid chip fields will replace existing values. CVV is never stored on contactless chips, so enter it manually or scan the back photo.</string>
+    <string name="fallback_master_password">Your device lock screen or biometrics changed. Enter your Fallback Master Password to unlock Kards.</string>
 </resources>

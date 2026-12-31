@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kards</string>
+    <string name="pack_health">பேக் ஆரோக்கியம்</string>
+    <string name="report_layout_change">வடிவமைப்பு மாற்றத்தைப் புகாரளிக்கவும்</string>
+    <string name="health_tracking_local">ஆரோக்கியக் கண்காணிப்பு முழுவதும் உள்ளூரில் மட்டுமே இருக்கும்; தனிப்பட்ட தரவு எதுவும் சேமிக்கப்படாது.</string>
+    <string name="camera_access_needed">கேமரா அணுகல் தேவை</string>
+    <string name="camera_unavailable">கேமரா கிடைக்கவில்லை</string>
+    <string name="camera_access_needed_msg">அட்டைகளை ஸ்கேன் செய்ய கேமரா அணுகல் தேவை. விவரங்களை கைமுறையாகவும் உள்ளிடலாம்.</string>
+    <string name="could_not_verify_identity">உங்கள் அடையாளத்தைச் சரிபார்க்க முடியவில்லை</string>
+    <string name="document_not_found">ஆவணம் கிடைக்கவில்லை.</string>
+    <string name="document_type_schema_unavailable">ஆவண வகை திட்டவரைபடம் கிடைக்கவில்லை.</string>
+    <string name="unable_generate_qr">QR குறியீட்டை உருவாக்க முடியவில்லை</string>
+    <string name="scan_qr_for_verification">சரிபார்ப்புக்கு இந்த QR-ஐ ஸ்கேன் செய்யவும்</string>
+    <string name="scan_barcode">இந்த பார்கோடை ஸ்கேன் செய்யவும்</string>
+    <string name="schema_unavailable">இந்த ஆவண வகைக்கு திட்டவரைபடம் கிடைக்கவில்லை.</string>
+    <string name="hold_card_steady">உங்கள் கான்டாக்ட்லெஸ் கிரெடிட் அல்லது டெபிட் அட்டையை தொலைபேசியின் பின்புறத்தில் அசைவின்றி பிடிக்கவும்.</string>
+    <string name="protect_pdf_aes">இந்த PDF-ஐ AES-256 மறையாக்கத்தால் பாதுகாக்கவும் (குறைந்தது %1$d எழுத்துகள்). கடவுச்சொல்லை தனி வழியில் அனுப்பவும்.</string>
+    <string name="stored_only_device">இந்தச் சாதனத்தில் மட்டுமே வன்பொருள் மறையாக்கத்துடன் சேமிக்கப்படுகிறது.</string>
+    <string name="suggested_pack_label">உங்கள் சாதனத்திலிருந்து பரிந்துரைக்கப்பட்டது. Global Essentials எப்போதும் இயக்கப்பட்டிருக்கும்.</string>
+    <string name="tap_shutter_ready">தயாராக இருக்கும்போது ஷட்டரைத் தட்டவும்</string>
+    <string name="unable_generate_qr_code">QR குறியீட்டை உருவாக்க முடியவில்லை</string>
+    <string name="unable_start_camera">இந்தச் சாதனத்தில் கேமராவைத் தொடங்க முடியவில்லை. அதற்குப் பதிலாக கேலரியிலிருந்து படத்தைத் தேர்வு செய்யலாம்.</string>
+    <string name="valid_chip_fields">செல்லுபடியாகும் சிப் புலங்கள் தற்போதைய மதிப்புகளை மாற்றும். கான்டாக்ட்லெஸ் சிப்பில் CVV ஒருபோதும் சேமிக்கப்படாது, எனவே அதை கைமுறையாக உள்ளிடவும் அல்லது பின்புற புகைப்படத்தை ஸ்கேன் செய்யவும்.</string>
+    <string name="fallback_master_password">உங்கள் சாதனத்தின் பூட்டுத் திரை அல்லது பயோமெட்ரிக்ஸ் மாறியுள்ளது. Kards-ஐத் திறக்க உங்கள் ஃபால்பேக் மாஸ்டர் கடவுச்சொல்லை உள்ளிடவும்.</string>
+</resources>

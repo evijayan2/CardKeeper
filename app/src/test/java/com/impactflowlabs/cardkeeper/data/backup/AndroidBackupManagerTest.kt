@@ -434,6 +434,74 @@ class AndroidBackupManagerTest {
     }
 
     @Test
+    fun `importBackupV2 restores user preferences from archive`() = runTest {
+        every { documentRecordRepository.observeAll() } returns flowOf(emptyList())
+        val v2Manager = AndroidBackupManager(
+            context = fakePrefsContext(),
+            container = container,
+            enabledPackIdsProvider = { setOf("global") },
+            installedPackIdsProvider = { setOf("global") }
+        )
+        val prefs = BackupPreferences(themeMode = "DARK", dateFormat = "SYSTEM", notificationsEnabled = false)
+        val globalRecord = DocumentRecord(
+            id = "uuid-global-prefs",
+            qualifiedTypeId = "global:credit_card",
+            packId = "global",
+            category = "finance",
+            displayTitle = "Global Card",
+            fieldsJson = "{}",
+            createdAt = 1L,
+            updatedAt = 1L
+        )
+        val archive = KardsBackupV2Codec.encode(
+            records = listOf(globalRecord),
+            selectedPackIds = setOf("global"),
+            passphrase = "correct horse battery",
+            userPreferences = prefs,
+            iterations = 1_000
+        )
+
+        val result = v2Manager.importBackupV2(archive, "correct horse battery")
+
+        assertTrue(result.isSuccess)
+        coVerify(exactly = 1) { userPreferencesRepository.restorePreferences(prefs) }
+    }
+
+    @Test
+    fun `importBackupV2 keeps local preferences when every region is skipped`() = runTest {
+        every { documentRecordRepository.observeAll() } returns flowOf(emptyList())
+        val v2Manager = AndroidBackupManager(
+            context = fakePrefsContext(),
+            container = container,
+            enabledPackIdsProvider = { setOf("global") },
+            installedPackIdsProvider = { setOf("global") }
+        )
+        val indiaRecord = DocumentRecord(
+            id = "uuid-in-skipped",
+            qualifiedTypeId = "in:aadhaar",
+            packId = "in",
+            category = "identity",
+            displayTitle = "Skipped Aadhaar",
+            fieldsJson = "{}",
+            createdAt = 1L,
+            updatedAt = 1L
+        )
+        val archive = KardsBackupV2Codec.encode(
+            records = listOf(indiaRecord),
+            selectedPackIds = setOf("in"),
+            passphrase = "correct horse battery",
+            userPreferences = BackupPreferences(themeMode = "DARK"),
+            iterations = 1_000
+        )
+
+        val result = v2Manager.importBackupV2(archive, "correct horse battery")
+
+        assertTrue(result.isSuccess)
+        coVerify(exactly = 0) { documentRecordRepository.upsert(any()) }
+        coVerify(exactly = 0) { userPreferencesRepository.restorePreferences(any()) }
+    }
+
+    @Test
     fun `rewriteRestoredImagePaths updates passport extra pages and dynamic documentRecord images`() {
         val imageDirectory = Files.createTempDirectory("restored-dynamic-images-").toFile()
         try {

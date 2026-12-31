@@ -23,6 +23,16 @@ import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.monetization.EntitlementState
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
 import com.impactflowlabs.cardkeeper.monetization.priceLine
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.kards_pro
+import kards.shared.generated.resources.payment_pending
+import kards.shared.generated.resources.set_one_time_purchase
+import kards.shared.generated.resources.set_please_wait
+import kards.shared.generated.resources.set_pro_privacy_note
+import kards.shared.generated.resources.set_restore_purchases
+import kards.shared.generated.resources.set_unlock_pro
+import kards.shared.generated.resources.store_unavailable
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Contextual Kards Pro paywall (KARDS-304). Shows the trigger-specific headline, the dynamic
@@ -52,7 +62,7 @@ fun ProUpgradeBottomSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "Kards Pro",
+                text = stringResource(Res.string.kards_pro),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold
@@ -68,13 +78,13 @@ fun ProUpgradeBottomSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "One-Time Purchase — No Subscription",
+                text = stringResource(Res.string.set_one_time_purchase),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold
             )
             if (proState.isPending) {
                 Text(
-                    text = "Payment pending — Pro will unlock automatically once Google Play confirms.",
+                    text = stringResource(Res.string.payment_pending),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -86,7 +96,7 @@ fun ProUpgradeBottomSheet(
             )
             if (proState.storeAvailable == false && proState.priceText != null && proState.message == null) {
                 Text(
-                    text = "Store unavailable. Buying is disabled until Google Play is reachable.",
+                    text = stringResource(Res.string.store_unavailable),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -104,17 +114,17 @@ fun ProUpgradeBottomSheet(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text(if (proState.isBusy) "Please wait…" else "Unlock Kards Pro")
+                Text(if (proState.isBusy) stringResource(Res.string.set_please_wait) else stringResource(Res.string.set_unlock_pro))
             }
             TextButton(
                 onClick = onRestore,
                 enabled = !proState.isBusy,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Restore Purchases")
+                Text(stringResource(Res.string.set_restore_purchases))
             }
             Text(
-                text = "Your vault stays encrypted and works offline. Pro only unlocks paid extras.",
+                text = stringResource(Res.string.set_pro_privacy_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

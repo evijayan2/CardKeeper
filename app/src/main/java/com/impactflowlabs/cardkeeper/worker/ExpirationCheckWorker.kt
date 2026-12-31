@@ -2,7 +2,9 @@ package com.impactflowlabs.cardkeeper.worker
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
@@ -10,6 +12,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.impactflowlabs.cardkeeper.MainActivity
+import com.impactflowlabs.cardkeeper.R
 import com.impactflowlabs.cardkeeper.pack.resolveUserPreferencesRepository
 import com.impactflowlabs.cardkeeper.util.expiringSoonWindowDays
 import java.time.LocalDate
@@ -58,8 +62,12 @@ class ExpirationCheckWorker(
             globalReminderDays = globalReminderDays
         )
 
-        if (evaluation.dueMessages.isNotEmpty()) {
-            val posted = sendNotification(evaluation.dueMessages, evaluation.badgeCount)
+        val localizedDueMessages = evaluation.dueReminders.map { reminder ->
+            localizedReminderMessage(reminder.label, reminder.daysRemaining)
+        }.ifEmpty { evaluation.dueMessages }
+
+        if (localizedDueMessages.isNotEmpty()) {
+            val posted = sendNotification(localizedDueMessages, evaluation.badgeCount)
             if (posted) {
                 val dueThresholds = evaluation.dueThresholdByDocumentId
                 entries.forEach { entry ->
@@ -69,15 +77,25 @@ class ExpirationCheckWorker(
             }
         } else if (evaluation.badgeCount > 0) {
             val count = evaluation.badgeCount
-            val summary = if (count == 1) {
-                listOf("1 document expiring soon")
-            } else {
-                listOf("$count documents expiring soon")
-            }
+            val summary = listOf(expiringSoonText(count))
             sendNotification(summary, count)
         }
         return Result.success()
     }
+
+    private fun localizedReminderMessage(label: String, daysRemaining: Long): String =
+        when (daysRemaining) {
+            0L -> applicationContext.getString(R.string.core_expires_today, label)
+            1L -> applicationContext.getString(R.string.core_expires_in_one_day, label)
+            else -> applicationContext.getString(R.string.core_expires_in_days, label, daysRemaining.toInt())
+        }
+
+    private fun expiringSoonText(count: Int): String =
+        if (count == 1) {
+            applicationContext.getString(R.string.core_expiring_soon_one)
+        } else {
+            applicationContext.getString(R.string.core_expiring_soon_many, count)
+        }
 
     private fun sendNotification(items: List<String>, badgeCount: Int): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -97,19 +115,32 @@ class ExpirationCheckWorker(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Expiration Reminders",
+                applicationContext.getString(R.string.core_notification_channel_name),
                 NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { setShowBadge(true) }
+            ).apply {
+                description = applicationContext.getString(R.string.core_notification_channel_description)
+                setShowBadge(true)
+            }
             notificationManager.createNotificationChannel(channel)
         }
 
-        val contentText = if (items.size == 1) items.first() else "${items.size} documents expiring soon"
+        val contentText = if (items.size == 1) items.first() else expiringSoonText(items.size)
+        val contentIntent = PendingIntent.getActivity(
+            applicationContext,
+            0,
+            Intent(applicationContext, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Kards Expiration Alert")
+            .setContentTitle(applicationContext.getString(R.string.core_notification_title))
             .setContentText(contentText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(items.joinToString("\n")))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(contentIntent)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setNumber(badgeCount)
             .build()

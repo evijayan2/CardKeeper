@@ -5,6 +5,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.impactflowlabs.cardkeeper.R
 
 class BiometricAuthHelper(
     private val activity: FragmentActivity,
@@ -12,9 +13,11 @@ class BiometricAuthHelper(
     private val onError: (String) -> Unit = {}
 ) {
     fun authenticate(
-        title: String = "Authentication Required",
-        subtitle: String = "Confirm your identity to share secure documents"
+        title: String? = null,
+        subtitle: String? = null
     ) {
+        val resolvedTitle = title ?: activity.getString(R.string.ui_auth_required)
+        val resolvedSubtitle = subtitle ?: activity.getString(R.string.ui_auth_required_share_subtitle)
         val executor = ContextCompat.getMainExecutor(activity)
         val biometricPrompt = BiometricPrompt(activity, executor,
             object : BiometricPrompt.AuthenticationCallback() {
@@ -34,8 +37,8 @@ class BiometricAuthHelper(
             })
 
         val builder = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(title)
-            .setSubtitle(subtitle)
+            .setTitle(resolvedTitle)
+            .setSubtitle(resolvedSubtitle)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             builder.setAllowedAuthenticators(

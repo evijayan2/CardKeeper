@@ -19,6 +19,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.monetization.EntitlementPolicy
@@ -27,6 +30,10 @@ import com.impactflowlabs.cardkeeper.monetization.ProTrigger
 import com.impactflowlabs.cardkeeper.ui.export.ExportRegionOption
 import com.impactflowlabs.cardkeeper.ui.export.RegionExportPickerDialog
 import com.impactflowlabs.cardkeeper.ui.viewmodel.SettingsViewModel
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.set_back
+import kards.shared.generated.resources.set_title
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,7 +58,9 @@ fun SettingsScreen(
     isProUser: Boolean = false,
     exportRegions: List<ExportRegionOption> = emptyList(),
     onExportSelectedRegions: ((String, Set<String>) -> Unit)? = null,
-    onRequestProUpgrade: ((ProTrigger) -> Unit)? = null
+    onRequestProUpgrade: ((ProTrigger) -> Unit)? = null,
+    languageTag: String = "system",
+    onSelectLanguage: ((String) -> Unit)? = null
 ) {
     val themeMode by viewModel.themeMode.collectAsState()
     val dateFormat by viewModel.dateFormat.collectAsState()
@@ -63,58 +72,59 @@ fun SettingsScreen(
     val autoLockTimeout by viewModel.autoLockTimeout.collectAsState()
     val scrollState = rememberScrollState()
 
-    val showPasswordDialog = remember { mutableStateOf(false) }
-    val isExportOperation = remember { mutableStateOf(true) }
-    val showAboutDialog = remember { mutableStateOf(false) }
-    val showRegionExportDialog = remember { mutableStateOf(false) }
-    val pendingRegionExport = remember { mutableStateOf<Set<String>?>(null) }
+    // Save dialog flags across rotation so an open dialog does not vanish.
+    var showPasswordDialog by rememberSaveable { mutableStateOf(false) }
+    var isExportOperation by rememberSaveable { mutableStateOf(true) }
+    var showAboutDialog by rememberSaveable { mutableStateOf(false) }
+    var showRegionExportDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingRegionExport by rememberSaveable { mutableStateOf<Set<String>?>(null) }
 
-    if (showAboutDialog.value) {
+    if (showAboutDialog) {
         AboutDialog(
             appVersion = appVersion,
-            onDismiss = { showAboutDialog.value = false },
+            onDismiss = { showAboutDialog = false },
             onOpenCompanyWebsite = onOpenCompanyWebsite
         )
     }
 
-    if (showRegionExportDialog.value && exportRegions.isNotEmpty()) {
+    if (showRegionExportDialog && exportRegions.isNotEmpty()) {
         RegionExportPickerDialog(
             regions = exportRegions,
             isProUser = isProUser,
-            onDismiss = { showRegionExportDialog.value = false },
+            onDismiss = { showRegionExportDialog = false },
             onRequestProUpgrade = {
-                showRegionExportDialog.value = false
+                showRegionExportDialog = false
                 onRequestProUpgrade?.invoke(ProTrigger.MULTI_REGION_EXPORT)
             },
             onConfirm = { selected ->
-                showRegionExportDialog.value = false
+                showRegionExportDialog = false
                 if (!EntitlementPolicy.canExportRegions(isProUser, selected)) {
                     onRequestProUpgrade?.invoke(ProTrigger.MULTI_REGION_EXPORT)
                 } else {
-                    pendingRegionExport.value = selected
+                    pendingRegionExport = selected
                 }
             }
         )
     }
 
-    pendingRegionExport.value?.let { selectedPackIds ->
+    pendingRegionExport?.let { selectedPackIds ->
         PasswordDialog(
             isExport = true,
-            onDismiss = { pendingRegionExport.value = null },
+            onDismiss = { pendingRegionExport = null },
             onConfirm = { password ->
-                pendingRegionExport.value = null
+                pendingRegionExport = null
                 onExportSelectedRegions?.invoke(password, selectedPackIds)
             }
         )
     }
 
-    if (showPasswordDialog.value) {
+    if (showPasswordDialog) {
         PasswordDialog(
-            isExport = isExportOperation.value,
-            onDismiss = { showPasswordDialog.value = false },
+            isExport = isExportOperation,
+            onDismiss = { showPasswordDialog = false },
             onConfirm = { password ->
-                showPasswordDialog.value = false
-                if (isExportOperation.value) {
+                showPasswordDialog = false
+                if (isExportOperation) {
                     onExport?.invoke(password)
                 } else {
                     onImport?.invoke(password)
@@ -126,10 +136,10 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                title = { Text(stringResource(Res.string.set_title)) },
                 navigationIcon = {
                     IconButton(onClick = navigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.set_back))
                     }
                 }
             )
@@ -158,7 +168,9 @@ fun SettingsScreen(
 
             AppearanceSettingsSection(
                 themeMode = themeMode,
-                onSelectTheme = viewModel::selectTheme
+                onSelectTheme = viewModel::selectTheme,
+                languageTag = languageTag,
+                onSelectLanguage = { tag -> onSelectLanguage?.invoke(tag) }
             )
             SecuritySettingsSection(
                 autoLockTimeout = autoLockTimeout,
@@ -186,25 +198,28 @@ fun SettingsScreen(
                 onReminder2Change = viewModel::updateReminder2Days,
                 onReminder3Change = viewModel::updateReminder3Days
             )
+            val canPickRegions = onExportSelectedRegions != null && exportRegions.isNotEmpty()
             DataBackupSettingsSection(
-                showRegionExport = onExportSelectedRegions != null && exportRegions.isNotEmpty(),
                 onExportClick = {
-                    isExportOperation.value = true
-                    showPasswordDialog.value = true
+                    if (canPickRegions) {
+                        showRegionExportDialog = true
+                    } else {
+                        isExportOperation = true
+                        showPasswordDialog = true
+                    }
                 },
-                onExportSelectedRegionsClick = { showRegionExportDialog.value = true },
                 onImportClick = {
                     if (onPickImportFile != null) {
                         onPickImportFile()
                     } else {
-                        isExportOperation.value = false
-                        showPasswordDialog.value = true
+                        isExportOperation = false
+                        showPasswordDialog = true
                     }
                 }
             )
             AboutSettingsSection(
                 appVersion = appVersion,
-                onShowAbout = { showAboutDialog.value = true },
+                onShowAbout = { showAboutDialog = true },
                 onOpenPrivacy = onOpenPrivacy,
                 onOpenTerms = onOpenTerms,
                 onOpenLicenses = onOpenLicenses

@@ -55,8 +55,31 @@ import com.impactflowlabs.cardkeeper.data.model.SearchResult
 import com.impactflowlabs.cardkeeper.ui.common.VaultListItem
 import com.impactflowlabs.cardkeeper.ui.home.ExpirationBadge
 import com.impactflowlabs.cardkeeper.ui.viewmodel.SearchViewModel
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.misc_back
+import kards.shared.generated.resources.misc_category_finance
+import kards.shared.generated.resources.misc_category_identity
+import kards.shared.generated.resources.misc_category_rewards
+import kards.shared.generated.resources.misc_category_travel
+import kards.shared.generated.resources.misc_clear_search
+import kards.shared.generated.resources.misc_enter_two_chars
+import kards.shared.generated.resources.misc_filtering_by
+import kards.shared.generated.resources.misc_item_content_description
+import kards.shared.generated.resources.misc_no_results
+import kards.shared.generated.resources.misc_search
+import kards.shared.generated.resources.misc_search_placeholder
+import org.jetbrains.compose.resources.stringResource
 
-internal val SEARCH_CATEGORY_CHIPS = listOf("Finance", "Identity", "Travel", "Rewards")
+internal val SEARCH_CATEGORY_CHIPS = listOf("finance", "identity", "travel", "rewards")
+
+@Composable
+private fun searchCategoryLabel(category: String): String = when (category) {
+    "finance" -> stringResource(Res.string.misc_category_finance)
+    "identity" -> stringResource(Res.string.misc_category_identity)
+    "travel" -> stringResource(Res.string.misc_category_travel)
+    "rewards" -> stringResource(Res.string.misc_category_rewards)
+    else -> category
+}
 
 /**
  * Formats a raw [SearchResult.type] / [SearchResult.originalType] value into a human-readable
@@ -181,7 +204,7 @@ fun SearchScreen(
                             TextField(
                                     value = searchQuery,
                                     onValueChange = { viewModel.onSearchQueryChange(it) },
-                                    placeholder = { Text("Search cards, docs, accounts...") },
+                                    placeholder = { Text(stringResource(Res.string.misc_search_placeholder)) },
                                     modifier =
                                             Modifier.fillMaxWidth().focusRequester(focusRequester),
                                     colors =
@@ -193,7 +216,7 @@ fun SearchScreen(
                                                     unfocusedIndicatorColor = Color.Transparent,
                                             ),
                                     leadingIcon = {
-                                        Icon(Icons.Default.Search, contentDescription = "Search")
+                                        Icon(Icons.Default.Search, contentDescription = stringResource(Res.string.misc_search))
                                     },
                                     trailingIcon = {
                                         if (searchQuery.isNotEmpty()) {
@@ -210,7 +233,7 @@ fun SearchScreen(
                                             ) {
                                                 Icon(
                                                         Icons.Default.Clear,
-                                                        contentDescription = "Clear search"
+                                                        contentDescription = stringResource(Res.string.misc_clear_search)
                                                 )
                                             }
                                         }
@@ -229,7 +252,7 @@ fun SearchScreen(
                             ) {
                                 Icon(
                                         Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Back"
+                                        contentDescription = stringResource(Res.string.misc_back)
                                 )
                             }
                         }
@@ -246,9 +269,12 @@ fun SearchScreen(
                     Text(
                             text =
                                     if (selectedCategory != null) {
-                                        "Filtering by $selectedCategory — enter at least 2 characters to search"
+                                        stringResource(
+                                            Res.string.misc_filtering_by,
+                                            searchCategoryLabel(selectedCategory.orEmpty())
+                                        )
                                     } else {
-                                        "Enter at least 2 characters or choose a category"
+                                        stringResource(Res.string.misc_enter_two_chars)
                                     },
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -267,7 +293,7 @@ fun SearchScreen(
                                                 if (selectedCategory == category) null
                                                 else category
                                     },
-                                    label = { Text(category) },
+                                    label = { Text(searchCategoryLabel(category)) },
                                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                             )
                         }
@@ -280,7 +306,7 @@ fun SearchScreen(
                         verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                            text = "No cards or documents match '$searchQuery'.",
+                            text = stringResource(Res.string.misc_no_results, searchQuery),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -293,7 +319,7 @@ fun SearchScreen(
                             },
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
-                        Text("Clear search")
+                        Text(stringResource(Res.string.misc_clear_search))
                     }
                 }
             } else {
@@ -355,7 +381,11 @@ fun SearchResultItem(result: SearchResult, onClick: () -> Unit) {
         subtitle = result.subtitle.takeIf { it.isNotBlank() },
         secondaryText = result.secondaryText,
         fallbackIcon = fallbackIcon,
-        iconContentDescription = "$categoryLabel ${result.title}",
+        iconContentDescription = stringResource(
+            Res.string.misc_item_content_description,
+            categoryLabel,
+            result.title
+        ),
         imagePath = result.logoUrl,
         onClick = onClick,
         trailingBadge = {

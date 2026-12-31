@@ -65,6 +65,28 @@ import com.impactflowlabs.cardkeeper.ui.common.RegionTagBadge
 import com.impactflowlabs.cardkeeper.ui.common.cardKeeperTextFieldColors
 import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
 import com.impactflowlabs.cardkeeper.ui.common.shouldShowCardImagePair
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.extra_pages_label
+import kards.shared.generated.resources.misc_add_page
+import kards.shared.generated.resources.misc_add_securely
+import kards.shared.generated.resources.misc_additional_pages
+import kards.shared.generated.resources.misc_date_placeholder
+import kards.shared.generated.resources.misc_delete_page
+import kards.shared.generated.resources.misc_extracting_fields
+import kards.shared.generated.resources.misc_hide_value
+import kards.shared.generated.resources.misc_nfc_not_supported
+import kards.shared.generated.resources.misc_no_additional_pages
+import kards.shared.generated.resources.misc_page_n
+import kards.shared.generated.resources.misc_save_document
+import kards.shared.generated.resources.misc_scan_barcode_desc
+import kards.shared.generated.resources.misc_scan_mrz
+import kards.shared.generated.resources.misc_scan_pdf417_desc
+import kards.shared.generated.resources.misc_scan_qr_code
+import kards.shared.generated.resources.misc_scan_qr_code_desc
+import kards.shared.generated.resources.misc_show_value
+import kards.shared.generated.resources.misc_tap_card_nfc
+import kards.shared.generated.resources.misc_update_details
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Pure Compose schema-driven Add/Edit form rendered directly from a Region Pack's
@@ -89,7 +111,7 @@ fun DynamicDocumentForm(
     isScanning: Boolean = false,
     isEditing: Boolean = false,
     validationErrors: Map<String, String> = emptyMap(),
-    saveButtonLabel: String = "Save Document",
+    saveButtonLabel: String? = null,
     organizationFolder: String = "",
     onOrganizationFolderChange: (String) -> Unit = {},
     organizationTags: String = "",
@@ -129,7 +151,11 @@ fun DynamicDocumentForm(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = if (isEditing) "Update your details" else "Add securely to your vault",
+                text = if (isEditing) {
+                    stringResource(Res.string.misc_update_details)
+                } else {
+                    stringResource(Res.string.misc_add_securely)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
@@ -175,7 +201,7 @@ fun DynamicDocumentForm(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Scan MRZ")
+                        Text(stringResource(Res.string.misc_scan_mrz))
                     }
                 }
 
@@ -194,7 +220,7 @@ fun DynamicDocumentForm(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Scan QR Code")
+                        Text(stringResource(Res.string.misc_scan_qr_code))
                     }
                 }
 
@@ -217,11 +243,11 @@ fun DynamicDocumentForm(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Tap Card (NFC)")
+                            Text(stringResource(Res.string.misc_tap_card_nfc))
                         }
                         if (!nfcSupported) {
                             Text(
-                                text = "NFC not supported on this device",
+                                text = stringResource(Res.string.misc_nfc_not_supported),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.testTag("nfc_unsupported_hint")
@@ -237,7 +263,7 @@ fun DynamicDocumentForm(
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         Text(
-                            text = "Extracting fields on device...",
+                            text = stringResource(Res.string.misc_extracting_fields),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -254,7 +280,7 @@ fun DynamicDocumentForm(
 
                 if (docType.definition.supportsExtraPages && onScanExtraPage != null) {
                     val pagesTitle = docType.definition.extraPagesLabel?.takeIf { it.isNotBlank() }
-                        ?: "Additional pages"
+                        ?: stringResource(Res.string.misc_additional_pages)
                     Card(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -271,14 +297,18 @@ fun DynamicDocumentForm(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "$pagesTitle (${extraImagePaths.size})",
+                                    text = stringResource(
+                                        Res.string.extra_pages_label,
+                                        pagesTitle,
+                                        extraImagePaths.size
+                                    ),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Button(onClick = { if (!isScanning) onScanExtraPage() }, enabled = !isScanning) {
                                     Icon(Icons.Filled.PhotoCamera, contentDescription = null)
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Add Page")
+                                    Text(stringResource(Res.string.misc_add_page))
                                 }
                             }
                             if (extraImagePaths.isNotEmpty()) {
@@ -297,7 +327,7 @@ fun DynamicDocumentForm(
                                                         .data(path)
                                                         .crossfade(true)
                                                         .build(),
-                                                    contentDescription = "Page ${index + 1}",
+                                                    contentDescription = stringResource(Res.string.misc_page_n, index + 1),
                                                     modifier = Modifier
                                                         .fillMaxSize()
                                                         .clickable { fullScreenImage = path },
@@ -308,20 +338,20 @@ fun DynamicDocumentForm(
                                                         onClick = { onRemoveExtraPage(path) },
                                                         modifier = Modifier
                                                             .align(Alignment.TopEnd)
-                                                            .size(28.dp)
+                                                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                                             .background(Color.Black.copy(alpha = 0.5f))
                                                     ) {
                                                         Icon(
                                                             Icons.Default.Delete,
-                                                            contentDescription = "Delete Page ${index + 1}",
+                                                            contentDescription = stringResource(Res.string.misc_delete_page, index + 1),
                                                             tint = Color.White,
-                                                            modifier = Modifier.size(16.dp)
+                                                            modifier = Modifier.size(20.dp)
                                                         )
                                                     }
                                                 }
                                             }
                                             Text(
-                                                text = "Page ${index + 1}",
+                                                text = stringResource(Res.string.misc_page_n, index + 1),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -330,7 +360,7 @@ fun DynamicDocumentForm(
                                 }
                             } else {
                                 Text(
-                                    text = "No additional pages added yet.",
+                                    text = stringResource(Res.string.misc_no_additional_pages),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -368,7 +398,7 @@ fun DynamicDocumentForm(
                         .padding(top = 4.dp)
                         .sizeIn(minHeight = 48.dp)
                 ) {
-                    Text(saveButtonLabel)
+                    Text(saveButtonLabel ?: stringResource(Res.string.misc_save_document))
                 }
             }
         }
@@ -418,9 +448,9 @@ private fun DynamicFormFieldInput(
         Icons.Filled.PhotoCamera
     }
     val scanDescription = when (field.scanAction) {
-        "qr" -> "Scan QR code"
-        "pdf417" -> "Scan PDF417 barcode"
-        else -> "Scan barcode"
+        "qr" -> stringResource(Res.string.misc_scan_qr_code_desc)
+        "pdf417" -> stringResource(Res.string.misc_scan_pdf417_desc)
+        else -> stringResource(Res.string.misc_scan_barcode_desc)
     }
 
     val isMultiline = field.inputType == "multiline"
@@ -429,7 +459,7 @@ private fun DynamicFormFieldInput(
         onValueChange = onValueChange,
         label = { Text(labelText) },
         placeholder = if (field.inputType == "date") {
-            { Text("YYYY-MM-DD") }
+            { Text(stringResource(Res.string.misc_date_placeholder)) }
         } else {
             null
         },
@@ -451,7 +481,11 @@ private fun DynamicFormFieldInput(
                         IconButton(onClick = onToggleReveal) {
                             Icon(
                                 imageVector = if (isRevealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                contentDescription = if (isRevealed) "Hide value" else "Show value"
+                                contentDescription = if (isRevealed) {
+                                    stringResource(Res.string.misc_hide_value)
+                                } else {
+                                    stringResource(Res.string.misc_show_value)
+                                }
                             )
                         }
                         IconButton(onClick = onScanField) {
@@ -468,7 +502,11 @@ private fun DynamicFormFieldInput(
                     IconButton(onClick = onToggleReveal) {
                         Icon(
                             imageVector = if (isRevealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                            contentDescription = if (isRevealed) "Hide value" else "Show value"
+                            contentDescription = if (isRevealed) {
+                                stringResource(Res.string.misc_hide_value)
+                            } else {
+                                stringResource(Res.string.misc_show_value)
+                            }
                         )
                     }
                 }
@@ -494,11 +532,12 @@ private fun DynamicFormFieldInput(
 fun validateDynamicDocumentFields(
     docType: ResolvedDocumentType,
     fieldValues: Map<String, String>,
-    localeTag: String = "en"
+    localeTag: String = "en",
+    requiredMessage: (label: String) -> String = { label -> "$label is required" }
 ): Map<String, String> = buildMap {
     for (field in docType.orderedFields()) {
         if (field.required && fieldValues[field.key].isNullOrBlank()) {
-            put(field.key, "${field.localizedLabel(localeTag)} is required")
+            put(field.key, requiredMessage(field.localizedLabel(localeTag)))
         }
     }
 }
