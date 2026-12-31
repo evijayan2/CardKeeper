@@ -21,6 +21,19 @@ import com.impactflowlabs.cardkeeper.ui.common.CardKeeperTextField
 import com.impactflowlabs.cardkeeper.ui.common.DateFormatType
 import com.impactflowlabs.cardkeeper.ui.common.DateVisualTransformation
 import com.impactflowlabs.cardkeeper.util.DateUtils
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.form_card_expires_mmddyyyy
+import kards.shared.generated.resources.form_category
+import kards.shared.generated.resources.form_country_of_birth
+import kards.shared.generated.resources.form_dob_mmddyyyy
+import kards.shared.generated.resources.form_given_name
+import kards.shared.generated.resources.form_invalid_date
+import kards.shared.generated.resources.form_resident_since_mmddyyyy
+import kards.shared.generated.resources.form_sex
+import kards.shared.generated.resources.form_surname
+import kards.shared.generated.resources.form_uscis
+import kards.shared.generated.resources.save_green_card
+import org.jetbrains.compose.resources.stringResource
 
 class GreenCardFormState(initialDoc: GreenCard?) {
     var surname by mutableStateOf(initialDoc?.surname ?: "")
@@ -84,36 +97,36 @@ fun GreenCardForm(
         CardKeeperTextField(
                 value = state.surname,
                 onValueChange = { state.surname = it },
-                label = "Surname"
+                label = stringResource(Res.string.form_surname)
         )
         CardKeeperTextField(
                 value = state.givenName,
                 onValueChange = { state.givenName = it },
-                label = "Given Name"
+                label = stringResource(Res.string.form_given_name)
         )
         CardKeeperTextField(
                 value = state.uscisNumber,
                 onValueChange = { state.uscisNumber = it },
-                label = "USCIS#"
+                label = stringResource(Res.string.form_uscis)
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CardKeeperTextField(
                     value = state.category,
                     onValueChange = { state.category = it },
-                    label = "Category",
+                    label = stringResource(Res.string.form_category),
                     modifier = Modifier.weight(1f)
             )
             CardKeeperTextField(
                     value = state.sex,
                     onValueChange = { state.sex = it },
-                    label = "Sex",
+                    label = stringResource(Res.string.form_sex),
                     modifier = Modifier.weight(1f)
             )
         }
         CardKeeperTextField(
                 value = state.countryOfBirth,
                 onValueChange = { state.countryOfBirth = it },
-                label = "Country of Birth"
+                label = stringResource(Res.string.form_country_of_birth)
         )
         CardKeeperTextField(
                 value = state.rawDob,
@@ -123,11 +136,11 @@ fun GreenCardForm(
                         state.dobError = !DateUtils.isValidDate(it, DateFormatType.USA) && it.length == 8
                     }
                 },
-                label = "Date of Birth (MM/DD/YYYY)",
+                label = stringResource(Res.string.form_dob_mmddyyyy),
                 visualTransformation = dateVisualTransformation,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 isError = state.dobError,
-                supportingText = { if (state.dobError) Text("Invalid Date") }
+                supportingText = { if (state.dobError) Text(stringResource(Res.string.form_invalid_date)) }
         )
         CardKeeperTextField(
                 value = state.rawExpiryDate,
@@ -137,11 +150,11 @@ fun GreenCardForm(
                         state.expiryError = !DateUtils.isValidDate(it, DateFormatType.USA) && it.length == 8
                     }
                 },
-                label = "Card Expires (MM/DD/YYYY)",
+                label = stringResource(Res.string.form_card_expires_mmddyyyy),
                 visualTransformation = dateVisualTransformation,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 isError = state.expiryError,
-                supportingText = { if (state.expiryError) Text("Invalid Date") }
+                supportingText = { if (state.expiryError) Text(stringResource(Res.string.form_invalid_date)) }
         )
         CardKeeperTextField(
                 value = state.rawResidentSince,
@@ -151,16 +164,16 @@ fun GreenCardForm(
                         state.residentSinceError = !DateUtils.isValidDate(it, DateFormatType.USA) && it.length == 8
                     }
                 },
-                label = "Resident Since (MM/DD/YYYY)",
+                label = stringResource(Res.string.form_resident_since_mmddyyyy),
                 visualTransformation = dateVisualTransformation,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 isError = state.residentSinceError,
-                supportingText = { if (state.residentSinceError) Text("Invalid Date") }
+                supportingText = { if (state.residentSinceError) Text(stringResource(Res.string.form_invalid_date)) }
         )
 
         CardKeeperSaveButton(
                 onClick = { onSave() },
-                text = "Save Green Card"
+                text = stringResource(Res.string.save_green_card)
         )
     }
 }

@@ -31,7 +31,14 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.home_close_image_viewer
+import kards.shared.generated.resources.home_image_of
+import kards.shared.generated.resources.home_next_image
+import kards.shared.generated.resources.home_page_counter
+import kards.shared.generated.resources.home_previous_image
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun FullScreenImageViewer(
@@ -66,7 +73,11 @@ fun FullScreenImageViewer(
                         .data(filteredImages[page])
                         .crossfade(true)
                         .build(),
-                    contentDescription = "Item image ${page + 1} of ${filteredImages.size}",
+                    contentDescription = stringResource(
+                        Res.string.home_image_of,
+                        page + 1,
+                        filteredImages.size
+                    ),
                     modifier = Modifier.fillMaxSize().clickable(onClick = onDismiss),
                     contentScale = ContentScale.Fit
                 )
@@ -81,7 +92,7 @@ fun FullScreenImageViewer(
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Close image viewer",
+                    contentDescription = stringResource(Res.string.home_close_image_viewer),
                     tint = Color.White
                 )
             }
@@ -109,13 +120,17 @@ fun FullScreenImageViewer(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = "Previous image",
+                            contentDescription = stringResource(Res.string.home_previous_image),
                             tint = if (previousPage != null) Color.White else Color.White.copy(alpha = 0.38f)
                         )
                     }
 
                     Text(
-                        text = "${pagerState.currentPage + 1} / ${filteredImages.size}",
+                        text = stringResource(
+                            Res.string.home_page_counter,
+                            pagerState.currentPage + 1,
+                            filteredImages.size
+                        ),
                         color = Color.White
                     )
 
@@ -130,7 +145,7 @@ fun FullScreenImageViewer(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Next image",
+                            contentDescription = stringResource(Res.string.home_next_image),
                             tint = if (nextPage != null) Color.White else Color.White.copy(alpha = 0.38f)
                         )
                     }

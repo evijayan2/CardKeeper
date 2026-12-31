@@ -13,6 +13,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.R
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
 import com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences
 import com.impactflowlabs.cardkeeper.ui.settings.PasswordDialog
@@ -61,17 +62,17 @@ internal fun NavGraphBuilder.settingsDestination(
             }
             scope.launch {
                 try {
-                    Toast.makeText(context, "Backing up...", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.ui_backing_up), Toast.LENGTH_SHORT).show()
                     val app = context.applicationContext as CardKeeperApplication
                     val result = app.container.backupManager.exportData(password, uri)
                     if (result.isSuccess) {
-                        Toast.makeText(context, "Backup Successful!", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.ui_backup_successful), Toast.LENGTH_LONG).show()
                     } else {
                         val reason = userFacingBackupError(
                             result.exceptionOrNull(),
-                            "Backup failed. Check free storage and try again."
+                            context.getString(R.string.ui_backup_failed_generic)
                         )
-                        Toast.makeText(context, "Backup Failed: $reason", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.ui_backup_failed_format, reason), Toast.LENGTH_LONG).show()
                     }
                 } finally {
                     currentPassword.clear()
@@ -90,17 +91,17 @@ internal fun NavGraphBuilder.settingsDestination(
             }
             scope.launch {
                 try {
-                    Toast.makeText(context, "Backing up selected regions...", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.ui_backing_up_regions), Toast.LENGTH_SHORT).show()
                     val app = context.applicationContext as CardKeeperApplication
                     val result = app.container.backupManager.exportDataV2(password, uri, selectedPackIds)
                     if (result.isSuccess) {
-                        Toast.makeText(context, "Backup Successful!", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.ui_backup_successful), Toast.LENGTH_LONG).show()
                     } else {
                         val reason = userFacingBackupError(
                             result.exceptionOrNull(),
-                            "Backup failed. Check free storage and try again."
+                            context.getString(R.string.ui_backup_failed_generic)
                         )
-                        Toast.makeText(context, "Backup Failed: $reason", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.ui_backup_failed_format, reason), Toast.LENGTH_LONG).show()
                     }
                 } finally {
                     pendingV2ExportPassword.clear()
@@ -129,14 +130,14 @@ internal fun NavGraphBuilder.settingsDestination(
                 onConfirm = { password ->
                     importErrorMessage.value = null
                     scope.launch {
-                        Toast.makeText(context, "Restoring...", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.ui_restoring), Toast.LENGTH_SHORT).show()
                         val app = context.applicationContext as CardKeeperApplication
                         val result = app.container.backupManager.importData(password, inputUri)
                         result.fold(
                             onSuccess = { importedRegionPackIds ->
                                 pendingImportUri.value = null
                                 importErrorMessage.value = null
-                                Toast.makeText(context, "Restore Successful!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, context.getString(R.string.ui_restore_successful), Toast.LENGTH_LONG).show()
                                 val disabledPacks = (importedRegionPackIds - packPrefs.getEnabledPackIds()).sorted()
                                 if (disabledPacks.isNotEmpty()) {
                                     pendingRegionPacksToEnable.value = disabledPacks
@@ -145,10 +146,10 @@ internal fun NavGraphBuilder.settingsDestination(
                             onFailure = { error ->
                                 val msg = userFacingBackupError(
                                     error,
-                                    "Restore failed. Check the file and password, then try again."
+                                    context.getString(R.string.ui_restore_failed_generic)
                                 )
                                 importErrorMessage.value = msg
-                                Toast.makeText(context, "Restore Failed: $msg", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, context.getString(R.string.ui_restore_failed_format, msg), Toast.LENGTH_LONG).show()
                             }
                         )
                     }

@@ -11,6 +11,10 @@ import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.data.entity.CustomCard
 import com.impactflowlabs.cardkeeper.ui.common.VaultListItem
 import com.impactflowlabs.cardkeeper.ui.common.formatVaultLastFour
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.home_card_item_cd
+import kards.shared.generated.resources.home_expires_prefix
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun CustomCardItem(customCard: CustomCard, onItemClick: (Int) -> Unit) {
@@ -23,9 +27,11 @@ fun CustomCardItem(customCard: CustomCard, onItemClick: (Int) -> Unit) {
     VaultListItem(
         title = customCard.title,
         subtitle = subtitle.ifBlank { null },
-        secondaryText = customCard.expiryDate?.takeIf { it.isNotBlank() }?.let { "Expires: $it" },
+        secondaryText = customCard.expiryDate?.takeIf { it.isNotBlank() }?.let {
+            stringResource(Res.string.home_expires_prefix, it)
+        },
         fallbackIcon = Icons.Filled.Description,
-        iconContentDescription = "${customCard.category} card",
+        iconContentDescription = stringResource(Res.string.home_card_item_cd, customCard.category),
         imagePath = customCard.frontImagePath,
         onClick = { onItemClick(customCard.id) },
         trailingBadge = { ExpirationBadge(expiryDateStr = customCard.expiryDate) }

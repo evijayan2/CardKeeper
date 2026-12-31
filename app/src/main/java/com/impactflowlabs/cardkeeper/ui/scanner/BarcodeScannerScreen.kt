@@ -19,6 +19,7 @@ import android.util.Log
 import android.util.Size
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
+import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
@@ -62,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -77,6 +79,7 @@ import com.google.mlkit.vision.barcode.ZoomSuggestionOptions
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -120,29 +123,29 @@ enum class BarcodeScanMode(
     val formats: Int,
     val frameWidthDp: Int,
     val frameHeightDp: Int,
-    val title: String,
-    val subtitle: String
+    @StringRes val titleRes: Int,
+    @StringRes val subtitleRes: Int
 ) {
     QR_CODE(
         formats = Barcode.FORMAT_QR_CODE,
         frameWidthDp = 260,
         frameHeightDp = 260,
-        title = "Position the QR code within the frame",
-        subtitle = "Scanning for QR code..."
+        titleRes = R.string.ui_scanner_title_qr,
+        subtitleRes = R.string.ui_scanner_subtitle_qr
     ),
     PDF417(
         formats = Barcode.FORMAT_PDF417 or Barcode.FORMAT_DATA_MATRIX,
         frameWidthDp = 300,
         frameHeightDp = 150,
-        title = "Position the barcode within the frame",
-        subtitle = "Scanning for PDF417 barcode..."
+        titleRes = R.string.ui_scanner_title_barcode,
+        subtitleRes = R.string.ui_scanner_subtitle_pdf417
     ),
     ALL_FORMATS(
         formats = Barcode.FORMAT_ALL_FORMATS,
         frameWidthDp = 300,
         frameHeightDp = 180,
-        title = "Position the barcode within the frame",
-        subtitle = "Scanning for barcode or QR code..."
+        titleRes = R.string.ui_scanner_title_barcode,
+        subtitleRes = R.string.ui_scanner_subtitle_any
     )
 }
 
@@ -162,6 +165,7 @@ fun BarcodeScannerScreen(
     val scope = rememberCoroutineScope()
     val activity = remember(context) { context.findActivity() }
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
+    val initialSubtitle = stringResource(mode.subtitleRes)
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -227,7 +231,8 @@ fun BarcodeScannerScreen(
     var minZoomRatio by remember { mutableFloatStateOf(1f) }
     var maxZoomRatio by remember { mutableFloatStateOf(1f) }
     var isProcessingImage by remember { mutableStateOf(false) }
-    var statusMessage by remember(mode) { mutableStateOf(mode.subtitle) }
+    var statusMessage by remember(mode) { mutableStateOf(initialSubtitle) }
+    var noReadableCode by remember(mode) { mutableStateOf(false) }
 
     val isScanning = remember(mode) { AtomicBoolean(true) }
     val lastZxingAttemptMs = remember(mode) { AtomicLong(0L) }
@@ -284,11 +289,11 @@ fun BarcodeScannerScreen(
         if (!isProcessingImage && isScanning.get()) {
             delay(HINT_DELAY_MS)
             if (isScanning.get() && !isProcessingImage) {
-                statusMessage = if (mode == BarcodeScanMode.QR_CODE) {
-                    "Pinch to zoom, tap to focus, or pick from gallery"
-                } else {
-                    "Hold steady, tap to focus, or pick from gallery"
-                }
+                noReadableCode = false
+                statusMessage = context.getString(
+                    if (mode == BarcodeScanMode.QR_CODE) R.string.ui_scanner_hint_zoom
+                    else R.string.ui_scanner_hint_steady
+                )
             }
         }
     }
@@ -299,7 +304,8 @@ fun BarcodeScannerScreen(
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             isProcessingImage = true
-            statusMessage = "Reading image..."
+            noReadableCode = false
+            statusMessage = context.getString(R.string.ui_reading_image)
             val decoded = withContext(Dispatchers.IO) {
                 scanGalleryImage(context, uri, barcodeScanner, mode)
             }
@@ -307,7 +313,8 @@ fun BarcodeScannerScreen(
             if (decoded != null) {
                 emitResult(decoded.first, decoded.second, decoded.third)
             } else {
-                statusMessage = "No readable code found. Try a sharper image or closer crop."
+                noReadableCode = true
+                statusMessage = context.getString(R.string.ui_no_readable_code)
             }
         }
     }
@@ -327,6 +334,7 @@ fun BarcodeScannerScreen(
     if (cameraError != null) {
         BarcodeCameraUnavailableCard(
             statusMessage = statusMessage,
+            showStatusMessage = isProcessingImage || noReadableCode,
             isProcessingImage = isProcessingImage,
             onPickFromGallery = launchGallery,
             onDismiss = onDismiss
@@ -633,13 +641,13 @@ private fun CameraPermissionFallbackCard(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Camera Access Needed",
+                    text = stringResource(R.string.camera_access_needed),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "Camera access is needed to scan cards. You can still enter details manually.",
+                    text = stringResource(R.string.camera_access_needed_msg),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -651,7 +659,12 @@ private fun CameraPermissionFallbackCard(
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text(if (permanentlyDenied) "Open App Settings" else "Grant Camera Access")
+                    Text(
+                        stringResource(
+                            if (permanentlyDenied) R.string.ui_open_app_settings
+                            else R.string.ui_grant_camera_access
+                        )
+                    )
                 }
                 OutlinedButton(
                     onClick = onDismiss,
@@ -659,7 +672,7 @@ private fun CameraPermissionFallbackCard(
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text("Enter Manually")
+                    Text(stringResource(R.string.ui_enter_manually))
                 }
             }
         }

@@ -38,6 +38,18 @@ import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.ui.viewmodel.DocumentExpiryItem
 import com.impactflowlabs.cardkeeper.ui.viewmodel.ExpirationsViewModel
 import com.impactflowlabs.cardkeeper.ui.viewmodel.ExpiryStatus
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.set_back
+import kards.shared.generated.resources.set_expired
+import kards.shared.generated.resources.set_expired_days_ago
+import kards.shared.generated.resources.set_expires_in_days
+import kards.shared.generated.resources.set_expirations_title
+import kards.shared.generated.resources.set_expiry_label
+import kards.shared.generated.resources.set_filter_all
+import kards.shared.generated.resources.set_later
+import kards.shared.generated.resources.set_no_expiring
+import kards.shared.generated.resources.set_soon
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,10 +71,10 @@ fun ExpirationsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Expirations & Renewals") },
+                title = { Text(stringResource(Res.string.set_expirations_title)) },
                 navigationIcon = {
                     IconButton(onClick = navigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.set_back))
                     }
                 }
             )
@@ -80,28 +92,28 @@ fun ExpirationsScreen(
                 FilterChip(
                     selected = selectedFilter == "ALL",
                     onClick = { selectedFilter = "ALL" },
-                    label = { Text("All (${expirations.size})") }
+                    label = { Text(stringResource(Res.string.set_filter_all, expirations.size)) }
                 )
                 FilterChip(
                     selected = selectedFilter == "EXPIRED",
                     onClick = { selectedFilter = "EXPIRED" },
-                    label = { Text("Expired") }
+                    label = { Text(stringResource(Res.string.set_expired)) }
                 )
                 FilterChip(
                     selected = selectedFilter == "SOON",
                     onClick = { selectedFilter = "SOON" },
-                    label = { Text("Soon") }
+                    label = { Text(stringResource(Res.string.set_soon)) }
                 )
                 FilterChip(
                     selected = selectedFilter == "LATER",
                     onClick = { selectedFilter = "LATER" },
-                    label = { Text("Later") }
+                    label = { Text(stringResource(Res.string.set_later)) }
                 )
             }
 
             if (filteredList.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No expiring documents found.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.set_no_expiring), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyColumn(
@@ -126,9 +138,9 @@ fun ExpiryCard(item: DocumentExpiryItem, onClick: () -> Unit) {
     }
 
     val statusText = when (item.status) {
-        ExpiryStatus.EXPIRED -> "Expired ${-item.daysRemaining} days ago"
-        ExpiryStatus.EXPIRING_SOON -> "Expires in ${item.daysRemaining} days"
-        ExpiryStatus.EXPIRING_LATER -> "Expires in ${item.daysRemaining} days"
+        ExpiryStatus.EXPIRED -> stringResource(Res.string.set_expired_days_ago, -item.daysRemaining)
+        ExpiryStatus.EXPIRING_SOON -> stringResource(Res.string.set_expires_in_days, item.daysRemaining)
+        ExpiryStatus.EXPIRING_LATER -> stringResource(Res.string.set_expires_in_days, item.daysRemaining)
     }
 
     Card(
@@ -169,7 +181,7 @@ fun ExpiryCard(item: DocumentExpiryItem, onClick: () -> Unit) {
                     maxLines = 2
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(text = "Expiry: ${item.expiryDateStr}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text = stringResource(Res.string.set_expiry_label, item.expiryDateStr), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Surface(
                 color = badgeContainerColor,

@@ -41,8 +41,10 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.impactflowlabs.cardkeeper.R
 import java.util.Locale
 
 private val OverlayScrimColor = Color(0xCC0B0F17)
@@ -75,7 +77,7 @@ internal fun BoxScope.BarcodeScannerOverlay(
             .border(2.dp, Color.White, RoundedCornerShape(8.dp))
     )
 
-    ScannerInstructions(mode.title, subtitle)
+    ScannerInstructions(stringResource(mode.titleRes), subtitle)
 
     IconButton(
         onClick = onDismiss,
@@ -85,7 +87,7 @@ internal fun BoxScope.BarcodeScannerOverlay(
             .size(48.dp)
             .background(OverlayScrimColor, CircleShape)
     ) {
-        Icon(Icons.Filled.Close, contentDescription = "Close scanner", tint = Color.White)
+        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.ui_close_scanner), tint = Color.White)
     }
 
     ScannerBottomControls(
@@ -177,7 +179,7 @@ private fun BoxScope.ScannerBottomControls(
         ) {
             Icon(
                 imageVector = Icons.Filled.PhotoLibrary,
-                contentDescription = "Choose QR image from gallery",
+                contentDescription = stringResource(R.string.ui_choose_qr_gallery),
                 tint = Color.White
             )
         }
@@ -208,7 +210,9 @@ private fun BoxScope.ScannerBottomControls(
             ) {
                 Icon(
                     imageVector = if (isTorchOn) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
-                    contentDescription = if (isTorchOn) "Turn off flash" else "Turn on flash",
+                    contentDescription = stringResource(
+                        if (isTorchOn) R.string.ui_turn_off_flash else R.string.ui_turn_on_flash
+                    ),
                     tint = Color.White
                 )
             }
@@ -225,6 +229,7 @@ private fun BoxScope.ScannerBottomControls(
 @Composable
 internal fun BarcodeCameraUnavailableCard(
     statusMessage: String,
+    showStatusMessage: Boolean,
     isProcessingImage: Boolean,
     onPickFromGallery: () -> Unit,
     onDismiss: () -> Unit
@@ -250,16 +255,16 @@ internal fun BarcodeCameraUnavailableCard(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Camera Unavailable",
+                    text = stringResource(R.string.camera_unavailable),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = if (isProcessingImage || statusMessage.startsWith("No readable code")) {
+                    text = if (showStatusMessage) {
                         statusMessage
                     } else {
-                        "Unable to start the camera on this device. Choose a sharp QR or barcode image from your gallery instead."
+                        stringResource(R.string.ui_camera_unavailable_barcode_hint)
                     },
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -273,7 +278,12 @@ internal fun BarcodeCameraUnavailableCard(
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text(if (isProcessingImage) "Reading image..." else "Choose from Gallery")
+                    Text(
+                        stringResource(
+                            if (isProcessingImage) R.string.ui_reading_image
+                            else R.string.ui_choose_from_gallery
+                        )
+                    )
                 }
                 OutlinedButton(
                     onClick = onDismiss,
@@ -281,7 +291,7 @@ internal fun BarcodeCameraUnavailableCard(
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text("Enter Manually")
+                    Text(stringResource(R.string.ui_enter_manually))
                 }
             }
         }

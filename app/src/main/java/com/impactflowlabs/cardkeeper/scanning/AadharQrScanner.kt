@@ -188,7 +188,9 @@ class AadharQrScanner(private val context: Context) {
             // Parse fields based on Aadhar QR structure
             parseFields(fields, signatureValid, verificationAttempted, qrData)
         } catch (e: Exception) {
-            android.util.Log.e("AadharQrScanner", "Failed to parse QR: ${e.message}", e)
+            // Never log e.message or the throwable: parser exceptions (for example
+            // NumberFormatException from BigInteger) can embed the raw QR payload.
+            android.util.Log.e("AadharQrScanner", "Failed to parse QR: ${e.javaClass.simpleName}")
             AadharQrResult(rawQrData = qrData)
         }
     }
@@ -206,7 +208,7 @@ class AadharQrScanner(private val context: Context) {
                 buffer.toByteArray()
             }
         } catch (e: Exception) {
-            android.util.Log.e("AadharQrScanner", "Decompression failed: ${e.message}")
+            android.util.Log.e("AadharQrScanner", "Decompression failed: ${e.javaClass.simpleName}")
             throw e
         }
     }
@@ -464,7 +466,7 @@ class AadharQrScanner(private val context: Context) {
                     fullAddress = fullAddress
             )
         } catch (e: Exception) {
-            android.util.Log.e("AadharQrScanner", "XML parsing failed: ${e.message}")
+            android.util.Log.e("AadharQrScanner", "XML parsing failed: ${e.javaClass.simpleName}")
             return AadharQrResult(rawQrData = xmlData)
         }
     }

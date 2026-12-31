@@ -30,6 +30,19 @@ import com.impactflowlabs.cardkeeper.data.entity.RewardCard
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperSaveButton
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperScanButtons
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperTextField
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.form_barcode_number
+import kards.shared.generated.resources.form_card_type
+import kards.shared.generated.resources.form_change_logo
+import kards.shared.generated.resources.form_library_name
+import kards.shared.generated.resources.form_linked_phone
+import kards.shared.generated.resources.form_notes
+import kards.shared.generated.resources.form_pick_logo
+import kards.shared.generated.resources.form_save_library_card
+import kards.shared.generated.resources.form_save_rewards_card
+import kards.shared.generated.resources.form_scan_barcode
+import kards.shared.generated.resources.form_shop_name_hint
+import org.jetbrains.compose.resources.stringResource
 
 class RewardsFormState(
     initialReward: RewardCard? = null,
@@ -81,7 +94,7 @@ fun RewardsForm(
             onScanBack = onScanBack
         )
 
-        Text("Card Type", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(Res.string.form_card_type), style = MaterialTheme.typography.labelLarge)
 
         // Type Selection
         Row(
@@ -102,24 +115,28 @@ fun RewardsForm(
         CardKeeperTextField(
             value = state.institution,
             onValueChange = { state.institution = it },
-            label = if (state.type == AccountType.REWARDS_CARD) "Shop Name (e.g. Starbucks)" else "Library Name"
+            label = if (state.type == AccountType.REWARDS_CARD) {
+                stringResource(Res.string.form_shop_name_hint)
+            } else {
+                stringResource(Res.string.form_library_name)
+            }
         )
 
         CardKeeperTextField(
             value = state.barcode,
             onValueChange = { state.barcode = it },
-            label = "Barcode Number",
+            label = stringResource(Res.string.form_barcode_number),
             trailingIcon = {
                 IconButton(
                     onClick = onScanBarcode
-                ) { Icon(Icons.Filled.PhotoCamera, "Scan Barcode") }
+                ) { Icon(Icons.Filled.PhotoCamera, stringResource(Res.string.form_scan_barcode)) }
             }
         )
 
         CardKeeperTextField(
             value = state.linkedPhone,
             onValueChange = { state.linkedPhone = it },
-            label = "Linked Phone Number",
+            label = stringResource(Res.string.form_linked_phone),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
         )
 
@@ -133,20 +150,24 @@ fun RewardsForm(
             )
         ) {
             Text(
-                if (state.hasLogoImage) "Change Logo"
-                else "Pick Logo"
+                if (state.hasLogoImage) stringResource(Res.string.form_change_logo)
+                else stringResource(Res.string.form_pick_logo)
             )
         }
 
         CardKeeperTextField(
             value = state.notes,
             onValueChange = { state.notes = it },
-            label = "Notes",
+            label = stringResource(Res.string.form_notes),
             minLines = 3,
             maxLines = 5
         )
 
-        val saveButtonText = if (state.type == AccountType.REWARDS_CARD) "Save Rewards Card" else "Save Library Card"
+        val saveButtonText = if (state.type == AccountType.REWARDS_CARD) {
+            stringResource(Res.string.form_save_rewards_card)
+        } else {
+            stringResource(Res.string.form_save_library_card)
+        }
 
         CardKeeperSaveButton(
             onClick = { onSave() },

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_notification_channel_name">காலாவதி நினைவூட்டல்கள்</string>
+    <string name="core_notification_channel_description">சேமித்த ஆவணங்களின் காலாவதி தேதி நெருங்கும்போது எச்சரிக்கை.</string>
+    <string name="core_notification_title">கார்ட்ஸ் காலாவதி எச்சரிக்கை</string>
+    <string name="core_expiring_soon_one">1 ஆவணம் விரைவில் காலாவதியாகிறது</string>
+    <string name="core_expiring_soon_many">%1$d ஆவணங்கள் விரைவில் காலாவதியாகின்றன</string>
+    <string name="core_expires_today">%1$s இன்று காலாவதியாகிறது</string>
+    <string name="core_expires_in_one_day">%1$s 1 நாளில் காலாவதியாகிறது</string>
+    <string name="core_expires_in_days">%1$s %2$d நாட்களில் காலாவதியாகிறது</string>
+</resources>

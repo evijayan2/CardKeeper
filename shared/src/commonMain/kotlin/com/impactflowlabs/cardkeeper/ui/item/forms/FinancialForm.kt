@@ -33,6 +33,39 @@ import com.impactflowlabs.cardkeeper.ui.common.CardKeeperSaveButton
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperScanButtons
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperTextField
 import com.impactflowlabs.cardkeeper.ui.common.MonthYearVisualTransformation
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.form_account_holder_name
+import kards.shared.generated.resources.form_account_name_hint
+import kards.shared.generated.resources.form_account_number
+import kards.shared.generated.resources.form_account_type
+import kards.shared.generated.resources.form_bank_details
+import kards.shared.generated.resources.form_bank_website
+import kards.shared.generated.resources.form_branch_address
+import kards.shared.generated.resources.form_branch_contact
+import kards.shared.generated.resources.form_card_details
+import kards.shared.generated.resources.form_card_images
+import kards.shared.generated.resources.form_card_number
+import kards.shared.generated.resources.form_card_pin
+import kards.shared.generated.resources.form_cheque_captured
+import kards.shared.generated.resources.form_cvv
+import kards.shared.generated.resources.form_expiry_mmyy
+import kards.shared.generated.resources.form_holder_address
+import kards.shared.generated.resources.form_ifsc
+import kards.shared.generated.resources.form_institution_hint
+import kards.shared.generated.resources.form_lost_card_contact
+import kards.shared.generated.resources.form_network_hint
+import kards.shared.generated.resources.form_notes
+import kards.shared.generated.resources.form_routing_usa
+import kards.shared.generated.resources.form_save_bank_account
+import kards.shared.generated.resources.form_save_card
+import kards.shared.generated.resources.form_scan_cheque
+import kards.shared.generated.resources.form_scan_front
+import kards.shared.generated.resources.form_front_captured
+import kards.shared.generated.resources.form_swift
+import kards.shared.generated.resources.form_toggle_cvv
+import kards.shared.generated.resources.form_toggle_pin
+import kards.shared.generated.resources.form_wire_number
+import org.jetbrains.compose.resources.stringResource
 
 @Stable
 class FinancialFormState(
@@ -119,13 +152,15 @@ fun FinancialForm(
                 val expiryDateVisualTransformation = remember { MonthYearVisualTransformation() }
                 
                 // Scan Buttons
-                val frontLabel = if (state.type == AccountType.BANK_ACCOUNT) "Scan Cheque" else "Scan Front"
-                val frontCapturedLabel = if (state.type == AccountType.BANK_ACCOUNT) "Cheque Captured" else "Front Captured"
+                val frontLabel = if (state.type == AccountType.BANK_ACCOUNT) stringResource(Res.string.form_scan_cheque)
+                else stringResource(Res.string.form_scan_front)
+                val frontCapturedLabel = if (state.type == AccountType.BANK_ACCOUNT) stringResource(Res.string.form_cheque_captured)
+                else stringResource(Res.string.form_front_captured)
 
                 CardKeeperScanButtons(
                     hasFrontImage = state.hasFrontImage,
                     onScanFront = onScanFront,
-                    sectionTitle = "Card images",
+                    sectionTitle = stringResource(Res.string.form_card_images),
                     frontLabel = frontLabel,
                     frontCapturedLabel = frontCapturedLabel,
                     hasBackImage = state.hasBackImage,
@@ -133,7 +168,7 @@ fun FinancialForm(
                     showBack = state.type != AccountType.BANK_ACCOUNT
                 )
 
-                Text("Account Type", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(Res.string.form_account_type), style = MaterialTheme.typography.labelLarge)
 
                 // Type Selection
                 Row(
@@ -155,11 +190,11 @@ fun FinancialForm(
                         }
                 }
 
-                Text("Card details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(Res.string.form_card_details), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                 CardKeeperTextField(
                         value = state.institution,
                         onValueChange = { state.institution = it },
-                        label = "Institution (e.g. Chase)"
+                        label = stringResource(Res.string.form_institution_hint)
                 )
 
                 // Standard Financial Fields
@@ -167,7 +202,7 @@ fun FinancialForm(
                         CardKeeperTextField(
                                 value = state.accName,
                                 onValueChange = { state.accName = it },
-                                label = "Account Name (e.g. Sapphire)"
+                                label = stringResource(Res.string.form_account_name_hint)
                         )
                 }
                 
@@ -175,22 +210,22 @@ fun FinancialForm(
                         value = state.number,
                         onValueChange = { state.number = it },
                         label = if (state.type == AccountType.BANK_ACCOUNT)
-                                "Account Number"
-                        else "Card Number",
+                                stringResource(Res.string.form_account_number)
+                        else stringResource(Res.string.form_card_number),
                         keyboardOptions =
                                 KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
                 CardKeeperTextField(
                         value = state.holder,
                         onValueChange = { state.holder = it },
-                        label = "Account Holder Name"
+                        label = stringResource(Res.string.form_account_holder_name)
                 )
 
                 // Bank Account Specific Fields
                 if (state.type == AccountType.BANK_ACCOUNT) {
-                        Text("Bank details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text(stringResource(Res.string.form_bank_details), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                         // Account Sub-Type Selector
-                        Text("Account Type", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(Res.string.form_account_type), style = MaterialTheme.typography.labelMedium)
                         Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -221,14 +256,14 @@ fun FinancialForm(
                         CardKeeperTextField(
                                 value = state.routing,
                                 onValueChange = { state.routing = it },
-                                label = "Routing Number (USA)",
+                                label = stringResource(Res.string.form_routing_usa),
                                 keyboardOptions =
                                         KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
                         CardKeeperTextField(
                                 value = state.wireNumber,
                                 onValueChange = { state.wireNumber = it },
-                                label = "Wire Transfer Number",
+                                label = stringResource(Res.string.form_wire_number),
                                 keyboardOptions =
                                         KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
@@ -238,13 +273,13 @@ fun FinancialForm(
                                 CardKeeperTextField(
                                         value = state.ifsc,
                                         onValueChange = { state.ifsc = it.uppercase() },
-                                        label = "IFSC Code",
+                                        label = stringResource(Res.string.form_ifsc),
                                         modifier = Modifier.weight(1f)
                                 )
                                 CardKeeperTextField(
                                         value = state.swift,
                                         onValueChange = { state.swift = it.uppercase() },
-                                        label = "SWIFT Code",
+                                        label = stringResource(Res.string.form_swift),
                                         modifier = Modifier.weight(1f)
                                 )
                         }
@@ -253,20 +288,20 @@ fun FinancialForm(
                         CardKeeperTextField(
                                 value = state.branchAddress,
                                 onValueChange = { state.branchAddress = it },
-                                label = "Branch Address",
+                                label = stringResource(Res.string.form_branch_address),
                                 minLines = 2
                         )
                         CardKeeperTextField(
                                 value = state.branchContact,
                                 onValueChange = { state.branchContact = it },
-                                label = "Branch Contact Number",
+                                label = stringResource(Res.string.form_branch_contact),
                                 keyboardOptions =
                                         KeyboardOptions(keyboardType = KeyboardType.Phone)
                         )
                         CardKeeperTextField(
                                 value = state.bankWebUrl,
                                 onValueChange = { state.bankWebUrl = it },
-                                label = "Bank Website URL",
+                                label = stringResource(Res.string.form_bank_website),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
                         )
 
@@ -274,7 +309,7 @@ fun FinancialForm(
                         CardKeeperTextField(
                                 value = state.holderAddress,
                                 onValueChange = { state.holderAddress = it },
-                                label = "Account Holder Address",
+                                label = stringResource(Res.string.form_holder_address),
                                 minLines = 2
                         )
                 }
@@ -289,7 +324,7 @@ fun FinancialForm(
                                         value = state.expiry,
                                         onValueChange = { state.expiry = it },
                                         visualTransformation = expiryDateVisualTransformation,
-                                        label = "Expiry (MM/YY)",
+                                        label = stringResource(Res.string.form_expiry_mmyy),
                                         modifier = Modifier.weight(1f),
                                         isError = state.expiryError,
                                         keyboardOptions =
@@ -298,7 +333,7 @@ fun FinancialForm(
                                 CardKeeperTextField(
                                         value = state.cvv,
                                         onValueChange = { if (it.length <= 4) state.cvv = it },
-                                        label = "CVV/CVC",
+                                        label = stringResource(Res.string.form_cvv),
                                         modifier = Modifier.weight(1f),
                                         visualTransformation = remember(state.cvvVisible) {
                                             if (state.cvvVisible) VisualTransformation.None
@@ -316,7 +351,7 @@ fun FinancialForm(
                                                                 if (state.cvvVisible)
                                                                         Icons.Filled.Visibility
                                                                 else Icons.Filled.VisibilityOff,
-                                                                "Toggle CVV"
+                                                                stringResource(Res.string.form_toggle_cvv)
                                                         )
                                                 }
                                         }
@@ -327,13 +362,13 @@ fun FinancialForm(
                                 CardKeeperTextField(
                                         value = state.network,
                                         onValueChange = { state.network = it },
-                                        label = "Network (e.g. Visa)",
+                                        label = stringResource(Res.string.form_network_hint),
                                         modifier = Modifier.weight(1f)
                                 )
                                 CardKeeperTextField(
                                         value = state.pin,
                                         onValueChange = { state.pin = it },
-                                        label = "Card PIN",
+                                        label = stringResource(Res.string.form_card_pin),
                                         modifier = Modifier.weight(1f),
                                         visualTransformation = remember(state.pinVisible) {
                                             if (state.pinVisible) VisualTransformation.None
@@ -353,7 +388,7 @@ fun FinancialForm(
                                                                 if (state.pinVisible)
                                                                         Icons.Filled.Visibility
                                                                 else Icons.Filled.VisibilityOff,
-                                                                "Toggle PIN"
+                                                                stringResource(Res.string.form_toggle_pin)
                                                         )
                                                 }
                                         }
@@ -366,7 +401,7 @@ fun FinancialForm(
                         CardKeeperTextField(
                                 value = state.contact,
                                 onValueChange = { state.contact = it },
-                                label = "Lost Card Contact Number",
+                                label = stringResource(Res.string.form_lost_card_contact),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
                         )
                 }
@@ -374,14 +409,14 @@ fun FinancialForm(
                 CardKeeperTextField(
                         value = state.notes,
                         onValueChange = { state.notes = it },
-                        label = "Notes",
+                        label = stringResource(Res.string.form_notes),
                         minLines = 3,
                         maxLines = 5
                 )
 
                 val saveButtonText = when (state.type) {
-                    AccountType.BANK_ACCOUNT -> "Save Bank Account"
-                    else -> "Save Card"
+                    AccountType.BANK_ACCOUNT -> stringResource(Res.string.form_save_bank_account)
+                    else -> stringResource(Res.string.form_save_card)
                 }
 
                 CardKeeperSaveButton(

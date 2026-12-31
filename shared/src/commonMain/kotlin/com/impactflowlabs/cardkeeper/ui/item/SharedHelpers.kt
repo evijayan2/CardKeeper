@@ -18,6 +18,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.form_copy
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun SectionHeader(title: String) {
@@ -63,7 +66,7 @@ fun DetailRow(
                 ) {
                     Icon(
                         imageVector = Icons.Default.ContentCopy,
-                        contentDescription = "Copy",
+                        contentDescription = stringResource(Res.string.form_copy),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )

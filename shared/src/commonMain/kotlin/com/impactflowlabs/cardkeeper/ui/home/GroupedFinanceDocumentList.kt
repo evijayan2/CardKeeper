@@ -29,6 +29,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.home_collapse_group
+import kards.shared.generated.resources.home_expand_group
+import kards.shared.generated.resources.home_finance_bank_accounts
+import kards.shared.generated.resources.home_finance_credit_cards
+import kards.shared.generated.resources.home_finance_debit_cards
+import kards.shared.generated.resources.home_finance_health_insurance
+import kards.shared.generated.resources.home_finance_other
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Renders Home tab documents in collapsible grouped sections with title, item count pill,
@@ -63,7 +72,7 @@ fun GroupedDocumentList(
             val isCollapsed = section.key in collapsedGroupKeys
             item(key = "header_${section.key}") {
                 DocumentSectionHeader(
-                    title = section.title,
+                    title = homeSectionTitle(section),
                     count = section.documents.size,
                     isCollapsed = isCollapsed,
                     onClick = { onToggleGroup(section.key) }
@@ -81,6 +90,19 @@ fun GroupedDocumentList(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun homeSectionTitle(section: HomeDocumentSection): String {
+    if (!section.key.startsWith("finance:")) return section.title
+    return when (section.key.removePrefix("finance:")) {
+        FinanceGroup.HEALTH_INSURANCE.key -> stringResource(Res.string.home_finance_health_insurance)
+        FinanceGroup.CREDIT_CARD.key -> stringResource(Res.string.home_finance_credit_cards)
+        FinanceGroup.DEBIT_CARD.key -> stringResource(Res.string.home_finance_debit_cards)
+        FinanceGroup.BANK_ACCOUNT.key -> stringResource(Res.string.home_finance_bank_accounts)
+        FinanceGroup.OTHER.key -> stringResource(Res.string.home_finance_other)
+        else -> section.title
     }
 }
 
@@ -122,7 +144,11 @@ private fun DocumentSectionHeader(
         Spacer(modifier = Modifier.weight(1f))
         Icon(
             imageVector = if (isCollapsed) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess,
-            contentDescription = if (isCollapsed) "Expand $title" else "Collapse $title",
+            contentDescription = if (isCollapsed) {
+                stringResource(Res.string.home_expand_group, title)
+            } else {
+                stringResource(Res.string.home_collapse_group, title)
+            },
             modifier = Modifier.size(20.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )

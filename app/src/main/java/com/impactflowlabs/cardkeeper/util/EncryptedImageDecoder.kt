@@ -37,25 +37,31 @@ class EncryptedImageDecoder(
         val iv = encryptedBytes.copyOfRange(0, 12)
         val data = encryptedBytes.copyOfRange(12, encryptedBytes.size)
 
-        // Decrypt
-        val decryptedBytes = try {
+        // Decrypt. Wipe the key, IV, ciphertext and data before decoding.
+        val decryptedBytes: ByteArray
+        try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             val spec = GCMParameterSpec(128, iv)
             val secretKeySpec = SecretKeySpec(key, "AES")
             cipher.init(Cipher.DECRYPT_MODE, secretKeySpec, spec)
-            cipher.doFinal(data)
+            decryptedBytes = cipher.doFinal(data)
         } catch (e: Exception) {
             android.util.Log.e("EncryptedImageDecoder", "Decryption failed", e)
             throw e
         } finally {
+            // Wipe sensitive input material. decryptedBytes is wiped after decode.
             key.fill(0)
+            encryptedBytes.fill(0)
+            iv.fill(0)
+            data.fill(0)
         }
 
-
-
-        // Decode directly with BitmapFactory (bypassing ImageDecoder)
-        val bitmap = BitmapFactory.decodeByteArray(decryptedBytes, 0, decryptedBytes.size)
-            ?: throw IllegalStateException("BitmapFactory failed to decode decrypted bytes")
+        // Decode directly with BitmapFactory (bypassing ImageDecoder), then wipe the plaintext.
+        val bitmap = try {
+            BitmapFactory.decodeByteArray(decryptedBytes, 0, decryptedBytes.size)
+        } finally {
+            decryptedBytes.fill(0)
+        } ?: throw IllegalStateException("BitmapFactory failed to decode decrypted bytes")
 
         return DecodeResult(
             image = BitmapDrawable(context.resources, bitmap).asImage(),

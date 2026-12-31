@@ -23,6 +23,16 @@ import com.impactflowlabs.cardkeeper.ui.common.DateFormatType
 import com.impactflowlabs.cardkeeper.ui.common.DateVisualTransformation
 import com.impactflowlabs.cardkeeper.util.DateNormalizer
 import com.impactflowlabs.cardkeeper.util.DateUtils
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.form_dob_ddmmyyyy_date
+import kards.shared.generated.resources.form_father_name
+import kards.shared.generated.resources.form_invalid_date
+import kards.shared.generated.resources.form_name_as_pan
+import kards.shared.generated.resources.form_pan_format
+import kards.shared.generated.resources.form_pan_invalid
+import kards.shared.generated.resources.form_pan_number
+import kards.shared.generated.resources.save_pan_card
+import org.jetbrains.compose.resources.stringResource
 
 class PanCardFormState(initialCard: PanCard?) {
     var panNumber by mutableStateOf(initialCard?.panNumber ?: "")
@@ -94,7 +104,7 @@ fun PanCardForm(
                 state.panNumber = formatted
                 state.validatePan()
             },
-            label = "PAN Number",
+            label = stringResource(Res.string.form_pan_number),
             placeholder = { Text("ABCDE1234F") },
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Text,
@@ -103,9 +113,9 @@ fun PanCardForm(
             isError = state.panError,
             supportingText = { 
                 if (state.panError) {
-                    Text("Invalid PAN format. Expected: ABCDE1234F")
+                    Text(stringResource(Res.string.form_pan_invalid))
                 } else {
-                    Text("Format: 5 letters + 4 digits + 1 letter")
+                    Text(stringResource(Res.string.form_pan_format))
                 }
             }
         )
@@ -114,14 +124,14 @@ fun PanCardForm(
         CardKeeperTextField(
             value = state.holderName,
             onValueChange = { state.holderName = it },
-            label = "Name (as on PAN card)"
+            label = stringResource(Res.string.form_name_as_pan)
         )
 
         // Father's Name
         CardKeeperTextField(
             value = state.fatherName,
             onValueChange = { state.fatherName = it },
-            label = "Father's Name"
+            label = stringResource(Res.string.form_father_name)
         )
 
         // Date of Birth (India format: DD/MM/YYYY)
@@ -133,11 +143,11 @@ fun PanCardForm(
                     state.dobError = !DateUtils.isValidDate(it, DateFormatType.INDIA) && it.length == 8
                 }
             },
-            label = "Date of Birth (DD/MM/YYYY)",
+            label = stringResource(Res.string.form_dob_ddmmyyyy_date),
             visualTransformation = dateVisualTransformation,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             isError = state.dobError,
-            supportingText = { if (state.dobError) Text("Invalid Date") }
+            supportingText = { if (state.dobError) Text(stringResource(Res.string.form_invalid_date)) }
         )
 
         // Save Button
@@ -147,7 +157,7 @@ fun PanCardForm(
                     onSave()
                 }
             },
-            text = "Save PAN Card",
+            text = stringResource(Res.string.save_pan_card),
             enabled = state.panNumber.isNotEmpty() && state.holderName.isNotEmpty()
         )
     }

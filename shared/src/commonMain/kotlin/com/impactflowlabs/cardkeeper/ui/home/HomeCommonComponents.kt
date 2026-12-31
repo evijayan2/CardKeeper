@@ -41,6 +41,14 @@ import com.impactflowlabs.cardkeeper.data.entity.RewardCard
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.util.DateNormalizer
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.custom_other
+import kards.shared.generated.resources.home_expired
+import kards.shared.generated.resources.home_expires_today
+import kards.shared.generated.resources.home_expiring_soon
+import kards.shared.generated.resources.home_gift_cards
+import kards.shared.generated.resources.home_health_insurance
+import kards.shared.generated.resources.home_rewards_cards
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -48,6 +56,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun FinancialList(
@@ -97,7 +106,7 @@ fun RewardsList(
         if (giftCards.isNotEmpty()) {
             item {
                 Text(
-                    "Gift Cards",
+                    stringResource(Res.string.home_gift_cards),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -116,7 +125,7 @@ fun RewardsList(
             if (giftCards.isNotEmpty()) {
                 item {
                     Text(
-                        "Rewards Cards",
+                        stringResource(Res.string.home_rewards_cards),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -208,7 +217,7 @@ fun IdentityList(
         if (insuranceCardList.isNotEmpty()) {
             item {
                 Text(
-                    text = "Health & Insurance",
+                    text = stringResource(Res.string.home_health_insurance),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -223,7 +232,7 @@ fun IdentityList(
                 HorizontalDivider()
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Custom & Other",
+                    text = stringResource(Res.string.custom_other),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -239,7 +248,11 @@ fun IdentityList(
 fun ExpirationBadge(expiryDateStr: String?) {
     if (expiryDateStr.isNullOrBlank()) return
 
-    val status = remember(expiryDateStr) {
+    val expiredLabel = stringResource(Res.string.home_expired)
+    val expiresTodayLabel = stringResource(Res.string.home_expires_today)
+    val expiringSoonLabel = stringResource(Res.string.home_expiring_soon)
+
+    val status = remember(expiryDateStr, expiredLabel, expiresTodayLabel, expiringSoonLabel) {
         val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
         val date = try {
             if (expiryDateStr.matches(Regex("\\d{2}/\\d{2}"))) {
@@ -259,9 +272,9 @@ fun ExpirationBadge(expiryDateStr: String?) {
 
         if (date != null) {
             when {
-                date < today -> "EXPIRED" to Color(0xFFB91C1C)
-                date == today -> "EXPIRES TODAY" to Color(0xFFB45309)
-                date < today.plus(DatePeriod(days = 30)) -> "EXPIRING SOON" to Color(0xFFB45309)
+                date < today -> expiredLabel to Color(0xFFB91C1C)
+                date == today -> expiresTodayLabel to Color(0xFFB45309)
+                date < today.plus(DatePeriod(days = 30)) -> expiringSoonLabel to Color(0xFFB45309)
                 else -> null
             }
         } else {

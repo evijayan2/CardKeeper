@@ -19,6 +19,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.R
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
 import com.impactflowlabs.cardkeeper.ui.document.CategorySecurityPolicy
 import com.impactflowlabs.cardkeeper.util.BiometricAuthHelper
@@ -66,7 +67,9 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                 val enabledPackIds = com.impactflowlabs.cardkeeper.pack.rememberEnabledRegionPackIds(context)
                 val packCountriesByPackId = com.impactflowlabs.cardkeeper.pack.rememberPackCountriesByPackId(context)
                 val packDocumentTypes = com.impactflowlabs.cardkeeper.pack.rememberBundledPackDocumentTypes(context, enabledPackIds)
-                val localeTag = remember { java.util.Locale.getDefault().toLanguageTag() }
+                val localeTag = remember(context) {
+                    com.impactflowlabs.cardkeeper.util.AppLanguage.effectiveLocaleTag(context)
+                }
                 val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
 
                 // Observe global snackbar messages
@@ -136,13 +139,13 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                                     onError = { error ->
                                         Toast.makeText(
                                             context,
-                                            "Authentication failed: $error",
+                                            context.getString(R.string.ui_auth_failed_format, error),
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     }
                                 ).authenticate(
-                                    title = "Authentication Required",
-                                    subtitle = "Copy sensitive number"
+                                    title = context.getString(R.string.ui_auth_required),
+                                    subtitle = context.getString(R.string.ui_copy_sensitive_number)
                                 )
                             } else {
                                 copy()

@@ -28,7 +28,10 @@ import kards.shared.generated.resources.ic_brand_discover
 import kards.shared.generated.resources.ic_brand_mastercard
 import kards.shared.generated.resources.ic_brand_rupay
 import kards.shared.generated.resources.ic_brand_visa
+import kards.shared.generated.resources.home_copy_number_cd
+import kards.shared.generated.resources.home_exp_prefix
 import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun FinancialAccountItem(
@@ -49,7 +52,9 @@ fun FinancialAccountItem(
     VaultListItem(
         title = account.institutionName,
         subtitle = subtitleParts.joinToString(" • "),
-        secondaryText = account.expiryDate?.takeIf { it.isNotBlank() }?.let { "EXP $it" },
+        secondaryText = account.expiryDate?.takeIf { it.isNotBlank() }?.let {
+            stringResource(Res.string.home_exp_prefix, it)
+        },
         fallbackIcon = fallbackIcon,
         iconContentDescription = "${account.institutionName} ${account.type.name.replace("_", " ")}",
         imagePath = account.frontImagePath,
@@ -66,7 +71,7 @@ fun FinancialAccountItem(
                 ) {
                     Icon(
                         imageVector = Icons.Default.ContentCopy,
-                        contentDescription = "Copy ${account.institutionName} number",
+                        contentDescription = stringResource(Res.string.home_copy_number_cd, account.institutionName),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="misc_search_placeholder">कार्ड, दस्तावेज़, खाते खोजें...</string>
+    <string name="misc_search">खोजें</string>
+    <string name="misc_clear_search">खोज साफ़ करें</string>
+    <string name="misc_back">वापस</string>
+    <string name="misc_filtering_by">%1$s द्वारा फ़िल्टर — खोजने के लिए कम से कम 2 अक्षर दर्ज करें</string>
+    <string name="misc_enter_two_chars">कम से कम 2 अक्षर दर्ज करें या एक श्रेणी चुनें</string>
+    <string name="misc_no_results">कोई कार्ड या दस्तावेज़ '%1$s' से मेल नहीं खाता।</string>
+    <string name="misc_category_finance">वित्त</string>
+    <string name="misc_category_identity">पहचान</string>
+    <string name="misc_category_travel">यात्रा</string>
+    <string name="misc_category_rewards">रिवॉर्ड</string>
+    <string name="misc_item_content_description">%1$s %2$s</string>
+
+    <string name="misc_update_details">अपना विवरण अपडेट करें</string>
+    <string name="misc_add_securely">अपने वॉल्ट में सुरक्षित रूप से जोड़ें</string>
+    <string name="misc_scan_mrz">MRZ स्कैन करें</string>
+    <string name="misc_scan_qr_code">QR कोड स्कैन करें</string>
+    <string name="misc_tap_card_nfc">कार्ड टैप करें (NFC)</string>
+    <string name="misc_nfc_not_supported">इस डिवाइस पर NFC समर्थित नहीं है</string>
+    <string name="misc_extracting_fields">डिवाइस पर फ़ील्ड निकाले जा रहे हैं...</string>
+    <string name="misc_additional_pages">अतिरिक्त पृष्ठ</string>
+    <string name="misc_add_page">पृष्ठ जोड़ें</string>
+    <string name="misc_page_n">पृष्ठ %1$d</string>
+    <string name="misc_delete_page">पृष्ठ %1$d हटाएं</string>
+    <string name="misc_no_additional_pages">अभी तक कोई अतिरिक्त पृष्ठ नहीं जोड़ा गया।</string>
+    <string name="misc_save_document">दस्तावेज़ सहेजें</string>
+    <string name="misc_scan_qr_code_desc">QR कोड स्कैन करें</string>
+    <string name="misc_scan_pdf417_desc">PDF417 बारकोड स्कैन करें</string>
+    <string name="misc_scan_barcode_desc">बारकोड स्कैन करें</string>
+    <string name="misc_date_placeholder">YYYY-MM-DD</string>
+    <string name="misc_hide_value">मान छिपाएं</string>
+    <string name="misc_show_value">मान दिखाएं</string>
+    <string name="misc_field_required">%1$s आवश्यक है</string>
+    <string name="misc_tap_full_screen">पूर्ण स्क्रीन में देखने के लिए टैप करें</string>
+    <string name="misc_full_number_not_stored">पूरा नंबर संग्रहीत नहीं है</string>
+    <string name="misc_call_field">%1$s पर कॉल करें</string>
+    <string name="misc_open_field">%1$s खोलें</string>
+    <string name="misc_hide">छिपाएं</string>
+    <string name="misc_reveal">दिखाएं</string>
+    <string name="misc_copy">कॉपी करें</string>
+
+    <string name="misc_export_title">%1$s निर्यात करें</string>
+    <string name="misc_pages_to_include">शामिल करने के पृष्ठ</string>
+    <string name="misc_pages_to_include_pro">शामिल करने के पृष्ठ (प्रो)</string>
+    <string name="misc_clear">साफ़ करें</string>
+    <string name="misc_select_all">सभी चुनें</string>
+    <string name="misc_unlock_selective_export">Kards Pro के साथ चयनित पृष्ठ निर्यात अनलॉक करें</string>
+    <string name="misc_password_protect_pdf">PDF को पासवर्ड से सुरक्षित करें</string>
+    <string name="misc_export_password">निर्यात पासवर्ड</string>
+    <string name="misc_share_password_hint">इस पासवर्ड को PDF फ़ाइल से अलग माध्यम से साझा करें।</string>
+    <string name="misc_include_location">स्थान मेटाडेटा शामिल करें</string>
+    <string name="misc_export_pdf">PDF निर्यात करें</string>
+    <string name="misc_cancel">रद्द करें</string>
+
+    <string name="misc_export_selected_regions">चयनित क्षेत्र निर्यात करें</string>
+    <string name="misc_card_count_one">%1$d कार्ड</string>
+    <string name="misc_card_count_many">%1$d कार्ड</string>
+    <string name="misc_multi_region_pro">बहु-क्षेत्र निर्यात Kards Pro की सुविधा है। एक क्षेत्र चुनें या प्रो अनलॉक करें।</string>
+    <string name="misc_free_one_region">मुफ्त में एक बार में एक क्षेत्र निर्यात होता है। प्रो में कई क्षेत्र एक साथ निर्यात होते हैं।</string>
+    <string name="misc_unlock_kards_pro">Kards Pro अनलॉक करें</string>
+    <string name="misc_continue">जारी रखें</string>
+</resources>

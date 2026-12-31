@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common / shared buttons and labels -->
+    <string name="form_back">Back</string>
+    <string name="form_document_images">Document images</string>
+    <string name="form_scan_front">Scan Front</string>
+    <string name="form_front_captured">Front Captured</string>
+    <string name="form_scan_back">Scan Back</string>
+    <string name="form_back_captured">Back Captured</string>
+    <string name="form_front_cd">Front</string>
+    <string name="form_back_cd">Back</string>
+    <string name="form_copy">Copy</string>
+    <string name="form_clear_search">Clear search</string>
+    <string name="form_no_documents_match">No documents match "%1$s"</string>
+    <string name="form_free_limit_banner">%1$d/%2$d free cards used. Saving a new card requires Kards Pro.</string>
+    <string name="form_group_finance">Finance</string>
+    <string name="form_group_identity">Identity</string>
+    <string name="form_group_travel">Travel</string>
+    <string name="form_group_rewards">Gift &amp; Rewards</string>
+    <string name="form_group_other">Other</string>
+    <string name="form_group_custom">Custom Card</string>
+    <string name="form_all">All</string>
+    <string name="form_global">Global</string>
+
+    <!-- AddItemScreen -->
+    <string name="form_edit_item">Edit Item</string>
+    <string name="form_add_item">Add Item</string>
+    <string name="form_save">Save</string>
+    <string name="form_update_details">Update your details</string>
+    <string name="form_add_securely">Add securely to your vault</string>
+    <string name="form_tab_financial">Financial</string>
+    <string name="form_tab_identity">Identity</string>
+    <string name="form_tab_passport">Passport</string>
+    <string name="form_tab_rewards">Rewards</string>
+    <string name="form_tab_green_card">Green Card</string>
+    <string name="form_tab_aadhaar">Aadhaar</string>
+    <string name="form_tab_gift_card">Gift Card</string>
+    <string name="form_tab_pan_card">PAN Card</string>
+    <string name="form_tab_insurance">Insurance</string>
+    <string name="form_tab_custom">Custom</string>
+    <string name="form_title_financial_account">Financial Account</string>
+    <string name="form_title_identity_document">Identity Document</string>
+    <string name="form_title_passport">Passport</string>
+    <string name="form_title_rewards_card">Rewards Card</string>
+    <string name="form_title_green_card">Green Card</string>
+    <string name="form_title_aadhaar_card">Aadhaar Card</string>
+    <string name="form_title_gift_card">Gift Card</string>
+    <string name="form_title_pan_card">PAN Card</string>
+    <string name="form_title_insurance_card">Insurance Card</string>
+    <string name="form_title_custom_card">Custom Card</string>
+    <string name="form_title_item">Item</string>
+    <string name="form_organization">Organization</string>
+    <string name="form_optional_folder_tags">Optional folder and tags</string>
+    <string name="form_hide">Hide</string>
+    <string name="form_add">Add</string>
+    <string name="form_folder_optional">Folder (optional)</string>
+    <string name="form_tags_comma">Tags (comma separated)</string>
+
+    <!-- Aadhaar -->
+    <string name="form_qr_scanned">QR Scanned ✓</string>
+    <string name="form_uidai_signature_verified">UIDAI signature verified</string>
+    <string name="form_signature_not_verified">Signature could not be verified</string>
+    <string name="form_aadhaar_details">Aadhaar details</string>
+    <string name="form_aadhaar_number">Aadhaar Number</string>
+    <string name="form_full_uid_hint">Full UID not found in QR. Please enter 12 digits or scan front/back.</string>
+    <string name="form_hide_aadhaar">Hide Aadhaar</string>
+    <string name="form_show_aadhaar">Show Aadhaar</string>
+    <string name="form_vid_16">VID (16 digits)</string>
+    <string name="form_personal_details">Personal details</string>
+    <string name="form_name_as_aadhaar">Name (as on Aadhaar)</string>
+    <string name="form_dob_ddmmyyyy">DOB (DD/MM/YYYY)</string>
+    <string name="form_dob_ddmmyyyy_date">Date of Birth (DD/MM/YYYY)</string>
+    <string name="form_gender">Gender</string>
+    <string name="form_contact_details">Contact details</string>
+    <string name="form_mobile_number">Mobile Number</string>
+    <string name="form_email_address">Email Address</string>
+    <string name="form_address">Address</string>
+    <string name="form_pincode">Pincode</string>
+    <string name="form_enrollment_optional">Enrollment Number (Optional)</string>
+
+    <!-- Custom card -->
+    <string name="form_card_title_hint">Card Title (e.g., India Ration Card, Voter ID)</string>
+    <string name="form_title_required">Title is required</string>
+    <string name="form_name_optional">Name (Optional)</string>
+    <string name="form_category">Category</string>
+    <string name="form_category_options">Category options</string>
+    <string name="form_additional_pages_count">Additional pages (%1$d)</string>
+    <string name="form_add_page">Add Page</string>
+    <string name="form_travel_page_cd">Travel page %1$d</string>
+    <string name="form_delete_page">Delete page</string>
+    <string name="form_no_pages_scanned">No additional pages scanned yet.</string>
+    <string name="form_card_document_number_optional">Card / Document Number (Optional)</string>
+    <string name="form_phone_optional">Phone Number (Optional)</string>
+    <string name="form_expiry_optional_hint">Expiry Date (Optional, e.g., MM/YY or YYYY-MM-DD)</string>
+    <string name="form_scan_data">Scan data</string>
+    <string name="form_qr_code_content">QR Code Content</string>
+    <string name="form_barcode_content">Barcode Content</string>
+    <string name="form_scan_to_populate">Scan to populate</string>
+    <string name="form_scan_code">Scan Code</string>
+    <string name="form_notes_optional">Notes (Optional)</string>
+
+    <!-- Financial -->
+    <string name="form_scan_cheque">Scan Cheque</string>
+    <string name="form_cheque_captured">Cheque Captured</string>
+    <string name="form_card_images">Card images</string>
+    <string name="form_account_type">Account Type</string>
+    <string name="form_card_details">Card details</string>
+    <string name="form_institution_hint">Institution (e.g. Chase)</string>
+    <string name="form_account_name_hint">Account Name (e.g. Sapphire)</string>
+    <string name="form_account_number">Account Number</string>
+    <string name="form_card_number">Card Number</string>
+    <string name="form_account_holder_name">Account Holder Name</string>
+    <string name="form_bank_details">Bank details</string>
+    <string name="form_routing_usa">Routing Number (USA)</string>
+    <string name="form_wire_number">Wire Transfer Number</string>
+    <string name="form_ifsc">IFSC Code</string>
+    <string name="form_swift">SWIFT Code</string>
+    <string name="form_branch_address">Branch Address</string>
+    <string name="form_branch_contact">Branch Contact Number</string>
+    <string name="form_bank_website">Bank Website URL</string>
+    <string name="form_holder_address">Account Holder Address</string>
+    <string name="form_expiry_mmyy">Expiry (MM/YY)</string>
+    <string name="form_cvv">CVV/CVC</string>
+    <string name="form_toggle_cvv">Toggle CVV</string>
+    <string name="form_network_hint">Network (e.g. Visa)</string>
+    <string name="form_card_pin">Card PIN</string>
+    <string name="form_toggle_pin">Toggle PIN</string>
+    <string name="form_lost_card_contact">Lost Card Contact Number</string>
+    <string name="form_notes">Notes</string>
+    <string name="form_save_bank_account">Save Bank Account</string>
+    <string name="form_save_card">Save Card</string>
+
+    <!-- Gift card -->
+    <string name="form_required">Required</string>
+    <string name="form_provider_name_hint">Provider Name (e.g., Amazon)</string>
+    <string name="form_gift_card_code_optional">Gift Card Code (Optional)</string>
+    <string name="form_pin_optional">PIN (Optional)</string>
+
+    <!-- Green card -->
+    <string name="form_surname">Surname</string>
+    <string name="form_given_name">Given Name</string>
+    <string name="form_given_names">Given Names</string>
+    <string name="form_uscis">USCIS#</string>
+    <string name="form_sex">Sex</string>
+    <string name="form_country_of_birth">Country of Birth</string>
+    <string name="form_dob_mmddyyyy">Date of Birth (MM/DD/YYYY)</string>
+    <string name="form_card_expires_mmddyyyy">Card Expires (MM/DD/YYYY)</string>
+    <string name="form_resident_since_mmddyyyy">Resident Since (MM/DD/YYYY)</string>
+    <string name="form_invalid_date">Invalid Date</string>
+
+    <!-- Identity / driver license -->
+    <string name="form_issuing_country">Issuing Country (Determines Date Format)</string>
+    <string name="form_state_region">State/Region</string>
+    <string name="form_document_number">Document Number</string>
+    <string name="form_expires_mmddyyyy">Expires (MM/DD/YYYY)</string>
+    <string name="form_expires_ddmmyyyy">Expires (DD/MM/YYYY)</string>
+    <string name="form_first_name">First Name</string>
+    <string name="form_last_name">Last Name</string>
+    <string name="form_eyes">Eyes</string>
+    <string name="form_height">Height</string>
+    <string name="form_issuing_authority">Issuing Authority</string>
+    <string name="form_class">Class</string>
+    <string name="form_restrictions">Restrictions</string>
+    <string name="form_endorsements">Endorsements</string>
+
+    <!-- Insurance -->
+    <string name="form_type">Type</string>
+    <string name="form_provider_name_bluecross">Provider Name (e.g. Blue Cross)</string>
+    <string name="form_policy_number">Policy Number</string>
+    <string name="form_group_number">Group Number</string>
+    <string name="form_member_id">Member ID</string>
+    <string name="form_policy_holder_name">Policy Holder Name</string>
+    <string name="form_plan_name_hint">Plan Name (e.g. PPO)</string>
+    <string name="form_expiry_date">Expiry Date</string>
+    <string name="form_customer_service_number">Customer Service Number</string>
+
+    <!-- PAN -->
+    <string name="form_pan_number">PAN Number</string>
+    <string name="form_pan_invalid">Invalid PAN format. Expected: ABCDE1234F</string>
+    <string name="form_pan_format">Format: 5 letters + 4 digits + 1 letter</string>
+    <string name="form_name_as_pan">Name (as on PAN card)</string>
+    <string name="form_father_name">Father's Name</string>
+
+    <!-- Passport -->
+    <string name="form_visa_pages_count">Visa &amp; Stamping Pages (%1$d)</string>
+    <string name="form_visa_page_cd">Visa Page %1$d</string>
+    <string name="form_no_visa_pages">No additional visa or stamping pages scanned yet.</string>
+    <string name="form_country_code_hint">Country Code (e.g. USA, IND)</string>
+    <string name="form_passport_number">Passport Number</string>
+    <string name="form_nationality">Nationality</string>
+    <string name="form_place_of_birth">Place of Birth</string>
+    <string name="form_date_of_issue_mmddyyyy">Date of Issue (MM/DD/YYYY)</string>
+    <string name="form_date_of_issue_ddmmyyyy">Date of Issue (DD/MM/YYYY)</string>
+    <string name="form_date_of_expiry_mmddyyyy">Date of Expiry (MM/DD/YYYY)</string>
+    <string name="form_date_of_expiry_ddmmyyyy">Date of Expiry (DD/MM/YYYY)</string>
+    <string name="form_place_of_issue">Place of Issue</string>
+    <string name="form_authority">Authority</string>
+    <string name="form_additional_details">Additional details</string>
+    <string name="form_mother_name">Mother's Name</string>
+    <string name="form_spouse_name">Spouse's Name</string>
+    <string name="form_file_number">File Number</string>
+
+    <!-- Rewards -->
+    <string name="form_card_type">Card Type</string>
+    <string name="form_shop_name_hint">Shop Name (e.g. Starbucks)</string>
+    <string name="form_library_name">Library Name</string>
+    <string name="form_barcode_number">Barcode Number</string>
+    <string name="form_scan_barcode">Scan Barcode</string>
+    <string name="form_linked_phone">Linked Phone Number</string>
+    <string name="form_change_logo">Change Logo</string>
+    <string name="form_pick_logo">Pick Logo</string>
+    <string name="form_save_rewards_card">Save Rewards Card</string>
+    <string name="form_save_library_card">Save Library Card</string>
+    <string name="form_collapse_group">Collapse %1$s</string>
+    <string name="form_expand_group">Expand %1$s</string>
+</resources>

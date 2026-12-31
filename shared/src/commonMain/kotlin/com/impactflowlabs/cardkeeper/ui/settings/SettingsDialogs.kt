@@ -19,6 +19,24 @@ import com.impactflowlabs.cardkeeper.security.PasswordPolicy
 import com.impactflowlabs.cardkeeper.security.PasswordTier
 import com.impactflowlabs.cardkeeper.ui.components.HardenedPasswordField
 import com.impactflowlabs.cardkeeper.ui.components.PasswordStrengthMeter
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.set_about_developer
+import kards.shared.generated.resources.set_about_encryption
+import kards.shared.generated.resources.set_about_kards_title
+import kards.shared.generated.resources.set_about_tagline
+import kards.shared.generated.resources.set_backup
+import kards.shared.generated.resources.set_cancel
+import kards.shared.generated.resources.set_confirm_password
+import kards.shared.generated.resources.set_enter_backup_password
+import kards.shared.generated.resources.set_enter_decrypt_pw
+import kards.shared.generated.resources.set_enter_encrypt_pw
+import kards.shared.generated.resources.set_ok
+import kards.shared.generated.resources.set_password
+import kards.shared.generated.resources.set_password_empty
+import kards.shared.generated.resources.set_restore
+import kards.shared.generated.resources.set_set_backup_password
+import kards.shared.generated.resources.set_visit_website
+import org.jetbrains.compose.resources.stringResource
 
 internal fun formatAboutRowVersion(appVersion: String?): String =
     appVersion?.trim()?.takeIf { it.isNotEmpty() }?.let { "v$it" } ?: "Version —"
@@ -34,23 +52,23 @@ fun AboutDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("About Kards") },
+        title = { Text(stringResource(Res.string.set_about_kards_title)) },
         text = {
             Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                Text("Kards: Secure Vault for your Cards and Documents.")
-                Text("Developed by Impact Flow Labs LLC.")
+                Text(stringResource(Res.string.set_about_tagline))
+                Text(stringResource(Res.string.set_about_developer))
                 Text(formatAboutDialogVersion(appVersion))
-                Text("All your data is encrypted with AES-256 GCM using your biometric-secured master key.")
+                Text(stringResource(Res.string.set_about_encryption))
                 onOpenCompanyWebsite?.let { openWebsite ->
                     TextButton(onClick = openWebsite) {
-                        Text("Visit impactflowlabs.com")
+                        Text(stringResource(Res.string.set_visit_website))
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("OK")
+                Text(stringResource(Res.string.set_ok))
             }
         }
     )
@@ -67,20 +85,20 @@ fun PasswordDialog(
     val confirmPassword = remember { mutableStateOf("") }
     val showPassword = remember { mutableStateOf(false) }
     val error = remember { mutableStateOf<String?>(null) }
+    val passwordEmptyMessage = stringResource(Res.string.set_password_empty)
     val validation = remember(password.value) {
         PasswordPolicy.validate(password.value, PasswordTier.BACKUP)
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isExport) "Set Backup Password" else "Enter Backup Password") },
+        title = { Text(stringResource(if (isExport) Res.string.set_set_backup_password else Res.string.set_enter_backup_password)) },
         text = {
             Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = if (isExport)
-                        "Enter a password to encrypt your backup archive."
-                    else
-                        "Enter the password to decrypt the backup file."
+                    text = stringResource(
+                        if (isExport) Res.string.set_enter_encrypt_pw else Res.string.set_enter_decrypt_pw
+                    )
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 val textFieldColors = settingsTextFieldColors()
@@ -90,7 +108,7 @@ fun PasswordDialog(
                         password.value = it
                         error.value = null
                     },
-                    label = "Password",
+                    label = stringResource(Res.string.set_password),
                     showPassword = showPassword.value,
                     onToggleVisibility = { showPassword.value = !showPassword.value },
                     colors = textFieldColors
@@ -108,7 +126,7 @@ fun PasswordDialog(
                             confirmPassword.value = it
                             error.value = null
                         },
-                        label = "Confirm Password",
+                        label = stringResource(Res.string.set_confirm_password),
                         showPassword = showPassword.value,
                         colors = textFieldColors
                     )
@@ -132,18 +150,18 @@ fun PasswordDialog(
                             return@TextButton
                         }
                     } else if (password.value.isEmpty()) {
-                        error.value = "Password cannot be empty"
+                        error.value = passwordEmptyMessage
                         return@TextButton
                     }
                     onConfirm(password.value)
                 }
             ) {
-                Text(if (isExport) "Backup" else "Restore")
+                Text(stringResource(if (isExport) Res.string.set_backup else Res.string.set_restore))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(Res.string.set_cancel))
             }
         }
     )

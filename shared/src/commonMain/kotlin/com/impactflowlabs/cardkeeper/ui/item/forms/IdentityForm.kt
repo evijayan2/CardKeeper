@@ -28,6 +28,28 @@ import com.impactflowlabs.cardkeeper.ui.common.DateFormatType
 import com.impactflowlabs.cardkeeper.ui.common.DateVisualTransformation
 import com.impactflowlabs.cardkeeper.util.DateNormalizer
 import com.impactflowlabs.cardkeeper.util.DateUtils
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.form_address
+import kards.shared.generated.resources.form_class
+import kards.shared.generated.resources.form_dob_ddmmyyyy_date
+import kards.shared.generated.resources.form_dob_mmddyyyy
+import kards.shared.generated.resources.form_document_number
+import kards.shared.generated.resources.form_endorsements
+import kards.shared.generated.resources.form_expires_ddmmyyyy
+import kards.shared.generated.resources.form_expires_mmddyyyy
+import kards.shared.generated.resources.form_eyes
+import kards.shared.generated.resources.form_first_name
+import kards.shared.generated.resources.form_height
+import kards.shared.generated.resources.form_invalid_date
+import kards.shared.generated.resources.form_issuing_authority
+import kards.shared.generated.resources.form_issuing_country
+import kards.shared.generated.resources.form_last_name
+import kards.shared.generated.resources.form_restrictions
+import kards.shared.generated.resources.form_sex
+import kards.shared.generated.resources.form_state_region
+import kards.shared.generated.resources.save_driver_license
+import kards.shared.generated.resources.scan_driver_license_barcode
+import org.jetbrains.compose.resources.stringResource
 
 class IdentityFormState(initialDoc: IdentityDocument?, initialType: DocumentType? = null) {
     var type by mutableStateOf(initialDoc?.type ?: initialType ?: DocumentType.DRIVER_LICENSE)
@@ -111,7 +133,7 @@ fun IdentityForm(
 
         if (state.type == DocumentType.DRIVER_LICENSE) {
             CardKeeperScanActionButton(
-                text = "Scan Driver License Barcode",
+                text = stringResource(Res.string.scan_driver_license_barcode),
                 onClick = onScanBarcode,
                 icon = Icons.Filled.PhotoCamera,
                 isCaptured = false // Only prompt, no captured state in UI logic yet for barcode specifically shown in button text in orig code?
@@ -125,22 +147,26 @@ fun IdentityForm(
             CardKeeperTextField(
                 value = state.country,
                 onValueChange = { state.country = it },
-                label = "Issuing Country (Determines Date Format)"
+                label = stringResource(Res.string.form_issuing_country)
             )
 
             CardKeeperTextField(
                 value = state.region,
                 onValueChange = { state.region = it },
-                label = "State/Region"
+                label = stringResource(Res.string.form_state_region)
             )
 
             CardKeeperTextField(
                 value = state.number,
                 onValueChange = { state.number = it },
-                label = "Document Number"
+                label = stringResource(Res.string.form_document_number)
             )
         
-            val dateLabel = if (state.dateFormatType == com.impactflowlabs.cardkeeper.ui.common.DateFormatType.USA) "Expires (MM/DD/YYYY)" else "Expires (DD/MM/YYYY)"
+            val dateLabel = if (state.dateFormatType == com.impactflowlabs.cardkeeper.ui.common.DateFormatType.USA) {
+                stringResource(Res.string.form_expires_mmddyyyy)
+            } else {
+                stringResource(Res.string.form_expires_ddmmyyyy)
+            }
             CardKeeperTextField(
                 value = state.rawExpiry,
                 onValueChange = { 
@@ -153,31 +179,35 @@ fun IdentityForm(
                 visualTransformation = dateVisualTransformation,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 isError = state.expiryError,
-                supportingText = { if (state.expiryError) Text("Invalid Date") }
+                supportingText = { if (state.expiryError) Text(stringResource(Res.string.form_invalid_date)) }
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CardKeeperTextField(
                     value = state.firstName,
                     onValueChange = { state.firstName = it },
-                    label = "First Name",
+                    label = stringResource(Res.string.form_first_name),
                     modifier = Modifier.weight(1f)
                 )
                 CardKeeperTextField(
                     value = state.lastName,
                     onValueChange = { state.lastName = it },
-                    label = "Last Name",
+                    label = stringResource(Res.string.form_last_name),
                     modifier = Modifier.weight(1f)
                 )
             }
             CardKeeperTextField(
                 value = state.address,
                 onValueChange = { state.address = it },
-                label = "Address",
+                label = stringResource(Res.string.form_address),
                 minLines = 2
             )
 
-            val dobLabel = if (state.dateFormatType == com.impactflowlabs.cardkeeper.ui.common.DateFormatType.USA) "Date of Birth (MM/DD/YYYY)" else "Date of Birth (DD/MM/YYYY)"
+            val dobLabel = if (state.dateFormatType == com.impactflowlabs.cardkeeper.ui.common.DateFormatType.USA) {
+                stringResource(Res.string.form_dob_mmddyyyy)
+            } else {
+                stringResource(Res.string.form_dob_ddmmyyyy_date)
+            }
             CardKeeperTextField(
                 value = state.rawDob,
                 onValueChange = { 
@@ -190,26 +220,26 @@ fun IdentityForm(
                 visualTransformation = dateVisualTransformation,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 isError = state.dobError,
-                supportingText = { if (state.dobError) Text("Invalid Date") }
+                supportingText = { if (state.dobError) Text(stringResource(Res.string.form_invalid_date)) }
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CardKeeperTextField(
                     value = state.sex,
                     onValueChange = { state.sex = it },
-                    label = "Sex",
+                    label = stringResource(Res.string.form_sex),
                     modifier = Modifier.weight(1f)
                 )
                 CardKeeperTextField(
                     value = state.eyeColor,
                     onValueChange = { state.eyeColor = it },
-                    label = "Eyes",
+                    label = stringResource(Res.string.form_eyes),
                     modifier = Modifier.weight(1f)
                 )
                 CardKeeperTextField(
                     value = state.height,
                     onValueChange = { state.height = it },
-                    label = "Height",
+                    label = stringResource(Res.string.form_height),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -218,29 +248,29 @@ fun IdentityForm(
                 CardKeeperTextField(
                     value = state.issuingAuthority,
                     onValueChange = { state.issuingAuthority = it },
-                    label = "Issuing Authority"
+                    label = stringResource(Res.string.form_issuing_authority)
                 )
             }
 
             CardKeeperTextField(
                 value = state.licenseClass,
                 onValueChange = { state.licenseClass = it },
-                label = "Class"
+                label = stringResource(Res.string.form_class)
             )
             CardKeeperTextField(
                 value = state.restrictions,
                 onValueChange = { state.restrictions = it },
-                label = "Restrictions"
+                label = stringResource(Res.string.form_restrictions)
             )
             CardKeeperTextField(
                 value = state.endorsements,
                 onValueChange = { state.endorsements = it },
-                label = "Endorsements"
+                label = stringResource(Res.string.form_endorsements)
             )
 
             CardKeeperSaveButton(
                 onClick = { onSave() },
-                text = "Save Driver License"
+                text = stringResource(Res.string.save_driver_license)
             )
     }
 }

@@ -27,6 +27,21 @@ import com.impactflowlabs.cardkeeper.security.PasswordTier
 import com.impactflowlabs.cardkeeper.ui.common.cardKeeperTextFieldColors
 import com.impactflowlabs.cardkeeper.ui.components.HardenedPasswordField
 import com.impactflowlabs.cardkeeper.ui.components.PasswordStrengthMeter
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.adds_device_location
+import kards.shared.generated.resources.misc_cancel
+import kards.shared.generated.resources.misc_clear
+import kards.shared.generated.resources.misc_export_password
+import kards.shared.generated.resources.misc_export_pdf
+import kards.shared.generated.resources.misc_export_title
+import kards.shared.generated.resources.misc_include_location
+import kards.shared.generated.resources.misc_pages_to_include
+import kards.shared.generated.resources.misc_pages_to_include_pro
+import kards.shared.generated.resources.misc_password_protect_pdf
+import kards.shared.generated.resources.misc_select_all
+import kards.shared.generated.resources.misc_share_password_hint
+import kards.shared.generated.resources.misc_unlock_selective_export
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Generic exportable image/page descriptor shared across legacy item routes
@@ -43,7 +58,7 @@ data class PdfExportRequest(
     val selectedImages: List<ExportableImage>,
     val passwordProtect: Boolean,
     val userPassword: String,
-    val includeLocation: Boolean = true
+    val includeLocation: Boolean = false
 )
 
 /**
@@ -68,6 +83,7 @@ fun ExportOptionsDialog(
     var passwordProtect by remember { mutableStateOf(true) }
     var userPassword by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
+    var includeLocation by remember { mutableStateOf(false) }
 
     val passwordValidation = remember(userPassword) {
         PasswordPolicy.validate(userPassword, PasswordTier.PDF_EXPORT)
@@ -77,7 +93,7 @@ fun ExportOptionsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Export $itemTitle") },
+        title = { Text(stringResource(Res.string.misc_export_title, itemTitle)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -90,7 +106,11 @@ fun ExportOptionsDialog(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = if (isProUser) "Pages to Include" else "Pages to Include (Pro)",
+                            text = if (isProUser) {
+                                stringResource(Res.string.misc_pages_to_include)
+                            } else {
+                                stringResource(Res.string.misc_pages_to_include_pro)
+                            },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -100,7 +120,13 @@ fun ExportOptionsDialog(
                                 selectedIds = if (allSelected) emptySet() else validImages.map { it.id }.toSet()
                             }
                         ) {
-                            Text(if (allSelected) "Clear" else "Select All")
+                            Text(
+                                if (allSelected) {
+                                    stringResource(Res.string.misc_clear)
+                                } else {
+                                    stringResource(Res.string.misc_select_all)
+                                }
+                            )
                         }
                     }
                     validImages.forEach { image ->
@@ -124,7 +150,7 @@ fun ExportOptionsDialog(
                     }
                     if (!isProUser && onRequestProUpsell != null) {
                         TextButton(onClick = onRequestProUpsell) {
-                            Text("Unlock selective page export with Kards Pro")
+                            Text(stringResource(Res.string.misc_unlock_selective_export))
                         }
                     }
                 }
@@ -135,7 +161,7 @@ fun ExportOptionsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Password Protect PDF",
+                        text = stringResource(Res.string.misc_password_protect_pdf),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
@@ -146,7 +172,7 @@ fun ExportOptionsDialog(
                     HardenedPasswordField(
                         value = userPassword,
                         onValueChange = { userPassword = it },
-                        label = "Export Password",
+                        label = stringResource(Res.string.misc_export_password),
                         showPassword = showPassword,
                         onToggleVisibility = { showPassword = !showPassword },
                         isError = userPassword.isNotEmpty() && !passwordValidation.isValid,
@@ -159,10 +185,32 @@ fun ExportOptionsDialog(
                         )
                     }
                     Text(
-                        text = "Share this password via a separate channel from the PDF file.",
+                        text = stringResource(Res.string.misc_share_password_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = includeLocation,
+                        onCheckedChange = { includeLocation = it }
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(Res.string.misc_include_location),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = stringResource(Res.string.adds_device_location),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         },
@@ -180,17 +228,17 @@ fun ExportOptionsDialog(
                             selectedImages = chosen,
                             passwordProtect = passwordProtect,
                             userPassword = if (passwordProtect) userPassword else "",
-                            includeLocation = true
+                            includeLocation = includeLocation
                         )
                     )
                 }
             ) {
-                Text("Export PDF")
+                Text(stringResource(Res.string.misc_export_pdf))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(Res.string.misc_cancel))
             }
         }
     )

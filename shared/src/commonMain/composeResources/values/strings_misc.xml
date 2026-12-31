@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="misc_search_placeholder">Search cards, docs, accounts...</string>
+    <string name="misc_search">Search</string>
+    <string name="misc_clear_search">Clear search</string>
+    <string name="misc_back">Back</string>
+    <string name="misc_filtering_by">Filtering by %1$s — enter at least 2 characters to search</string>
+    <string name="misc_enter_two_chars">Enter at least 2 characters or choose a category</string>
+    <string name="misc_no_results">No cards or documents match '%1$s'.</string>
+    <string name="misc_category_finance">Finance</string>
+    <string name="misc_category_identity">Identity</string>
+    <string name="misc_category_travel">Travel</string>
+    <string name="misc_category_rewards">Rewards</string>
+    <string name="misc_item_content_description">%1$s %2$s</string>
+
+    <string name="misc_update_details">Update your details</string>
+    <string name="misc_add_securely">Add securely to your vault</string>
+    <string name="misc_scan_mrz">Scan MRZ</string>
+    <string name="misc_scan_qr_code">Scan QR Code</string>
+    <string name="misc_tap_card_nfc">Tap Card (NFC)</string>
+    <string name="misc_nfc_not_supported">NFC not supported on this device</string>
+    <string name="misc_extracting_fields">Extracting fields on device...</string>
+    <string name="misc_additional_pages">Additional pages</string>
+    <string name="misc_add_page">Add Page</string>
+    <string name="misc_page_n">Page %1$d</string>
+    <string name="misc_delete_page">Delete Page %1$d</string>
+    <string name="misc_no_additional_pages">No additional pages added yet.</string>
+    <string name="misc_save_document">Save Document</string>
+    <string name="misc_scan_qr_code_desc">Scan QR code</string>
+    <string name="misc_scan_pdf417_desc">Scan PDF417 barcode</string>
+    <string name="misc_scan_barcode_desc">Scan barcode</string>
+    <string name="misc_date_placeholder">YYYY-MM-DD</string>
+    <string name="misc_hide_value">Hide value</string>
+    <string name="misc_show_value">Show value</string>
+    <string name="misc_field_required">%1$s is required</string>
+    <string name="misc_tap_full_screen">Tap to view full screen</string>
+    <string name="misc_full_number_not_stored">Full number not stored</string>
+    <string name="misc_call_field">Call %1$s</string>
+    <string name="misc_open_field">Open %1$s</string>
+    <string name="misc_hide">Hide</string>
+    <string name="misc_reveal">Reveal</string>
+    <string name="misc_copy">Copy</string>
+
+    <string name="misc_export_title">Export %1$s</string>
+    <string name="misc_pages_to_include">Pages to Include</string>
+    <string name="misc_pages_to_include_pro">Pages to Include (Pro)</string>
+    <string name="misc_clear">Clear</string>
+    <string name="misc_select_all">Select All</string>
+    <string name="misc_unlock_selective_export">Unlock selective page export with Kards Pro</string>
+    <string name="misc_password_protect_pdf">Password Protect PDF</string>
+    <string name="misc_export_password">Export Password</string>
+    <string name="misc_share_password_hint">Share this password via a separate channel from the PDF file.</string>
+    <string name="misc_include_location">Include location metadata</string>
+    <string name="misc_export_pdf">Export PDF</string>
+    <string name="misc_cancel">Cancel</string>
+
+    <string name="misc_export_selected_regions">Export Selected Regions</string>
+    <string name="misc_card_count_one">%1$d card</string>
+    <string name="misc_card_count_many">%1$d cards</string>
+    <string name="misc_multi_region_pro">Multi-region export is a Kards Pro feature. Select one region or unlock Pro.</string>
+    <string name="misc_free_one_region">Free exports one region at a time. Pro exports multiple regions together.</string>
+    <string name="misc_unlock_kards_pro">Unlock Kards Pro</string>
+    <string name="misc_continue">Continue</string>
+</resources>

@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,6 +51,12 @@ import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.ui.common.RegionTagBadge
 import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
 import com.impactflowlabs.cardkeeper.util.formatDocumentTypeLabel
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.home_active_trip
+import kards.shared.generated.resources.home_document_fallback
+import kards.shared.generated.resources.home_unpin_item_cd
+import kards.shared.generated.resources.pinned
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Horizontal "Pinned / Active Trip" strip above the Home tabs (KARDS-307).
@@ -62,9 +69,11 @@ fun PinnedTripStrip(
     onUnpin: (DocumentRecord) -> Unit,
     modifier: Modifier = Modifier,
     packDocumentTypesById: Map<String, ResolvedDocumentType> = emptyMap(),
-    packCountriesByPackId: Map<String, String> = emptyMap()
+    packCountriesByPackId: Map<String, String> = emptyMap(),
+    localeTag: String? = null
 ) {
     if (documents.isEmpty()) return
+    val activeLocaleTag = localeTag ?: Locale.current.toLanguageTag()
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -87,7 +96,7 @@ fun PinnedTripStrip(
                 )
             }
             Text(
-                text = "Pinned",
+                text = stringResource(Res.string.pinned),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
@@ -97,7 +106,7 @@ fun PinnedTripStrip(
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer
             ) {
                 Text(
-                    text = "Active Trip",
+                    text = stringResource(Res.string.home_active_trip),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -113,6 +122,7 @@ fun PinnedTripStrip(
                     document = document,
                     packDocumentTypesById = packDocumentTypesById,
                     packCountriesByPackId = packCountriesByPackId,
+                    localeTag = activeLocaleTag,
                     onClick = { onDocumentClick(document.id) },
                     onUnpin = { onUnpin(document) }
                 )
@@ -126,6 +136,7 @@ private fun PinnedDocumentCard(
     document: DocumentRecord,
     packDocumentTypesById: Map<String, ResolvedDocumentType>,
     packCountriesByPackId: Map<String, String>,
+    localeTag: String,
     onClick: () -> Unit,
     onUnpin: () -> Unit
 ) {
@@ -138,11 +149,12 @@ private fun PinnedDocumentCard(
     val icon = remember(document.category, document.qualifiedTypeId, document.fieldsJson) {
         categoryIcon(document)
     }
-    val typeLabel = remember(document.displayTitle, document.qualifiedTypeId, packDocumentTypesById) {
-        packDocumentTypesById[document.qualifiedTypeId]?.localizedDisplayName("en")
+    val documentFallback = stringResource(Res.string.home_document_fallback)
+    val typeLabel = remember(document.displayTitle, document.qualifiedTypeId, packDocumentTypesById, documentFallback, localeTag) {
+        packDocumentTypesById[document.qualifiedTypeId]?.localizedDisplayName(localeTag)
             ?.trim()
             ?.takeIf { it.isNotBlank() }
-            ?: formatDocumentTypeLabel(document.qualifiedTypeId, fallback = "Document")
+            ?: formatDocumentTypeLabel(document.qualifiedTypeId, fallback = documentFallback)
     }
     val platformContext = LocalPlatformContext.current
     val hasImage = !document.frontImageRef.isNullOrBlank()
@@ -247,7 +259,7 @@ private fun PinnedDocumentCard(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PushPin,
-                        contentDescription = "Unpin ${listText.title}",
+                        contentDescription = stringResource(Res.string.home_unpin_item_cd, listText.title),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )

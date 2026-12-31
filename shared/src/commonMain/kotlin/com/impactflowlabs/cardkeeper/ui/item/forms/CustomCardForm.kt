@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.background
@@ -46,6 +47,28 @@ import com.impactflowlabs.cardkeeper.data.entity.CustomCardCategories
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperSaveButton
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperScanButtons
 import com.impactflowlabs.cardkeeper.ui.common.CardKeeperTextField
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.form_add_page
+import kards.shared.generated.resources.form_additional_pages_count
+import kards.shared.generated.resources.form_barcode_content
+import kards.shared.generated.resources.form_card_document_number_optional
+import kards.shared.generated.resources.form_card_title_hint
+import kards.shared.generated.resources.form_category
+import kards.shared.generated.resources.form_category_options
+import kards.shared.generated.resources.form_delete_page
+import kards.shared.generated.resources.form_expiry_optional_hint
+import kards.shared.generated.resources.form_name_optional
+import kards.shared.generated.resources.form_no_pages_scanned
+import kards.shared.generated.resources.form_notes_optional
+import kards.shared.generated.resources.form_phone_optional
+import kards.shared.generated.resources.form_qr_code_content
+import kards.shared.generated.resources.form_scan_code
+import kards.shared.generated.resources.form_scan_data
+import kards.shared.generated.resources.form_scan_to_populate
+import kards.shared.generated.resources.form_title_required
+import kards.shared.generated.resources.form_travel_page_cd
+import kards.shared.generated.resources.save_custom_card
+import org.jetbrains.compose.resources.stringResource
 
 class CustomCardFormState(initialItem: CustomCard?) {
     var title by mutableStateOf(initialItem?.title ?: "")
@@ -115,15 +138,15 @@ fun CustomCardForm(
                 state.title = it
                 state.titleError = false
             },
-            label = "Card Title (e.g., India Ration Card, Voter ID)",
+            label = stringResource(Res.string.form_card_title_hint),
             isError = state.titleError,
-            supportingText = { if (state.titleError) Text("Title is required") }
+            supportingText = { if (state.titleError) Text(stringResource(Res.string.form_title_required)) }
         )
 
         CardKeeperTextField(
             value = state.name,
             onValueChange = { state.name = it },
-            label = "Name (Optional)"
+            label = stringResource(Res.string.form_name_optional)
         )
 
         // 3. Category — one of the four high-level categories (no free text).
@@ -134,11 +157,11 @@ fun CustomCardForm(
             OutlinedTextField(
                 value = state.category,
                 onValueChange = {},
-                label = { Text("Category") },
+                label = { Text(stringResource(Res.string.form_category)) },
                 readOnly = true,
                 trailingIcon = {
                     IconButton(onClick = { categoryExpanded = true }) {
-                        Icon(Icons.Filled.ArrowDropDown, "Category options")
+                        Icon(Icons.Filled.ArrowDropDown, stringResource(Res.string.form_category_options))
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -171,10 +194,14 @@ fun CustomCardForm(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Additional pages (${state.extraImagePaths.size})", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text(
+                            stringResource(Res.string.form_additional_pages_count, state.extraImagePaths.size),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                         Button(onClick = onScanExtraPage) {
                             Icon(Icons.Filled.PhotoCamera, contentDescription = null)
-                            Text("Add Page")
+                            Text(stringResource(Res.string.form_add_page))
                         }
                     }
                     if (state.extraImagePaths.isNotEmpty()) {
@@ -183,21 +210,26 @@ fun CustomCardForm(
                                 Box(modifier = Modifier.size(90.dp, 120.dp)) {
                                     AsyncImage(
                                         model = ImageRequest.Builder(platformContext).data(path).crossfade(true).build(),
-                                        contentDescription = "Travel page ${index + 1}",
+                                        contentDescription = stringResource(Res.string.form_travel_page_cd, index + 1),
                                         modifier = Modifier.fillMaxWidth().height(120.dp),
                                         contentScale = ContentScale.Crop
                                     )
                                     IconButton(
                                         onClick = { onRemoveExtraPage(path) },
-                                        modifier = Modifier.align(Alignment.TopEnd).size(28.dp).background(Color.Black.copy(alpha = 0.5f))
+                                        modifier = Modifier.align(Alignment.TopEnd).sizeIn(minWidth = 48.dp, minHeight = 48.dp).background(Color.Black.copy(alpha = 0.5f))
                                     ) {
-                                        Icon(Icons.Filled.Delete, contentDescription = "Delete page", tint = Color.White, modifier = Modifier.size(16.dp))
+                                        Icon(
+                                            Icons.Filled.Delete,
+                                            contentDescription = stringResource(Res.string.form_delete_page),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
                                 }
                             }
                         }
                     } else {
-                        Text("No additional pages scanned yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(Res.string.form_no_pages_scanned), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -207,34 +239,35 @@ fun CustomCardForm(
         CardKeeperTextField(
             value = state.cardNumber,
             onValueChange = { state.cardNumber = it },
-            label = "Card / Document Number (Optional)"
+            label = stringResource(Res.string.form_card_document_number_optional)
         )
 
         // 5. Contact Number
         CardKeeperTextField(
             value = state.contactNumber,
             onValueChange = { state.contactNumber = it },
-            label = "Phone Number (Optional)"
+            label = stringResource(Res.string.form_phone_optional)
         )
 
         // 6. Expiry Date
         CardKeeperTextField(
             value = state.expiryDate,
             onValueChange = { state.expiryDate = it },
-            label = "Expiry Date (Optional, e.g., MM/YY or YYYY-MM-DD)"
+            label = stringResource(Res.string.form_expiry_optional_hint)
         )
 
         // 7. Scan Data (Barcode/QR)
-        Text("Scan data", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(stringResource(Res.string.form_scan_data), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
 
         CardKeeperTextField(
             value = state.barcode ?: state.qrCode ?: "",
             onValueChange = { state.barcode = it },
-            label = if (state.qrCode != null) "QR Code Content" else "Barcode Content",
-            placeholder = { Text("Scan to populate") },
+            label = if (state.qrCode != null) stringResource(Res.string.form_qr_code_content)
+            else stringResource(Res.string.form_barcode_content),
+            placeholder = { Text(stringResource(Res.string.form_scan_to_populate)) },
             trailingIcon = {
                 IconButton(onClick = onScanBarcode) {
-                    Icon(Icons.Filled.PhotoCamera, "Scan Code")
+                    Icon(Icons.Filled.PhotoCamera, stringResource(Res.string.form_scan_code))
                 }
             }
         )
@@ -243,7 +276,7 @@ fun CustomCardForm(
         CardKeeperTextField(
             value = state.notes,
             onValueChange = { state.notes = it },
-            label = "Notes (Optional)",
+            label = stringResource(Res.string.form_notes_optional),
             minLines = 2
         )
 
@@ -251,7 +284,7 @@ fun CustomCardForm(
 
         CardKeeperSaveButton(
             onClick = { onSave() },
-            text = "Save Custom Card"
+            text = stringResource(Res.string.save_custom_card)
         )
     }
 }

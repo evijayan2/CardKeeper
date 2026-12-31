@@ -51,6 +51,40 @@ import com.impactflowlabs.cardkeeper.ui.item.forms.PassportForm
 import com.impactflowlabs.cardkeeper.ui.item.forms.PassportFormState
 import com.impactflowlabs.cardkeeper.ui.item.forms.RewardsForm
 import com.impactflowlabs.cardkeeper.ui.item.forms.RewardsFormState
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.form_add
+import kards.shared.generated.resources.form_add_item
+import kards.shared.generated.resources.form_add_securely
+import kards.shared.generated.resources.form_edit_item
+import kards.shared.generated.resources.form_folder_optional
+import kards.shared.generated.resources.form_hide
+import kards.shared.generated.resources.form_organization
+import kards.shared.generated.resources.form_optional_folder_tags
+import kards.shared.generated.resources.form_save
+import kards.shared.generated.resources.form_tab_aadhaar
+import kards.shared.generated.resources.form_tab_custom
+import kards.shared.generated.resources.form_tab_financial
+import kards.shared.generated.resources.form_tab_gift_card
+import kards.shared.generated.resources.form_tab_green_card
+import kards.shared.generated.resources.form_tab_identity
+import kards.shared.generated.resources.form_tab_insurance
+import kards.shared.generated.resources.form_tab_pan_card
+import kards.shared.generated.resources.form_tab_passport
+import kards.shared.generated.resources.form_tab_rewards
+import kards.shared.generated.resources.form_tags_comma
+import kards.shared.generated.resources.form_title_aadhaar_card
+import kards.shared.generated.resources.form_title_custom_card
+import kards.shared.generated.resources.form_title_financial_account
+import kards.shared.generated.resources.form_title_gift_card
+import kards.shared.generated.resources.form_title_green_card
+import kards.shared.generated.resources.form_title_identity_document
+import kards.shared.generated.resources.form_title_insurance_card
+import kards.shared.generated.resources.form_title_item
+import kards.shared.generated.resources.form_title_pan_card
+import kards.shared.generated.resources.form_title_passport
+import kards.shared.generated.resources.form_title_rewards_card
+import kards.shared.generated.resources.form_update_details
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun AddItemScreen(
@@ -71,7 +105,7 @@ fun AddItemScreen(
     onNavigateBack: () -> Unit,
     isEditing: Boolean,
     showCategoryTabs: Boolean = !isEditing,
-    title: String = if (isEditing) "Edit Item" else "Add Item",
+    title: String = if (isEditing) stringResource(Res.string.form_edit_item) else stringResource(Res.string.form_add_item),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     organizationFolder: String = "",
     onOrganizationFolderChange: (String) -> Unit = {},
@@ -90,7 +124,7 @@ fun AddItemScreen(
                 title = title,
                 onNavigateBack = onNavigateBack,
                 actions = {
-                    TextButton(onClick = onSave) { Text("Save") }
+                    TextButton(onClick = onSave) { Text(stringResource(Res.string.form_save)) }
                 }
             )
         },
@@ -103,7 +137,7 @@ fun AddItemScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             Text(
-                text = if (isEditing) "Update your details" else "Add securely to your vault",
+                text = if (isEditing) stringResource(Res.string.form_update_details) else stringResource(Res.string.form_add_securely),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 16.dp)
@@ -112,31 +146,31 @@ fun AddItemScreen(
             // Category Tabs
             if (showCategoryTabs) {
                 ScrollableTabRow(selectedTabIndex = selectedCategory, modifier = Modifier.fillMaxWidth()) {
-                    Tab(selected = selectedCategory == 0, onClick = { onCategorySelected(0) }, text = { Text("Financial") })
-                    Tab(selected = selectedCategory == 1, onClick = { onCategorySelected(1) }, text = { Text("Identity") })
-                    Tab(selected = selectedCategory == 2, onClick = { onCategorySelected(2) }, text = { Text("Passport") })
-                    Tab(selected = selectedCategory == 3, onClick = { onCategorySelected(3) }, text = { Text("Rewards") })
-                    Tab(selected = selectedCategory == 4, onClick = { onCategorySelected(4) }, text = { Text("Green Card") })
-                    Tab(selected = selectedCategory == 5, onClick = { onCategorySelected(5) }, text = { Text("Aadhaar") })
-                    Tab(selected = selectedCategory == 6, onClick = { onCategorySelected(6) }, text = { Text("Gift Card") })
-                    Tab(selected = selectedCategory == 7, onClick = { onCategorySelected(7) }, text = { Text("PAN Card") })
-                    Tab(selected = selectedCategory == 8, onClick = { onCategorySelected(8) }, text = { Text("Insurance") })
-                    Tab(selected = selectedCategory == 9, onClick = { onCategorySelected(9) }, text = { Text("Custom") })
+                    Tab(selected = selectedCategory == 0, onClick = { onCategorySelected(0) }, text = { Text(stringResource(Res.string.form_tab_financial)) })
+                    Tab(selected = selectedCategory == 1, onClick = { onCategorySelected(1) }, text = { Text(stringResource(Res.string.form_tab_identity)) })
+                    Tab(selected = selectedCategory == 2, onClick = { onCategorySelected(2) }, text = { Text(stringResource(Res.string.form_tab_passport)) })
+                    Tab(selected = selectedCategory == 3, onClick = { onCategorySelected(3) }, text = { Text(stringResource(Res.string.form_tab_rewards)) })
+                    Tab(selected = selectedCategory == 4, onClick = { onCategorySelected(4) }, text = { Text(stringResource(Res.string.form_tab_green_card)) })
+                    Tab(selected = selectedCategory == 5, onClick = { onCategorySelected(5) }, text = { Text(stringResource(Res.string.form_tab_aadhaar)) })
+                    Tab(selected = selectedCategory == 6, onClick = { onCategorySelected(6) }, text = { Text(stringResource(Res.string.form_tab_gift_card)) })
+                    Tab(selected = selectedCategory == 7, onClick = { onCategorySelected(7) }, text = { Text(stringResource(Res.string.form_tab_pan_card)) })
+                    Tab(selected = selectedCategory == 8, onClick = { onCategorySelected(8) }, text = { Text(stringResource(Res.string.form_tab_insurance)) })
+                    Tab(selected = selectedCategory == 9, onClick = { onCategorySelected(9) }, text = { Text(stringResource(Res.string.form_tab_custom)) })
                 }
             } else if (isEditing) {
                  // If editing, show the category title as a locked header or just rely on TopBar
                  val title = when(selectedCategory) {
-                     0 -> "Financial Account"
-                     1 -> "Identity Document"
-                     2 -> "Passport"
-                     3 -> "Rewards Card"
-                     4 -> "Green Card"
-                     5 -> "Aadhaar Card"
-                     6 -> "Gift Card"
-                     7 -> "PAN Card"
-                     8 -> "Insurance Card"
-                     9 -> "Custom Card"
-                     else -> "Item"
+                     0 -> stringResource(Res.string.form_title_financial_account)
+                     1 -> stringResource(Res.string.form_title_identity_document)
+                     2 -> stringResource(Res.string.form_title_passport)
+                     3 -> stringResource(Res.string.form_title_rewards_card)
+                     4 -> stringResource(Res.string.form_title_green_card)
+                     5 -> stringResource(Res.string.form_title_aadhaar_card)
+                     6 -> stringResource(Res.string.form_title_gift_card)
+                     7 -> stringResource(Res.string.form_title_pan_card)
+                     8 -> stringResource(Res.string.form_title_insurance_card)
+                     9 -> stringResource(Res.string.form_title_custom_card)
+                     else -> stringResource(Res.string.form_title_item)
                  }
                  Surface(
                      shape = MaterialTheme.shapes.small,
@@ -159,15 +193,18 @@ fun AddItemScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(top = 8.dp)) {
-                            Text("Organization", style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(Res.string.form_organization), style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Optional folder and tags",
+                                stringResource(Res.string.form_optional_folder_tags),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         TextButton(onClick = { organizationExpanded = !organizationExpanded }) {
-                            Text(if (organizationExpanded) "Hide" else "Add")
+                            Text(
+                                if (organizationExpanded) stringResource(Res.string.form_hide)
+                                else stringResource(Res.string.form_add)
+                            )
                             Icon(
                                 imageVector = if (organizationExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                 contentDescription = null
@@ -178,14 +215,14 @@ fun AddItemScreen(
                         OutlinedTextField(
                             value = organizationFolder,
                             onValueChange = onOrganizationFolderChange,
-                            label = { Text("Folder (optional)") },
+                            label = { Text(stringResource(Res.string.form_folder_optional)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)
                         )
                         OutlinedTextField(
                             value = organizationTags,
                             onValueChange = onOrganizationTagsChange,
-                            label = { Text("Tags (comma separated)") },
+                            label = { Text(stringResource(Res.string.form_tags_comma)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )

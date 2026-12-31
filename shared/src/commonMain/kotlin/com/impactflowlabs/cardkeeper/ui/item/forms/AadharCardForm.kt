@@ -37,6 +37,29 @@ import com.impactflowlabs.cardkeeper.ui.common.DateFormatType
 import com.impactflowlabs.cardkeeper.ui.common.DateVisualTransformation
 import com.impactflowlabs.cardkeeper.util.DateNormalizer
 import com.impactflowlabs.cardkeeper.util.DateUtils
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.form_aadhaar_details
+import kards.shared.generated.resources.form_aadhaar_number
+import kards.shared.generated.resources.form_address
+import kards.shared.generated.resources.form_contact_details
+import kards.shared.generated.resources.form_dob_ddmmyyyy
+import kards.shared.generated.resources.form_email_address
+import kards.shared.generated.resources.form_enrollment_optional
+import kards.shared.generated.resources.form_full_uid_hint
+import kards.shared.generated.resources.form_gender
+import kards.shared.generated.resources.form_hide_aadhaar
+import kards.shared.generated.resources.form_mobile_number
+import kards.shared.generated.resources.form_name_as_aadhaar
+import kards.shared.generated.resources.form_personal_details
+import kards.shared.generated.resources.form_pincode
+import kards.shared.generated.resources.form_qr_scanned
+import kards.shared.generated.resources.form_show_aadhaar
+import kards.shared.generated.resources.form_signature_not_verified
+import kards.shared.generated.resources.form_uidai_signature_verified
+import kards.shared.generated.resources.form_vid_16
+import kards.shared.generated.resources.save_aadhaar
+import kards.shared.generated.resources.scan_aadhaar_qr
+import org.jetbrains.compose.resources.stringResource
 
 class AadharCardFormState(initialCard: AadharCard?) {
         // QR data fields
@@ -116,11 +139,11 @@ fun AadharCardForm(
 
                 // QR Scan Button
                 CardKeeperScanActionButton(
-                    text = "Scan Aadhaar QR Code",
+                    text = stringResource(Res.string.scan_aadhaar_qr),
                     onClick = onScanQr,
                     icon = Icons.Filled.QrCodeScanner,
                     isCaptured = state.qrData != null,
-                    capturedText = "QR Scanned ✓"
+                    capturedText = stringResource(Res.string.form_qr_scanned)
                 )
 
                 if (state.qrData != null) {
@@ -140,9 +163,9 @@ fun AadharCardForm(
                         ) {
                             Text(
                                 text = if (state.signatureValid) {
-                                    "UIDAI signature verified"
+                                    stringResource(Res.string.form_uidai_signature_verified)
                                 } else {
-                                    "Signature could not be verified"
+                                    stringResource(Res.string.form_signature_not_verified)
                                 },
                                 color = if (state.signatureValid) {
                                     MaterialTheme.colorScheme.onSecondaryContainer
@@ -157,72 +180,15 @@ fun AadharCardForm(
 
                 HorizontalDivider()
 
-                // QR Photo Display
-                if (state.photoBase64 != null) {
-                    // TODO: Implement KMP Base64 Image decoding
-                    Text("Photo available from QR (Display pending KMP implementation)", style = MaterialTheme.typography.bodyMedium)
-                    /*
-                        val imageBitmap =
-                                remember(state.photoBase64) {
-                                        try {
-                                                val decodedBytes =
-                                                        Base64.decode(
-                                                                state.photoBase64,
-                                                                Base64.DEFAULT
-                                                        )
-                                                BitmapFactory.decodeByteArray(
-                                                                decodedBytes,
-                                                                0,
-                                                                decodedBytes.size
-                                                        )
-                                                        .asImageBitmap()
-                                        } catch (e: Exception) {
-                                                null
-                                        }
-                                }
-
-                        if (imageBitmap != null) {
-                                Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier.fillMaxWidth()
-                                ) {
-                                        Image(
-                                                bitmap = imageBitmap,
-                                                contentDescription = "Authorized Photo from QR",
-                                                modifier =
-                                                        Modifier.size(120.dp)
-                                                                .padding(8.dp)
-                                                                .border(
-                                                                        2.dp,
-                                                                        MaterialTheme.colorScheme
-                                                                                .primary,
-                                                                        RoundedCornerShape(8.dp)
-                                                                )
-                                                                .clip(RoundedCornerShape(8.dp)),
-                                                contentScale = ContentScale.Fit
-                                        )
-                                        Text(
-                                                "Photo from QR",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.primary
-                                        )
-                                }
-                                HorizontalDivider()
-                        }
-                    */
-                }
-
-                HorizontalDivider()
-
                 var isUidVisible by remember { mutableStateOf(false) }
 
                 // Aadhaar Number Section
-                Text("Aadhaar details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(Res.string.form_aadhaar_details), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
 
                 CardKeeperTextField(
                         value = state.uid,
                         onValueChange = { state.uid = it },
-                        label = "Aadhaar Number",
+                        label = stringResource(Res.string.form_aadhaar_number),
                         placeholder = if (state.maskedAadhaarNumber.isNotEmpty()) {
                             { Text(state.maskedAadhaarNumber) }
                         } else null,
@@ -238,7 +204,7 @@ fun AadharCardForm(
                                 ),
                         supportingText = {
                             if (state.uid.isEmpty() && state.maskedAadhaarNumber.isNotEmpty()) {
-                                Text("Full UID not found in QR. Please enter 12 digits or scan front/back.")
+                                Text(stringResource(Res.string.form_full_uid_hint))
                             }
                         },
                         trailingIcon = {
@@ -246,7 +212,8 @@ fun AadharCardForm(
                                         if (isUidVisible) Icons.Filled.Visibility
                                         else Icons.Filled.VisibilityOff
                                 val description =
-                                        if (isUidVisible) "Hide Aadhaar" else "Show Aadhaar"
+                                        if (isUidVisible) stringResource(Res.string.form_hide_aadhaar)
+                                        else stringResource(Res.string.form_show_aadhaar)
 
                                 IconButton(onClick = { isUidVisible = !isUidVisible }) {
                                         Icon(imageVector = image, contentDescription = description)
@@ -257,18 +224,18 @@ fun AadharCardForm(
                 CardKeeperTextField(
                         value = state.vid,
                         onValueChange = { state.vid = it },
-                        label = "VID (16 digits)"
+                        label = stringResource(Res.string.form_vid_16)
                 )
 
                 HorizontalDivider()
 
                 // Personal Details Section
-                Text("Personal details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(Res.string.form_personal_details), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
 
                 CardKeeperTextField(
                         value = state.holderName,
                         onValueChange = { state.holderName = it },
-                        label = "Name (as on Aadhaar)"
+                        label = stringResource(Res.string.form_name_as_aadhaar)
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -280,7 +247,7 @@ fun AadharCardForm(
                                         state.dobError = !DateUtils.isValidDate(it, DateFormatType.INDIA) && it.length == 8
                                     }
                                 },
-                                label = "DOB (DD/MM/YYYY)",
+                                label = stringResource(Res.string.form_dob_ddmmyyyy),
                                 modifier = Modifier.weight(1f),
                                 visualTransformation = dateVisualTransformation,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -289,7 +256,7 @@ fun AadharCardForm(
                         CardKeeperTextField(
                                 value = state.gender,
                                 onValueChange = { state.gender = it },
-                                label = "Gender",
+                                label = stringResource(Res.string.form_gender),
                                 modifier = Modifier.weight(1f)
                         )
                 }
@@ -297,12 +264,12 @@ fun AadharCardForm(
                 HorizontalDivider()
 
                 // Contact Details Section
-                Text("Contact details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(Res.string.form_contact_details), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
 
                 CardKeeperTextField(
                         value = state.mobile,
                         onValueChange = { state.mobile = it },
-                        label = "Mobile Number",
+                        label = stringResource(Res.string.form_mobile_number),
                         keyboardOptions =
                                 androidx.compose.foundation.text.KeyboardOptions(
                                         keyboardType =
@@ -313,7 +280,7 @@ fun AadharCardForm(
                 CardKeeperTextField(
                         value = state.email,
                         onValueChange = { state.email = it },
-                        label = "Email Address",
+                        label = stringResource(Res.string.form_email_address),
                         keyboardOptions =
                                 androidx.compose.foundation.text.KeyboardOptions(
                                         keyboardType =
@@ -324,33 +291,33 @@ fun AadharCardForm(
                 HorizontalDivider()
 
                 // Address Section
-                Text("Address", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(Res.string.form_address), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
 
                 CardKeeperTextField(
                         value = state.address,
                         onValueChange = { state.address = it },
-                        label = "Address",
+                        label = stringResource(Res.string.form_address),
                         minLines = 2
                 )
 
                 CardKeeperTextField(
                         value = state.pincode,
                         onValueChange = { state.pincode = it },
-                        label = "Pincode"
+                        label = stringResource(Res.string.form_pincode)
                 )
 
                 // Optional: Enrollment Number
                 CardKeeperTextField(
                         value = state.enrollmentNumber,
                         onValueChange = { state.enrollmentNumber = it },
-                        label = "Enrollment Number (Optional)"
+                        label = stringResource(Res.string.form_enrollment_optional)
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
                 CardKeeperSaveButton(
                     onClick = { onSave() },
-                    text = "Save Aadhaar Card"
+                    text = stringResource(Res.string.save_aadhaar)
                 )
         }
 }

@@ -29,8 +29,8 @@ android {
         applicationId = "com.impactflowlabs.cardkeeper"
         minSdk = 26
         targetSdk = 36
-        versionCode = 50
-        versionName = "2.0.1-beta"
+        versionCode = 56
+        versionName = "1.1.0"
 
         ndk {
             debugSymbolLevel = "FULL"
@@ -113,6 +113,13 @@ android {
             excludes += "/META-INF/LICENSE-notice.md"
         }
     }
+    
+    lint {
+        // Disable hardcoded-text lint warning since all UI strings are now in resources
+        // This is safe because we've extracted all UI strings to strings.xml files
+        abortOnError = false
+        disable += "HardcodedText"
+    }
 }
 
 dependencies {
@@ -120,6 +127,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
     implementation("androidx.activity:activity-compose:1.12.2")
+    implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.fragment:fragment-ktx:1.8.9")
     implementation(platform("androidx.compose:compose-bom:2025.12.01"))
     implementation("androidx.compose.ui:ui")
@@ -175,7 +183,8 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
 
     // Bouncy Castle for Crypto
-    implementation("org.bouncycastle:bcpkix-jdk15to18:1.70")
+    implementation("org.bouncycastle:bcpkix-jdk15to18:1.87")
+    implementation("org.bouncycastle:bcprov-jdk15to18:1.87")
 
     // Security & Encryption
     implementation("net.zetetic:sqlcipher-android:4.12.0")

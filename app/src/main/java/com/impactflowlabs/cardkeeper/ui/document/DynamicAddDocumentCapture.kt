@@ -26,6 +26,7 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.R
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.scanning.DynamicDocumentScanner
@@ -150,15 +151,17 @@ internal fun rememberDynamicDocumentCapture(
                     state.validationErrors = state.validationErrors - extractedKeys
                 }
                 if (totalFilled > 0) {
-                    snackbarHostState.showSnackbar("Extracted $totalFilled field(s)")
+                    snackbarHostState.showSnackbar(
+                        context.getString(R.string.ui_extracted_fields, totalFilled)
+                    )
                 } else if (targetType != null && supportsMrzCapture(targetType) && target == DynamicCaptureTarget.FRONT && targetType.definition.extractions == null) {
-                    snackbarHostState.showSnackbar("No MRZ detected. Capture the full MRZ lines clearly.")
+                    snackbarHostState.showSnackbar(context.getString(R.string.ui_no_mrz_detected))
                 } else if (targetType != null && (targetType.definition.extractions != null || supportsMrzCapture(targetType))) {
-                    snackbarHostState.showSnackbar("No new fields detected from this image.")
+                    snackbarHostState.showSnackbar(context.getString(R.string.ui_no_new_fields))
                 }
             } catch (e: Exception) {
                 Log.w(DYNAMIC_ADD_TAG, "Capture failed for $qualifiedTypeId: ${e.javaClass.simpleName}")
-                snackbarHostState.showSnackbar("Could not process image")
+                snackbarHostState.showSnackbar(context.getString(R.string.ui_could_not_process_image))
             } finally {
                 state.isScanning = false
             }
@@ -185,6 +188,14 @@ internal fun rememberDynamicDocumentCapture(
                 }
             }
         }
+    }
+
+    // The scanner launcher unregisters when this composable leaves composition. Play Services
+    // callbacks can arrive after that, so track registration and fall back to the in-app camera.
+    var isScannerLauncherActive by remember { mutableStateOf(false) }
+    DisposableEffect(scannerLauncher) {
+        isScannerLauncherActive = true
+        onDispose { isScannerLauncherActive = false }
     }
 
     val galleryLauncher = rememberLauncherForActivityResult(
@@ -215,7 +226,7 @@ internal fun rememberDynamicDocumentCapture(
             action?.invoke()
         } else {
             scope.launch {
-                snackbarHostState.showSnackbar("Camera permission is required to scan documents.")
+                snackbarHostState.showSnackbar(context.getString(R.string.ui_camera_permission_required))
             }
         }
     }
@@ -236,7 +247,11 @@ internal fun rememberDynamicDocumentCapture(
                 }
                 scanner.getStartScanIntent(activity)
                     .addOnSuccessListener { intentSender ->
-                        (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
+                        if (!isScannerLauncherActive) {
+                            state.showDocumentCamera = true
+                            return@addOnSuccessListener
+                        }
+                        (context.applicationContext as? CardKeeperApplication)?.isExternalActionActive = true
                         scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
                     }
                     .addOnFailureListener { state.showDocumentCamera = true }
@@ -249,6 +264,9 @@ internal fun rememberDynamicDocumentCapture(
             startScanner()
         } else {
             pendingScanAction = startScanner
+            // The system permission dialog is an external screen: skip auto-lock once so
+            // granting camera access does not lock or close this route before the scan starts.
+            (context.applicationContext as? CardKeeperApplication)?.isExternalActionActive = true
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }

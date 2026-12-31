@@ -22,6 +22,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.home_add
+import kards.shared.generated.resources.home_folder_optional
+import kards.shared.generated.resources.home_hide
+import kards.shared.generated.resources.home_optional_folder_tags
+import kards.shared.generated.resources.home_organization
+import kards.shared.generated.resources.home_tags_comma
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Collapsible card matching the legacy Add/Edit flow for assigning an optional
@@ -49,15 +57,15 @@ fun OrganizationSectionCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f).padding(top = 8.dp)) {
-                    Text("Organization", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.home_organization), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "Optional folder and tags",
+                        stringResource(Res.string.home_optional_folder_tags),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 TextButton(onClick = { expanded = !expanded }) {
-                    Text(if (expanded) "Hide" else "Add")
+                    Text(if (expanded) stringResource(Res.string.home_hide) else stringResource(Res.string.home_add))
                     Icon(
                         imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                         contentDescription = null
@@ -69,7 +77,7 @@ fun OrganizationSectionCard(
                 OutlinedTextField(
                     value = folder,
                     onValueChange = onFolderChange,
-                    label = { Text("Folder (optional)") },
+                    label = { Text(stringResource(Res.string.home_folder_optional)) },
                     singleLine = true,
                     colors = textFieldColors,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)
@@ -77,7 +85,7 @@ fun OrganizationSectionCard(
                 OutlinedTextField(
                     value = tagsText,
                     onValueChange = onTagsTextChange,
-                    label = { Text("Tags (comma separated)") },
+                    label = { Text(stringResource(Res.string.home_tags_comma)) },
                     singleLine = true,
                     colors = textFieldColors,
                     modifier = Modifier.fillMaxWidth()

@@ -32,6 +32,21 @@ import com.impactflowlabs.cardkeeper.pack.RegionPackPreview
 import com.impactflowlabs.cardkeeper.pack.formatPreviewCategoryLabel
 import com.impactflowlabs.cardkeeper.pack.modeSummary
 import com.impactflowlabs.cardkeeper.ui.common.countryFlagEmoji
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.region_pack_preview
+import kards.shared.generated.resources.set_capture_summary
+import kards.shared.generated.resources.set_close
+import kards.shared.generated.resources.set_enable
+import kards.shared.generated.resources.set_enable_pack
+import kards.shared.generated.resources.set_fields_summary
+import kards.shared.generated.resources.set_limited_support_device
+import kards.shared.generated.resources.set_limited_support_reason
+import kards.shared.generated.resources.set_preview_unavailable
+import kards.shared.generated.resources.set_pro_badge
+import kards.shared.generated.resources.set_protected_suffix
+import kards.shared.generated.resources.set_unlock_with_pro
+import kards.shared.generated.resources.version_included_documents
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Preview-Before-You-Pay bottom sheet for an inactive Region Pack (KARDS-306).
@@ -58,9 +73,9 @@ fun RegionPackPreviewSheet(
     val headerTitle = if (flag.isBlank()) title else "$flag $title"
     val baseName = title.removeSuffix(" Pack").trim().ifBlank { title }
     val resolvedEnableLabel = enableLabel?.takeIf { it.isNotBlank() } ?: when {
-        requiresPro -> "Unlock with Kards Pro"
-        title.endsWith(" Pack") -> "Enable $baseName Pack"
-        else -> "Enable"
+        requiresPro -> stringResource(Res.string.set_unlock_with_pro)
+        title.endsWith(" Pack") -> stringResource(Res.string.set_enable_pack, baseName)
+        else -> stringResource(Res.string.set_enable)
     }
     val canEnable = !isLoading && preview != null && !preview.isUnavailable
 
@@ -78,7 +93,7 @@ fun RegionPackPreviewSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Region Pack Preview",
+                        text = stringResource(Res.string.region_pack_preview),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
@@ -89,7 +104,7 @@ fun RegionPackPreviewSheet(
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Text(
-                                text = "Pro",
+                                text = stringResource(Res.string.set_pro_badge),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -104,7 +119,7 @@ fun RegionPackPreviewSheet(
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Version $version · Included document types and fields",
+                    text = stringResource(Res.string.version_included_documents, version),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -124,7 +139,7 @@ fun RegionPackPreviewSheet(
                 preview == null || preview.isUnavailable -> {
                     PreviewNoticeCard(
                         message = preview?.failureReason
-                            ?: "Unable to load this pack preview right now."
+                            ?: stringResource(Res.string.set_preview_unavailable)
                     )
                 }
                 else -> {
@@ -160,7 +175,7 @@ fun RegionPackPreviewSheet(
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Close")
+                Text(stringResource(Res.string.set_close))
             }
         }
     }
@@ -216,7 +231,7 @@ private fun DocumentTypePreviewCard(document: DocumentTypePreview) {
 
             if (modeSummary.isNotBlank()) {
                 Text(
-                    text = "Capture: $modeSummary",
+                    text = stringResource(Res.string.set_capture_summary, modeSummary),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -226,19 +241,20 @@ private fun DocumentTypePreviewCard(document: DocumentTypePreview) {
                 Text(
                     text = document.degradationReason
                         ?.takeIf { it.isNotBlank() }
-                        ?.let { "Limited support: $it" }
-                        ?: "Limited support on this device version.",
+                        ?.let { stringResource(Res.string.set_limited_support_reason, it) }
+                        ?: stringResource(Res.string.set_limited_support_device),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
             }
 
             if (document.fields.isNotEmpty()) {
+                val protectedSuffix = stringResource(Res.string.set_protected_suffix)
                 val fieldSummary = document.fields.joinToString(", ") { field ->
-                    if (field.sensitive) "${field.label} (protected)" else field.label
+                    if (field.sensitive) "${field.label} $protectedSuffix" else field.label
                 }
                 Text(
-                    text = "Fields: $fieldSummary",
+                    text = stringResource(Res.string.set_fields_summary, fieldSummary),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

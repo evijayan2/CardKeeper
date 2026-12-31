@@ -38,6 +38,14 @@ import com.impactflowlabs.cardkeeper.ui.theme.DarkWarning
 import com.impactflowlabs.cardkeeper.ui.theme.DarkWarningSurface
 import com.impactflowlabs.cardkeeper.ui.theme.LightWarning
 import com.impactflowlabs.cardkeeper.ui.theme.LightWarningSurface
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.add_or_scan
+import kards.shared.generated.resources.home_dismiss_expiring_cd
+import kards.shared.generated.resources.home_expiring_many
+import kards.shared.generated.resources.home_expiring_single
+import kards.shared.generated.resources.home_expiring_soon_cd
+import kards.shared.generated.resources.home_tap_to_review
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Centered empty-state card displayed when a Home tab has no stored items.
@@ -99,7 +107,7 @@ fun EmptyTabState(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.size(8.dp))
-                    Text(text = "Add or Scan", fontWeight = FontWeight.SemiBold)
+                    Text(text = stringResource(Res.string.add_or_scan), fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -123,9 +131,9 @@ fun ExpiringSoonBanner(
     val bannerSurface = if (isDark) DarkWarningSurface else LightWarningSurface
     val bannerInk = if (isDark) DarkWarning else LightWarning
     val headline = if (expiringCount == 1) {
-        "1 document expires within $windowDays days"
+        stringResource(Res.string.home_expiring_single, windowDays)
     } else {
-        "$expiringCount documents expire within $windowDays days"
+        stringResource(Res.string.home_expiring_many, expiringCount, windowDays)
     }
 
     Row(
@@ -141,7 +149,7 @@ fun ExpiringSoonBanner(
     ) {
         Icon(
             imageVector = Icons.Filled.Warning,
-            contentDescription = "Expiring soon",
+            contentDescription = stringResource(Res.string.home_expiring_soon_cd),
             tint = bannerInk,
             modifier = Modifier.size(24.dp)
         )
@@ -154,7 +162,7 @@ fun ExpiringSoonBanner(
             )
             if (!soonestTitle.isNullOrBlank()) {
                 Text(
-                    text = "Tap to review $soonestTitle",
+                    text = stringResource(Res.string.home_tap_to_review, soonestTitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = bannerInk.copy(alpha = 0.85f)
                 )
@@ -166,7 +174,7 @@ fun ExpiringSoonBanner(
         ) {
             Icon(
                 imageVector = Icons.Filled.Close,
-                contentDescription = "Dismiss expiring alert",
+                contentDescription = stringResource(Res.string.home_dismiss_expiring_cd),
                 tint = bannerInk
             )
         }

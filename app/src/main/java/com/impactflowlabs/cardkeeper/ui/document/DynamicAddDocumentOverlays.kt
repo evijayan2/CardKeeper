@@ -4,6 +4,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.impactflowlabs.cardkeeper.R
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.scanning.router.createDefaultDocumentCaptureRouter
 import com.impactflowlabs.cardkeeper.ui.scanner.BarcodeScannerScreen
@@ -43,19 +44,21 @@ internal fun DynamicScanFieldOverlay(
                         structured?.rejected == true -> {
                             val label = field.localizedLabel(localeTag)
                             state.validationErrors = state.validationErrors + (
-                                field.key to "Scanned code does not match expected $label format"
+                                field.key to context.getString(R.string.ui_scanned_code_mismatch, label)
                             )
+                            val rejected = context.getString(R.string.ui_scanned_code_rejected, label)
                             scope.launch {
-                                snackbarHostState.showSnackbar("Scanned code rejected: invalid $label format.")
+                                snackbarHostState.showSnackbar(rejected)
                             }
                         }
                         docType != null && normalizeScannedFieldValue(docType, field.key, payload) == null -> {
                             val label = field.localizedLabel(localeTag)
                             state.validationErrors = state.validationErrors + (
-                                field.key to "Scanned code does not match expected $label format"
+                                field.key to context.getString(R.string.ui_scanned_code_mismatch, label)
                             )
+                            val rejected = context.getString(R.string.ui_scanned_code_rejected, label)
                             scope.launch {
-                                snackbarHostState.showSnackbar("Scanned code rejected: invalid $label format.")
+                                snackbarHostState.showSnackbar(rejected)
                             }
                         }
                         else -> {

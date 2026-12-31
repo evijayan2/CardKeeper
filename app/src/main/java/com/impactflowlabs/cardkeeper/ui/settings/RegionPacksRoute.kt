@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -51,6 +52,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.R
 import com.impactflowlabs.cardkeeper.monetization.FeatureGate
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
 import com.impactflowlabs.cardkeeper.pack.DisablePackDecision
@@ -68,6 +70,7 @@ import com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences
 import com.impactflowlabs.cardkeeper.pack.buildLayoutChangeIssueUrl
 import com.impactflowlabs.cardkeeper.pack.buildRegionPackPreview
 import com.impactflowlabs.cardkeeper.pack.loadBundledPackRegistry
+import com.impactflowlabs.cardkeeper.util.AppLanguage
 import com.impactflowlabs.cardkeeper.util.RegionDeviceHelper
 import com.impactflowlabs.cardkeeper.util.appCardImagesDirectory
 import com.impactflowlabs.cardkeeper.util.findFragmentActivity
@@ -77,7 +80,6 @@ import com.impactflowlabs.cardkeeper.worker.ExpiryIndexStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 /**
  * Android route hosting Region Pack toggles, SIM/locale first-launch suggestion,
@@ -93,7 +95,7 @@ fun RegionPacksRoute(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
-    val localeTag = remember { Locale.getDefault().toLanguageTag() }
+    val localeTag = remember(context) { AppLanguage.effectiveLocaleTag(context) }
     val prefs = remember(context) { SharedPrefsRegionPackPreferences(context) }
     val screenData by produceState(initialValue = RegionPacksScreenData(), context, prefs) {
         value = withContext(Dispatchers.IO) {
@@ -232,9 +234,10 @@ fun RegionPacksRoute(
         val requiresPro = !featureGate.canEnableRegionPack(enabledPackIds, pack.packId)
         val localizedTitle = pack.localizedDisplayName(localeTag)
         val enableLabel = when {
-            requiresPro -> "Unlock with Kards Pro"
-            localizedTitle == pack.displayName && localizedTitle.endsWith(" Pack") -> "Enable $localizedTitle"
-            else -> "Enable"
+            requiresPro -> stringResource(R.string.ui_unlock_with_pro)
+            localizedTitle == pack.displayName && localizedTitle.endsWith(" Pack") ->
+                stringResource(R.string.ui_enable_named, localizedTitle)
+            else -> stringResource(R.string.ui_enable)
         }
         RegionPackPreviewSheet(
             title = localizedTitle,
@@ -271,14 +274,14 @@ fun RegionPacksRoute(
                         }
                     }
                 } else {
-                    Toast.makeText(context, "Export a backup from Settings before disabling.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.ui_export_backup_before_disable), Toast.LENGTH_SHORT).show()
                 }
                 pendingDisable = null
             },
             onDeleteWithoutBackup = {
                 val activity = context.findFragmentActivity()
                 if (activity == null) {
-                    Toast.makeText(context, "Unable to verify identity on this screen.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.ui_verify_identity_unavailable), Toast.LENGTH_SHORT).show()
                 } else {
                     confirmDestructiveDisableWithBiometrics(
                         activity = activity,
@@ -296,7 +299,7 @@ fun RegionPacksRoute(
                         onCancelled = { message ->
                             Toast.makeText(
                                 context,
-                                message ?: "Authentication required to delete $displayName data.",
+                                message ?: context.getString(R.string.ui_auth_required_delete_data, displayName),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -311,10 +314,10 @@ fun RegionPacksRoute(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Region Packs") },
+                title = { Text(stringResource(R.string.ui_region_packs)) },
                 navigationIcon = {
                     IconButton(onClick = navigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.ui_back))
                     }
                 }
             )
@@ -376,7 +379,7 @@ fun RegionPacksRoute(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Pack Health",
+                            text = stringResource(R.string.pack_health),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -388,14 +391,20 @@ fun RegionPacksRoute(
                                 text = if (screenData.isLoading) {
                                     "…"
                                 } else {
-                                    "${enabledPacks.size} ${if (enabledPacks.size == 1) "region" else "regions"}"
+                                    if (enabledPacks.size == 1) {
+                                        stringResource(R.string.ui_region_count_one, enabledPacks.size)
+                                    } else {
+                                        stringResource(R.string.ui_region_count_other, enabledPacks.size)
+                                    }
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Icon(
                                 imageVector = if (isPackHealthExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                contentDescription = if (isPackHealthExpanded) "Collapse Pack Health" else "Expand Pack Health",
+                                contentDescription = stringResource(
+                                    if (isPackHealthExpanded) R.string.ui_collapse_pack_health else R.string.ui_expand_pack_health
+                                ),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -442,7 +451,10 @@ fun RegionPacksRoute(
                                             )
                                             Icon(
                                                 imageVector = if (isRegionExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                                contentDescription = if (isRegionExpanded) "Collapse ${pack.localizedDisplayName(localeTag)}" else "Expand ${pack.localizedDisplayName(localeTag)}",
+                                                contentDescription = stringResource(
+                                                    if (isRegionExpanded) R.string.ui_collapse_named else R.string.ui_expand_named,
+                                                    pack.localizedDisplayName(localeTag)
+                                                ),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
@@ -478,7 +490,7 @@ fun RegionPacksRoute(
                                                                 )
                                                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                                                             }) {
-                                                                Text("Report Layout Change")
+                                                                Text(stringResource(R.string.report_layout_change))
                                                             }
                                                         }
                                                     }
@@ -490,7 +502,7 @@ fun RegionPacksRoute(
                             }
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Health tracking stays strictly local and contains zero personal data.",
+                                text = stringResource(R.string.health_tracking_local),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -545,7 +557,7 @@ private fun confirmDestructiveDisableWithBiometrics(
         BiometricManager.Authenticators.DEVICE_CREDENTIAL
     val status = BiometricManager.from(activity).canAuthenticate(allowed)
     if (status != BiometricManager.BIOMETRIC_SUCCESS) {
-        onCancelled("Device lock screen authentication is unavailable.")
+        onCancelled(activity.getString(R.string.ui_device_lock_unavailable))
         return
     }
     val executor = ContextCompat.getMainExecutor(activity)
@@ -560,7 +572,7 @@ private fun confirmDestructiveDisableWithBiometrics(
 
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                 super.onAuthenticationError(errorCode, errString)
-                onCancelled("Deletion cancelled.")
+                onCancelled(activity.getString(R.string.ui_deletion_cancelled))
             }
 
             override fun onAuthenticationFailed() {
@@ -569,8 +581,8 @@ private fun confirmDestructiveDisableWithBiometrics(
         }
     )
     val info = BiometricPrompt.PromptInfo.Builder()
-        .setTitle("Confirm Deleting $regionDisplayName Data")
-        .setSubtitle("Authenticate to disable without backup")
+        .setTitle(activity.getString(R.string.ui_confirm_delete_region_data, regionDisplayName))
+        .setSubtitle(activity.getString(R.string.ui_auth_disable_without_backup))
         .setAllowedAuthenticators(allowed)
         .build()
     prompt.authenticate(info)

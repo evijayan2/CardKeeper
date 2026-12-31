@@ -25,12 +25,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.impactflowlabs.cardkeeper.pack.DisablePackDecision
 import com.impactflowlabs.cardkeeper.pack.PackIndexEntry
 import com.impactflowlabs.cardkeeper.util.formatDocumentTypeLabel
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.region_packs
+import kards.shared.generated.resources.set_always_enabled
+import kards.shared.generated.resources.set_backup_disable
+import kards.shared.generated.resources.set_cancel
+import kards.shared.generated.resources.set_delete_without_backup
+import kards.shared.generated.resources.set_disable_body_many
+import kards.shared.generated.resources.set_disable_body_one
+import kards.shared.generated.resources.set_disable_pack_title
+import kards.shared.generated.resources.set_preview_pack
+import kards.shared.generated.resources.set_suggested
+import kards.shared.generated.resources.set_suggested_preview
+import kards.shared.generated.resources.set_version_plain
+import kards.shared.generated.resources.set_version_tap_preview
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Region Packs settings list with immutable `global` pack and regional toggles.
@@ -40,15 +56,16 @@ import com.impactflowlabs.cardkeeper.util.formatDocumentTypeLabel
 fun RegionSettingsSection(
     packs: List<PackIndexEntry>,
     enabledPackIds: Set<String>,
-    localeTag: String = "en",
+    localeTag: String? = null,
     suggestedPackId: String? = null,
     onTogglePack: (packId: String, enable: Boolean) -> Unit,
     onPreviewPack: ((packId: String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val activeLocaleTag = localeTag ?: Locale.current.toLanguageTag()
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "Region Packs",
+            text = stringResource(Res.string.region_packs),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold
         )
@@ -57,12 +74,12 @@ fun RegionSettingsSection(
             val isEnabled = isGlobal || pack.packId in enabledPackIds
             val canPreview = !isGlobal && !isEnabled && onPreviewPack != null
             val subtitle = when {
-                isGlobal -> "Always enabled"
+                isGlobal -> stringResource(Res.string.set_always_enabled)
                 pack.packId == suggestedPackId && !isEnabled && canPreview ->
-                    "Suggested for your device · Tap to preview"
-                pack.packId == suggestedPackId && !isEnabled -> "Suggested for your device"
-                canPreview -> "Version ${pack.version} · Tap to preview"
-                else -> "Version ${pack.version}"
+                    stringResource(Res.string.set_suggested_preview)
+                pack.packId == suggestedPackId && !isEnabled -> stringResource(Res.string.set_suggested)
+                canPreview -> stringResource(Res.string.set_version_tap_preview, pack.version)
+                else -> stringResource(Res.string.set_version_plain, pack.version)
             }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -77,7 +94,10 @@ fun RegionSettingsSection(
                             if (canPreview) {
                                 Modifier.clickable(
                                     role = Role.Button,
-                                    onClickLabel = "Preview ${pack.localizedDisplayName(localeTag)}"
+                                    onClickLabel = stringResource(
+                                        Res.string.set_preview_pack,
+                                        pack.localizedDisplayName(activeLocaleTag)
+                                    )
                                 ) { onPreviewPack?.invoke(pack.packId) }
                             } else {
                                 Modifier
@@ -86,7 +106,7 @@ fun RegionSettingsSection(
                         .padding(end = 12.dp, top = 4.dp, bottom = 4.dp)
                 ) {
                     Text(
-                        text = pack.localizedDisplayName(localeTag),
+                        text = pack.localizedDisplayName(activeLocaleTag),
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Text(
@@ -144,13 +164,15 @@ fun DisablePackConfirmationDialog(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Disable $baseName Pack?",
+                        text = stringResource(Res.string.set_disable_pack_title, baseName),
                         style = MaterialTheme.typography.headlineSmall
                     )
                     val count = decision.documentCount
                     Text(
-                        text = "This region has $count saved ${if (count == 1) "card" else "cards"}. " +
-                            "Disabling removes ${if (count == 1) "it" else "them"} from this device permanently.",
+                        text = stringResource(
+                            if (count == 1) Res.string.set_disable_body_one else Res.string.set_disable_body_many,
+                            count
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -191,7 +213,7 @@ fun DisablePackConfirmationDialog(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Backup $baseName & Disable", textAlign = TextAlign.Center)
+                    Text(stringResource(Res.string.set_backup_disable, baseName), textAlign = TextAlign.Center)
                 }
                 OutlinedButton(
                     onClick = onDeleteWithoutBackup,
@@ -201,13 +223,13 @@ fun DisablePackConfirmationDialog(
                         contentColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("Delete Without Backup", textAlign = TextAlign.Center)
+                    Text(stringResource(Res.string.set_delete_without_backup), textAlign = TextAlign.Center)
                 }
                 TextButton(
                     onClick = onCancel,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(Res.string.set_cancel))
                 }
             }
         }

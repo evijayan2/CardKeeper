@@ -8,19 +8,16 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.app.ActivityCompat
 import androidx.core.content.FileProvider
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import com.impactflowlabs.cardkeeper.R
 import com.impactflowlabs.cardkeeper.security.PasswordPolicy
 import com.impactflowlabs.cardkeeper.security.PasswordTier
 import com.impactflowlabs.cardkeeper.ui.export.ExportableImage
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 object ItemShareUtils {
-    private const val REQUEST_EXPORT_LOCATION_PERMISSION = 216
-
     /**
      * Authenticates the user, prompts for an optional PDF export password (AES-256 via `pdfbox-android`),
      * and shares the generated PDF via `FileProvider`. Applies automatically to all 10 item routes.
@@ -30,7 +27,7 @@ object ItemShareUtils {
         itemTitle: String,
         imagePaths: List<Pair<String, String>>,
         securityConfig: PdfExportSecurityConfig? = null,
-        includeLocation: Boolean = true
+        includeLocation: Boolean = false
     ) {
         val validItems = imagePaths
             .filter { it.second.isNotBlank() }
@@ -38,13 +35,13 @@ object ItemShareUtils {
                 ExportableImage(id = "img_$idx", label = label, encryptedPath = path)
             }
         if (validItems.isEmpty()) {
-            Toast.makeText(context, "No scanned images available to export", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.ui_no_scanned_images), Toast.LENGTH_SHORT).show()
             return
         }
 
         val fragmentActivity = context.findFragmentActivity()
         if (fragmentActivity == null) {
-            Toast.makeText(context, "Authentication unavailable", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.ui_auth_unavailable), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -62,11 +59,11 @@ object ItemShareUtils {
         itemTitle: String,
         selectedImages: List<ExportableImage>,
         securityConfig: PdfExportSecurityConfig?,
-        includeLocation: Boolean = true
+        includeLocation: Boolean = false
     ) {
         val fragmentActivity = context.findFragmentActivity()
         if (fragmentActivity == null) {
-            Toast.makeText(context, "Authentication unavailable", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.ui_auth_unavailable), Toast.LENGTH_SHORT).show()
             return
         }
         authenticateAndExport(fragmentActivity, itemTitle, selectedImages, securityConfig, includeLocation)
@@ -83,38 +80,31 @@ object ItemShareUtils {
             setPadding(pad, pad / 2, pad, 0)
         }
         val hintText = TextView(activity).apply {
-            text = "Protect this PDF with AES-256 encryption (min ${PasswordPolicy.PDF_MIN_LENGTH} characters). Share the password via a separate channel."
+            text = activity.getString(R.string.protect_pdf_aes, PasswordPolicy.PDF_MIN_LENGTH)
         }
         val passwordInput = EditText(activity).apply {
-            hint = "Export Password"
+            hint = activity.getString(R.string.ui_export_password)
             inputType = InputType.TYPE_CLASS_TEXT or
                 InputType.TYPE_TEXT_VARIATION_PASSWORD or
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        }
-        if (!ExportLocationProvider.hasLocationPermission(activity)) {
-            ActivityCompat.requestPermissions(
-                activity,
-                ExportLocationProvider.LOCATION_PERMISSIONS,
-                REQUEST_EXPORT_LOCATION_PERMISSION
-            )
         }
         container.addView(hintText)
         container.addView(passwordInput)
 
         val dialog = AlertDialog.Builder(activity)
-            .setTitle("Export $itemTitle")
+            .setTitle(activity.getString(R.string.ui_export_named, itemTitle))
             .setView(container)
-            .setPositiveButton("Protect & Export", null)
-            .setNeutralButton("Export Without Password") { _, _ ->
+            .setPositiveButton(activity.getString(R.string.ui_protect_and_export), null)
+            .setNeutralButton(activity.getString(R.string.ui_export_without_password)) { _, _ ->
                 authenticateAndExport(
                     activity = activity,
                     itemTitle = itemTitle,
                     items = validItems,
                     securityConfig = null,
-                    includeLocation = true
+                    includeLocation = false
                 )
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(activity.getString(R.string.ui_cancel), null)
             .create()
 
         dialog.setOnShowListener {
@@ -134,7 +124,7 @@ object ItemShareUtils {
                     itemTitle = itemTitle,
                     items = validItems,
                     securityConfig = PdfExportSecurityConfig(userPassword = pwd),
-                    includeLocation = true
+                    includeLocation = false
                 )
             }
         }
@@ -146,19 +136,19 @@ object ItemShareUtils {
         itemTitle: String,
         items: List<ExportableImage>,
         securityConfig: PdfExportSecurityConfig?,
-        includeLocation: Boolean = true
+        includeLocation: Boolean = false
     ) {
-        Toast.makeText(activity, "Authenticating...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(activity, activity.getString(R.string.ui_authenticating), Toast.LENGTH_SHORT).show()
         BiometricAuthHelper(
             activity = activity,
             onSuccess = {
-                Toast.makeText(activity, "Generating PDF...", Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, activity.getString(R.string.ui_generating_pdf), Toast.LENGTH_SHORT).show()
                 val locationLabel = if (includeLocation) {
                     val resolved = ExportLocationProvider.resolveLastKnownLocationLabel(activity)
                     if (resolved == null) {
                         Toast.makeText(
                             activity,
-                            "Location unavailable; exporting without location metadata.",
+                            activity.getString(R.string.ui_location_unavailable),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -166,7 +156,7 @@ object ItemShareUtils {
                 } else {
                     null
                 }
-                CoroutineScope(Dispatchers.Main).launch {
+                activity.lifecycleScope.launch {
                     val exportManager = PdfExportManager(activity)
                     val result = exportManager.exportSelectedImagesToPdf(
                         itemTitle = itemTitle,
@@ -189,27 +179,30 @@ object ItemShareUtils {
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
                                 activity.startActivity(
-                                    Intent.createChooser(shareIntent, "Share Scanned Document PDF")
+                                    Intent.createChooser(
+                                        shareIntent,
+                                        activity.getString(R.string.ui_share_pdf_chooser)
+                                    )
                                 )
                             } catch (e: Exception) {
-                                Toast.makeText(activity, "Failed to share PDF: ${e.message}", Toast.LENGTH_LONG).show()
+                                Toast.makeText(activity, activity.getString(R.string.ui_share_pdf_failed), Toast.LENGTH_LONG).show()
                             }
                         }
                     } else {
                         Toast.makeText(
                             activity,
-                            "Failed to generate PDF: ${result.exceptionOrNull()?.message}",
+                            activity.getString(R.string.ui_generate_pdf_failed),
                             Toast.LENGTH_LONG
                         ).show()
                     }
                 }
             },
             onError = { err ->
-                Toast.makeText(activity, "Authentication failed: $err", Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, activity.getString(R.string.ui_auth_failed), Toast.LENGTH_SHORT).show()
             }
         ).authenticate(
-            title = "Authentication Required",
-            subtitle = "Confirm your identity to share $itemTitle"
+            title = activity.getString(R.string.ui_auth_required),
+            subtitle = activity.getString(R.string.ui_confirm_identity_share, itemTitle)
         )
     }
 

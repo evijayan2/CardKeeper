@@ -20,6 +20,9 @@ import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
 import com.impactflowlabs.cardkeeper.ui.document.FieldMaskFormatter
 import com.impactflowlabs.cardkeeper.util.EXPIRY_FIELD_KEYS
 import com.impactflowlabs.cardkeeper.util.isExpiryDateFieldKey
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.home_actions_for_cd
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Renders any schema-driven [DocumentRecord] on its owning Home tab using [VaultListItem],
@@ -69,7 +72,7 @@ fun DynamicDocumentListItem(
                 IconButton(onClick = { onQuickActions(record) }) {
                     Icon(
                         imageVector = Icons.Filled.MoreVert,
-                        contentDescription = "Actions for ${record.displayTitle}"
+                        contentDescription = stringResource(Res.string.home_actions_for_cd, record.displayTitle)
                     )
                 }
             }

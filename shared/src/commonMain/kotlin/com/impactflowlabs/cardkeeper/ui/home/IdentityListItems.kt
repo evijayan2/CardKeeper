@@ -11,6 +11,12 @@ import com.impactflowlabs.cardkeeper.ui.common.RegionTag
 import com.impactflowlabs.cardkeeper.ui.common.VaultListItem
 import com.impactflowlabs.cardkeeper.ui.common.formatVaultLastFour
 import com.impactflowlabs.cardkeeper.ui.common.resolveRegionTag
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.home_expires_prefix
+import kards.shared.generated.resources.home_green_card_cd
+import kards.shared.generated.resources.home_green_card_title
+import kards.shared.generated.resources.home_identity_doc_cd
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun GreenCardItem(
@@ -26,11 +32,13 @@ fun GreenCardItem(
     ).joinToString(" • ")
 
     VaultListItem(
-        title = "Green Card",
+        title = stringResource(Res.string.home_green_card_title),
         subtitle = subtitle,
-        secondaryText = gc.expiryDate.takeIf { it.isNotBlank() }?.let { "Expires: $it" },
+        secondaryText = gc.expiryDate.takeIf { it.isNotBlank() }?.let {
+            stringResource(Res.string.home_expires_prefix, it)
+        },
         fallbackIcon = Icons.Filled.Badge,
-        iconContentDescription = "Permanent Resident Green Card",
+        iconContentDescription = stringResource(Res.string.home_green_card_cd),
         imagePath = gc.frontImagePath,
         regionTag = regionTag,
         onClick = { onItemClick(gc.id) },
@@ -57,9 +65,11 @@ fun IdentityItem(doc: IdentityDocument, onItemClick: (Int) -> Unit) {
     VaultListItem(
         title = typeLabel,
         subtitle = subtitle.ifBlank { doc.country },
-        secondaryText = doc.expiryDate?.takeIf { it.isNotBlank() }?.let { "Expires: $it" },
+        secondaryText = doc.expiryDate?.takeIf { it.isNotBlank() }?.let {
+            stringResource(Res.string.home_expires_prefix, it)
+        },
         fallbackIcon = fallbackIcon,
-        iconContentDescription = "$typeLabel identity document",
+        iconContentDescription = stringResource(Res.string.home_identity_doc_cd, typeLabel),
         imagePath = doc.frontImagePath,
         regionTag = resolveRegionTag(doc.country),
         onClick = { onItemClick(doc.id) },

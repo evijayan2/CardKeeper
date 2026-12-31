@@ -101,4 +101,27 @@ class UserPreferencesBackupTest {
         assertEquals(0, repo.reminder3Days.first())
         assertEquals(15, repo.autoLockTimeout.first())
     }
+
+    @Test
+    fun notificationPromptShown_defaultsFalseAndPersistsTrue() = runTest {
+        val repo = UserPreferencesRepository(InMemoryDataStore())
+
+        assertEquals(false, repo.notificationPromptShown.first())
+
+        repo.saveNotificationPromptShown()
+
+        assertEquals(true, repo.notificationPromptShown.first())
+        assertEquals(true, repo.notificationsEnabled.first())
+    }
+
+    @Test
+    fun notificationPromptSkip_persistsDisabledAndShown() = runTest {
+        val repo = UserPreferencesRepository(InMemoryDataStore())
+
+        repo.saveNotificationPromptShown()
+        repo.saveNotificationsEnabled(false)
+
+        assertEquals(true, repo.notificationPromptShown.first())
+        assertEquals(false, repo.notificationsEnabled.first())
+    }
 }

@@ -22,6 +22,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.impactflowlabs.cardkeeper.monetization.EntitlementPolicy
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.choose_regions
+import kards.shared.generated.resources.counts_every_card
+import kards.shared.generated.resources.misc_cancel
+import kards.shared.generated.resources.misc_card_count_many
+import kards.shared.generated.resources.misc_card_count_one
+import kards.shared.generated.resources.misc_continue
+import kards.shared.generated.resources.misc_export_selected_regions
+import kards.shared.generated.resources.misc_free_one_region
+import kards.shared.generated.resources.misc_multi_region_pro
+import kards.shared.generated.resources.misc_unlock_kards_pro
+import org.jetbrains.compose.resources.stringResource
 
 /** One selectable region row in the encrypted `.kards` v2 export picker. */
 data class ExportRegionOption(
@@ -42,36 +54,39 @@ fun RegionExportPickerDialog(
     onRequestProUpgrade: () -> Unit,
     onConfirm: (Set<String>) -> Unit
 ) {
-    val defaultSelection = remember(regions) {
-        val withData = regions.filter { it.documentCount > 0 }.map { it.packId }.toSet()
+    // Only regions with saved cards are selectable; regions with documentCount == 0 are
+    // not displayed at all, so a user can never pick a region with nothing to export.
+    val regionsWithData = regions.filter { it.documentCount > 0 }
+    val defaultSelection = remember(regionsWithData) {
+        val withData = regionsWithData.map { it.packId }.toSet()
         if (withData.isNotEmpty()) {
             withData
         } else {
-            regions.firstOrNull()?.let { setOf(it.packId) }.orEmpty()
+            emptySet<String>()
         }
     }
-    var selected by remember(regions) { mutableStateOf(defaultSelection) }
+    var selected by remember(regionsWithData) { mutableStateOf(defaultSelection) }
     val requiresPro = !EntitlementPolicy.canExportRegions(isProUser, selected)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Export Selected Regions") },
+        title = { Text(stringResource(Res.string.misc_export_selected_regions)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Choose the regions to include in your encrypted .kards backup.",
+                    text = stringResource(Res.string.choose_regions),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Counts show every saved card in each region.",
+                    text = stringResource(Res.string.counts_every_card),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                regions.forEach { region ->
+                regionsWithData.forEach { region ->
                     val checked = region.packId in selected
                     Row(
                         modifier = Modifier
@@ -94,7 +109,11 @@ fun RegionExportPickerDialog(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(region.label, style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                text = "${region.documentCount} ${if (region.documentCount == 1) "card" else "cards"}",
+                                text = if (region.documentCount == 1) {
+                                    stringResource(Res.string.misc_card_count_one, region.documentCount)
+                                } else {
+                                    stringResource(Res.string.misc_card_count_many, region.documentCount)
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -104,9 +123,9 @@ fun RegionExportPickerDialog(
                 if (!isProUser) {
                     Text(
                         text = if (requiresPro) {
-                            "Multi-region export is a Kards Pro feature. Select one region or unlock Pro."
+                            stringResource(Res.string.misc_multi_region_pro)
                         } else {
-                            "Free exports one region at a time. Pro exports multiple regions together."
+                            stringResource(Res.string.misc_free_one_region)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (requiresPro) {
@@ -126,19 +145,19 @@ fun RegionExportPickerDialog(
                         onRequestProUpgrade()
                     }
                 ) {
-                    Text("Unlock Kards Pro")
+                    Text(stringResource(Res.string.misc_unlock_kards_pro))
                 }
             } else {
                 Button(
                     onClick = { onConfirm(selected) },
                     enabled = selected.isNotEmpty()
                 ) {
-                    Text("Continue")
+                    Text(stringResource(Res.string.misc_continue))
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.misc_cancel)) }
         }
     )
 }

@@ -10,6 +10,15 @@ import com.impactflowlabs.cardkeeper.data.entity.RewardCard
 import com.impactflowlabs.cardkeeper.ui.common.RegionTag
 import com.impactflowlabs.cardkeeper.ui.common.VaultListItem
 import com.impactflowlabs.cardkeeper.ui.common.formatVaultLastFour
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.home_card_number
+import kards.shared.generated.resources.home_gift_card_cd
+import kards.shared.generated.resources.home_gift_card_title
+import kards.shared.generated.resources.home_insurance_card_cd
+import kards.shared.generated.resources.home_phone_prefix
+import kards.shared.generated.resources.home_rewards_card_cd
+import kards.shared.generated.resources.home_rewards_card_title
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun InsuranceCardItem(
@@ -28,7 +37,11 @@ fun InsuranceCardItem(
         subtitle = subtitle,
         secondaryText = card.policyHolderName?.takeIf { it.isNotBlank() },
         fallbackIcon = Icons.Filled.MedicalServices,
-        iconContentDescription = "${card.providerName} ${card.type.name} insurance card",
+        iconContentDescription = stringResource(
+            Res.string.home_insurance_card_cd,
+            card.providerName,
+            card.type.name
+        ),
         imagePath = card.frontImagePath,
         regionTag = regionTag,
         onClick = { onItemClick(card.id) },
@@ -43,9 +56,13 @@ fun GiftCardItem(giftCard: GiftCard, onItemClick: (Int) -> Unit) {
 
     VaultListItem(
         title = giftCard.providerName,
-        subtitle = if (masked.isNotBlank()) "Card $masked" else "Gift Card",
+        subtitle = if (masked.isNotBlank()) {
+            stringResource(Res.string.home_card_number, masked)
+        } else {
+            stringResource(Res.string.home_gift_card_title)
+        },
         fallbackIcon = Icons.Filled.CardGiftcard,
-        iconContentDescription = "${giftCard.providerName} gift card",
+        iconContentDescription = stringResource(Res.string.home_gift_card_cd, giftCard.providerName),
         imagePath = giftCard.logoImagePath ?: giftCard.frontImagePath,
         onClick = { onItemClick(giftCard.id) }
     )
@@ -57,10 +74,12 @@ fun RewardsCardItem(rewardCard: RewardCard, onItemClick: (Int) -> Unit) {
 
     VaultListItem(
         title = rewardCard.name,
-        subtitle = maskedBarcode.ifBlank { "Rewards Card" },
-        secondaryText = rewardCard.linkedPhoneNumber?.takeIf { it.isNotBlank() }?.let { "Phone: $it" },
+        subtitle = maskedBarcode.ifBlank { stringResource(Res.string.home_rewards_card_title) },
+        secondaryText = rewardCard.linkedPhoneNumber?.takeIf { it.isNotBlank() }?.let {
+            stringResource(Res.string.home_phone_prefix, it)
+        },
         fallbackIcon = Icons.Filled.CardGiftcard,
-        iconContentDescription = "${rewardCard.name} rewards card",
+        iconContentDescription = stringResource(Res.string.home_rewards_card_cd, rewardCard.name),
         imagePath = rewardCard.logoImagePath ?: rewardCard.frontImagePath,
         onClick = { onItemClick(rewardCard.id) }
     )

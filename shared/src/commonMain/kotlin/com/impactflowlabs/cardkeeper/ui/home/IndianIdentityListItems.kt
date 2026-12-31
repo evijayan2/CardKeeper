@@ -8,6 +8,11 @@ import com.impactflowlabs.cardkeeper.data.entity.PanCard
 import com.impactflowlabs.cardkeeper.ui.common.RegionTag
 import com.impactflowlabs.cardkeeper.ui.common.VaultListItem
 import com.impactflowlabs.cardkeeper.ui.common.formatVaultLastFour
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.home_aadhaar_title
+import kards.shared.generated.resources.home_dob_prefix
+import kards.shared.generated.resources.home_pan_title
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun AadharCardItem(
@@ -23,11 +28,13 @@ fun AadharCardItem(
     ).joinToString(" • ")
 
     VaultListItem(
-        title = "Aadhaar Card",
+        title = stringResource(Res.string.home_aadhaar_title),
         subtitle = subtitle,
-        secondaryText = aadhar.dob.takeIf { it.isNotBlank() }?.let { "DOB: $it" },
+        secondaryText = aadhar.dob.takeIf { it.isNotBlank() }?.let {
+            stringResource(Res.string.home_dob_prefix, it)
+        },
         fallbackIcon = Icons.Filled.Badge,
-        iconContentDescription = "Aadhaar Card",
+        iconContentDescription = stringResource(Res.string.home_aadhaar_title),
         imagePath = aadhar.frontImagePath,
         regionTag = regionTag,
         onClick = { onItemClick(aadhar.id) }
@@ -47,11 +54,13 @@ fun PanCardItem(
     ).joinToString(" • ")
 
     VaultListItem(
-        title = "PAN Card",
+        title = stringResource(Res.string.home_pan_title),
         subtitle = subtitle,
-        secondaryText = pan.dob?.takeIf { it.isNotBlank() }?.let { "DOB: $it" },
+        secondaryText = pan.dob?.takeIf { it.isNotBlank() }?.let {
+            stringResource(Res.string.home_dob_prefix, it)
+        },
         fallbackIcon = Icons.Filled.Badge,
-        iconContentDescription = "PAN Card",
+        iconContentDescription = stringResource(Res.string.home_pan_title),
         imagePath = pan.frontImagePath,
         regionTag = regionTag,
         onClick = { onItemClick(pan.id) }

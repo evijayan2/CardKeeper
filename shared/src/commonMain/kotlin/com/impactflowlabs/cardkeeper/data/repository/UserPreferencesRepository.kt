@@ -24,6 +24,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val THEME_MODE = stringPreferencesKey("theme_mode") // "LIGHT", "DARK", "SYSTEM"
         val DATE_FORMAT = stringPreferencesKey("date_format") // "DEFAULT", "SYSTEM", "CUSTOM"
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        val NOTIFICATION_PROMPT_SHOWN = booleanPreferencesKey("notification_prompt_shown")
         val REMINDER_1_DAYS = intPreferencesKey("reminder_1_days")
         val REMINDER_2_DAYS = intPreferencesKey("reminder_2_days")
         val REMINDER_3_DAYS = intPreferencesKey("reminder_3_days")
@@ -67,6 +68,19 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         }
         .map { preferences ->
             preferences[PreferencesKeys.NOTIFICATIONS_ENABLED] ?: true
+        }
+
+    /** Whether the one-time post-onboarding notification permission prompt was shown. */
+    val notificationPromptShown: Flow<Boolean> = dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { preferences ->
+            preferences[PreferencesKeys.NOTIFICATION_PROMPT_SHOWN] ?: false
         }
 
     val reminder1Days: Flow<Int> = dataStore.data
@@ -137,6 +151,12 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun saveNotificationsEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.NOTIFICATIONS_ENABLED] = enabled
+        }
+    }
+
+    suspend fun saveNotificationPromptShown(shown: Boolean = true) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.NOTIFICATION_PROMPT_SHOWN] = shown
         }
     }
 

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -94,7 +95,8 @@ class DynamicCardFlowsUiTest {
             openExportRegionPicker()
 
             assertRegionCount("Global Essentials", "2 cards")
-            assertRegionCount("India", "0 cards")
+            // Regions with no saved cards are not offered in the picker.
+            composeTestRule.onNodeWithText("India").assertDoesNotExist()
             assertRegionCount("United States Pack", "3 cards")
             composeTestRule.onNodeWithText("4 cards").assertDoesNotExist()
 
@@ -157,12 +159,24 @@ class DynamicCardFlowsUiTest {
 
     private fun openExportRegionPicker() {
         composeTestRule.onNodeWithContentDescription("Settings").performClick()
-        composeTestRule.waitForText("Export Selected Regions (.kards)")
-        composeTestRule.onNodeWithText("Export Selected Regions (.kards)")
-            .performScrollTo()
-            .performClick()
+        composeTestRule.waitForText("Export Encrypted Backup")
+        // Export regions load in the background. Retry the click if it lands before they load.
+        repeat(10) {
+            composeTestRule.onNodeWithText("Export Encrypted Backup")
+                .performScrollTo()
+                .performClick()
+            composeTestRule.waitForIdle()
+            if (isTextShown("Export Selected Regions")) return
+            if (isTextShown("Set Backup Password")) {
+                composeTestRule.onNodeWithText("Cancel").performClick()
+                composeTestRule.waitForIdle()
+            }
+        }
         composeTestRule.waitForText("Export Selected Regions")
     }
+
+    private fun isTextShown(text: String): Boolean =
+        composeTestRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
     private fun assertRegionCount(label: String, count: String) {
         composeTestRule.onNode(hasText(label) and hasText(count)).assertIsDisplayed()

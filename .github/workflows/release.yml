@@ -123,10 +123,10 @@ jobs:
           fi
           CLEAN_NOTES=$(printf '%s\n' "$CLEAN_NOTES" | python3 -c '
           import sys
-          LIMIT = 500
+          LIMIT = 490
           text = sys.stdin.read().strip()
           if len(text) <= LIMIT:
-              print(text)
+              sys.stdout.write(text)
           else:
               lines, total = [], 0
               for line in text.splitlines():
@@ -135,9 +135,9 @@ jobs:
                       break
                   lines.append(line)
                   total += added
-              print("\n".join(lines) if lines else text[: LIMIT - 3].rstrip() + "...")
+              sys.stdout.write("\n".join(lines) if lines else text[: LIMIT - 3].rstrip() + "...")
           ')
-          printf '%s\n' "$CLEAN_NOTES" > distribution/whatsnew/whatsnew-en-US
+          printf '%s' "$CLEAN_NOTES" > distribution/whatsnew/whatsnew-en-US
           echo "Play Store whatsnew-en-US (${#CLEAN_NOTES} chars):"
           cat distribution/whatsnew/whatsnew-en-US
 

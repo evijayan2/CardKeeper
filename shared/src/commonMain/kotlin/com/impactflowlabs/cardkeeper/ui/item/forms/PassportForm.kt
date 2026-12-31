@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.text.KeyboardOptions
@@ -48,6 +49,36 @@ import com.impactflowlabs.cardkeeper.ui.common.DateFormatType
 import com.impactflowlabs.cardkeeper.ui.common.DateVisualTransformation
 import com.impactflowlabs.cardkeeper.util.DateNormalizer
 import com.impactflowlabs.cardkeeper.util.DateUtils
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.form_add_page
+import kards.shared.generated.resources.form_additional_details
+import kards.shared.generated.resources.form_address
+import kards.shared.generated.resources.form_authority
+import kards.shared.generated.resources.form_country_code_hint
+import kards.shared.generated.resources.form_date_of_expiry_ddmmyyyy
+import kards.shared.generated.resources.form_date_of_expiry_mmddyyyy
+import kards.shared.generated.resources.form_date_of_issue_ddmmyyyy
+import kards.shared.generated.resources.form_date_of_issue_mmddyyyy
+import kards.shared.generated.resources.form_dob_ddmmyyyy_date
+import kards.shared.generated.resources.form_dob_mmddyyyy
+import kards.shared.generated.resources.form_delete_page
+import kards.shared.generated.resources.form_father_name
+import kards.shared.generated.resources.form_file_number
+import kards.shared.generated.resources.form_given_names
+import kards.shared.generated.resources.form_invalid_date
+import kards.shared.generated.resources.form_mother_name
+import kards.shared.generated.resources.form_nationality
+import kards.shared.generated.resources.form_no_visa_pages
+import kards.shared.generated.resources.form_passport_number
+import kards.shared.generated.resources.form_place_of_birth
+import kards.shared.generated.resources.form_place_of_issue
+import kards.shared.generated.resources.form_sex
+import kards.shared.generated.resources.form_spouse_name
+import kards.shared.generated.resources.form_surname
+import kards.shared.generated.resources.form_visa_page_cd
+import kards.shared.generated.resources.form_visa_pages_count
+import kards.shared.generated.resources.save_passport
+import org.jetbrains.compose.resources.stringResource
 
 class PassportFormState(initialDoc: Passport? = null) {
         var passportNumber by mutableStateOf(initialDoc?.passportNumber ?: "")
@@ -147,14 +178,14 @@ fun PassportForm(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Visa & Stamping Pages (${state.extraImagePaths.size})",
+                            text = stringResource(Res.string.form_visa_pages_count, state.extraImagePaths.size),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Button(onClick = onScanExtraPage) {
                             Icon(Icons.Filled.PhotoCamera, contentDescription = null)
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Add Page")
+                            Text(stringResource(Res.string.form_add_page))
                         }
                     }
 
@@ -168,22 +199,27 @@ fun PassportForm(
                                 Box(modifier = Modifier.size(90.dp, 120.dp)) {
                                     AsyncImage(
                                         model = ImageRequest.Builder(platformContext).data(path).crossfade(true).build(),
-                                        contentDescription = "Visa Page ${index + 1}",
+                                        contentDescription = stringResource(Res.string.form_visa_page_cd, index + 1),
                                         modifier = Modifier.fillMaxSize(),
                                         contentScale = ContentScale.Crop
                                     )
                                     IconButton(
                                         onClick = { onRemoveExtraPage(path) },
-                                        modifier = Modifier.align(Alignment.TopEnd).size(28.dp).background(Color.Black.copy(alpha = 0.5f))
+                                        modifier = Modifier.align(Alignment.TopEnd).sizeIn(minWidth = 48.dp, minHeight = 48.dp).background(Color.Black.copy(alpha = 0.5f))
                                     ) {
-                                        Icon(Icons.Default.Delete, contentDescription = "Delete Page", tint = Color.White, modifier = Modifier.size(16.dp))
+                                        Icon(
+                                            Icons.Default.Delete,
+                                            contentDescription = stringResource(Res.string.form_delete_page),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
                                 }
                             }
                         }
                     } else {
                         Text(
-                            text = "No additional visa or stamping pages scanned yet.",
+                            text = stringResource(Res.string.form_no_visa_pages),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -194,26 +230,30 @@ fun PassportForm(
             CardKeeperTextField(
                     value = state.countryCode,
                     onValueChange = { state.countryCode = it },
-                    label = "Country Code (e.g. USA, IND)"
+                    label = stringResource(Res.string.form_country_code_hint)
             )
             CardKeeperTextField(
                     value = state.passportNumber,
                     onValueChange = { state.passportNumber = it },
-                    label = "Passport Number"
+                    label = stringResource(Res.string.form_passport_number)
             )
         
             CardKeeperTextField(
                     value = state.surname,
                     onValueChange = { state.surname = it },
-                    label = "Surname"
+                    label = stringResource(Res.string.form_surname)
             )
             CardKeeperTextField(
                     value = state.givenNames,
                     onValueChange = { state.givenNames = it },
-                    label = "Given Names"
+                    label = stringResource(Res.string.form_given_names)
             )
         
-            val dobLabel = if (state.dateFormatType == DateFormatType.USA) "Date of Birth (MM/DD/YYYY)" else "Date of Birth (DD/MM/YYYY)"
+            val dobLabel = if (state.dateFormatType == DateFormatType.USA) {
+                stringResource(Res.string.form_dob_mmddyyyy)
+            } else {
+                stringResource(Res.string.form_dob_ddmmyyyy_date)
+            }
             CardKeeperTextField(
                     value = state.rawDob,
                     onValueChange = { 
@@ -226,26 +266,30 @@ fun PassportForm(
                     visualTransformation = dateVisualTransformation,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = state.dobError,
-                    supportingText = { if (state.dobError) Text("Invalid Date") }
+                    supportingText = { if (state.dobError) Text(stringResource(Res.string.form_invalid_date)) }
             )
         
             CardKeeperTextField(
                     value = state.nationality,
                     onValueChange = { state.nationality = it },
-                    label = "Nationality"
+                    label = stringResource(Res.string.form_nationality)
             )
             CardKeeperTextField(
                     value = state.sex,
                     onValueChange = { state.sex = it },
-                    label = "Sex"
+                    label = stringResource(Res.string.form_sex)
             )
             CardKeeperTextField(
                     value = state.placeOfBirth,
                     onValueChange = { state.placeOfBirth = it },
-                    label = "Place of Birth"
+                    label = stringResource(Res.string.form_place_of_birth)
             )
         
-            val dateLabel = if (state.dateFormatType == DateFormatType.USA) "Date of Issue (MM/DD/YYYY)" else "Date of Issue (DD/MM/YYYY)"
+            val dateLabel = if (state.dateFormatType == DateFormatType.USA) {
+                stringResource(Res.string.form_date_of_issue_mmddyyyy)
+            } else {
+                stringResource(Res.string.form_date_of_issue_ddmmyyyy)
+            }
             CardKeeperTextField(
                     value = state.rawDateOfIssue,
                     onValueChange = { 
@@ -258,10 +302,14 @@ fun PassportForm(
                     visualTransformation = dateVisualTransformation,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = state.issueError,
-                    supportingText = { if (state.issueError) Text("Invalid Date") }
+                    supportingText = { if (state.issueError) Text(stringResource(Res.string.form_invalid_date)) }
             )
         
-            val dateExpiryLabel = if (state.dateFormatType == DateFormatType.USA) "Date of Expiry (MM/DD/YYYY)" else "Date of Expiry (DD/MM/YYYY)"
+            val dateExpiryLabel = if (state.dateFormatType == DateFormatType.USA) {
+                stringResource(Res.string.form_date_of_expiry_mmddyyyy)
+            } else {
+                stringResource(Res.string.form_date_of_expiry_ddmmyyyy)
+            }
             CardKeeperTextField(
                     value = state.rawDateOfExpiry,
                     onValueChange = { 
@@ -274,55 +322,60 @@ fun PassportForm(
                     visualTransformation = dateVisualTransformation,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = state.expiryError,
-                    supportingText = { if (state.expiryError) Text("Invalid Date") }
+                    supportingText = { if (state.expiryError) Text(stringResource(Res.string.form_invalid_date)) }
             )
         
             CardKeeperTextField(
                     value = state.placeOfIssue,
                     onValueChange = { state.placeOfIssue = it },
-                    label = "Place of Issue"
+                    label = stringResource(Res.string.form_place_of_issue)
             )
             CardKeeperTextField(
                     value = state.authority,
                     onValueChange = { state.authority = it },
-                    label = "Authority"
+                    label = stringResource(Res.string.form_authority)
             )
 
         // Expanded/India Fields if code is IND? Or always show? 
         // Showing them always as per existing form, but maybe grouped
         
-            Text("Additional details", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 8.dp))
+            Text(
+                stringResource(Res.string.form_additional_details),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = 8.dp)
+            )
 
             CardKeeperTextField(
                     value = state.fatherName,
                     onValueChange = { state.fatherName = it },
-                    label = "Father's Name"
+                    label = stringResource(Res.string.form_father_name)
             )
             CardKeeperTextField(
                     value = state.motherName,
                     onValueChange = { state.motherName = it },
-                    label = "Mother's Name"
+                    label = stringResource(Res.string.form_mother_name)
             )
             CardKeeperTextField(
                     value = state.spouseName,
                     onValueChange = { state.spouseName = it },
-                    label = "Spouse's Name"
+                    label = stringResource(Res.string.form_spouse_name)
             )
             CardKeeperTextField(
                     value = state.address,
                     onValueChange = { state.address = it },
-                    label = "Address",
+                    label = stringResource(Res.string.form_address),
                     minLines = 2
             )
             CardKeeperTextField(
                     value = state.fileNumber,
                     onValueChange = { state.fileNumber = it },
-                    label = "File Number"
+                    label = stringResource(Res.string.form_file_number)
             )
 
             CardKeeperSaveButton(
                     onClick = { onSave() },
-                    text = "Save Passport"
+                    text = stringResource(Res.string.save_passport)
             )
     }
 }

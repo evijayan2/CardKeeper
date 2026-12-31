@@ -27,6 +27,13 @@ import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.pack.ResolvedDocumentType
 import com.impactflowlabs.cardkeeper.ui.document.isSensitiveExtraFieldKey
 import com.impactflowlabs.cardkeeper.ui.document.resolveRevealValue
+import kards.shared.generated.resources.Res
+import kards.shared.generated.resources.home_copy_number
+import kards.shared.generated.resources.home_export_pdf
+import kards.shared.generated.resources.home_pin_to_trip
+import kards.shared.generated.resources.home_show_barcode
+import kards.shared.generated.resources.home_unpin_from_trip
+import org.jetbrains.compose.resources.stringResource
 
 /** Card-face value that the quick "Copy Number" action copies. */
 data class PrimaryNumber(
@@ -158,27 +165,31 @@ fun DocumentQuickActionsSheet(
             if (primaryNumber != null) {
                 QuickActionRow(
                     icon = Icons.Filled.ContentCopy,
-                    label = "Copy ${primaryNumber.label}",
+                    label = stringResource(Res.string.home_copy_number, primaryNumber.label),
                     onClick = { onCopyNumber(primaryNumber) }
                 )
             }
             if (documentHasBarcode(record)) {
                 QuickActionRow(
                     icon = Icons.Filled.QrCode,
-                    label = "Show Fullscreen Barcode",
+                    label = stringResource(Res.string.home_show_barcode),
                     onClick = onShowBarcode
                 )
             }
             if (documentHasExportableImages(record)) {
                 QuickActionRow(
                     icon = Icons.Filled.Share,
-                    label = "Export Encrypted PDF",
+                    label = stringResource(Res.string.home_export_pdf),
                     onClick = onExportPdf
                 )
             }
             QuickActionRow(
                 icon = Icons.Filled.PushPin,
-                label = if (record.isPinned) "Unpin from Active Trip" else "Pin to Active Trip",
+                label = if (record.isPinned) {
+                    stringResource(Res.string.home_unpin_from_trip)
+                } else {
+                    stringResource(Res.string.home_pin_to_trip)
+                },
                 onClick = onTogglePin
             )
         }

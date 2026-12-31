@@ -8,7 +8,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.res.stringResource
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
+import com.impactflowlabs.cardkeeper.R
 import com.impactflowlabs.cardkeeper.pack.SharedPrefsRegionPackPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -41,11 +43,14 @@ internal fun RestorePackPrompt(
     val isSingle = packsToPrompt.size == 1
     AlertDialog(
         onDismissRequest = onFinished,
-        title = { Text("Enable Region Packs?") },
+        title = { Text(stringResource(R.string.ui_enable_region_packs_q)) },
         text = {
             Text(
-                "This backup contains documents from $packNames. Your imported documents are already visible. " +
-                    "Enable ${if (isSingle) "this region pack" else "these region packs"} to add new documents for ${if (isSingle) "it" else "them"}?"
+                stringResource(
+                    if (isSingle) R.string.ui_enable_region_packs_message_single
+                    else R.string.ui_enable_region_packs_message_plural,
+                    packNames
+                )
             )
         },
         confirmButton = {
@@ -67,21 +72,21 @@ internal fun RestorePackPrompt(
                     if (blockedCount > 0) {
                         Toast.makeText(
                             context,
-                            "Upgrade to Kards Pro to enable more region packs.",
+                            context.getString(R.string.ui_upgrade_pro_more_packs),
                             Toast.LENGTH_LONG
                         ).show()
                         onBlocked()
                     } else {
-                        Toast.makeText(context, "Enabled: $packNames", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.ui_enabled_pack_names, packNames), Toast.LENGTH_SHORT).show()
                     }
                 }
             ) {
-                Text("Enable")
+                Text(stringResource(R.string.ui_enable))
             }
         },
         dismissButton = {
             TextButton(onClick = onFinished) {
-                Text("Not Now")
+                Text(stringResource(R.string.ui_not_now))
             }
         }
     )

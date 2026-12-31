@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_notification_channel_name">Expiration Reminders</string>
+    <string name="core_notification_channel_description">Alerts when saved documents are close to their expiry date.</string>
+    <string name="core_notification_title">Kards Expiration Alert</string>
+    <string name="core_expiring_soon_one">1 document expiring soon</string>
+    <string name="core_expiring_soon_many">%1$d documents expiring soon</string>
+    <string name="core_expires_today">%1$s expires TODAY</string>
+    <string name="core_expires_in_one_day">%1$s expires in 1 day</string>
+    <string name="core_expires_in_days">%1$s expires in %2$d days</string>
+</resources>

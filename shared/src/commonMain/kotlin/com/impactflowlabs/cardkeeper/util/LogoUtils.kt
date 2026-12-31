@@ -3,42 +3,6 @@ package com.impactflowlabs.cardkeeper.util
 object LogoUtils {
 
 
-        /** Returns a Clearbit Logo URL for a bank institution. */
-        fun getInstitutionLogoUrl(name: String?): String? {
-                if (name == null) return null
-                val domain =
-                        when {
-                                name.contains("Chase", ignoreCase = true) -> "chase.com"
-                                name.contains("Citi", ignoreCase = true) -> "citi.com"
-                                name.contains("Wells", ignoreCase = true) -> "wellsfargo.com"
-                                name.contains("Bank of America", ignoreCase = true) ||
-                                        name.contains("Boa", ignoreCase = true) ->
-                                        "bankofamerica.com"
-                                name.contains("Capital One", ignoreCase = true) -> "capitalone.com"
-                                name.contains("American Express", ignoreCase = true) ->
-                                        "americanexpress.com"
-                                name.contains("Discover", ignoreCase = true) -> "discover.com"
-                                name.contains("HDFC", ignoreCase = true) -> "hdfcbank.com"
-                                name.contains("ICICI", ignoreCase = true) -> "icicibank.com"
-                                name.contains("SBI", ignoreCase = true) ||
-                                        name.contains("State Bank", ignoreCase = true) ->
-                                        "sbi.co.in"
-                                name.contains("Barclays", ignoreCase = true) -> "barclays.com"
-                                name.contains("HSBC", ignoreCase = true) -> "hsbc.com"
-                                else -> {
-                                        // Heuristic: remove spaces and append .com (only for common
-                                        // US/global
-                                        // banks)
-                                        // Risk: could be wrong. For now, let's just return null if
-                                        // not matched for
-                                        // safety
-                                        // or try a fallback if name is just one word.
-                                        null
-                                }
-                        }
-                return domain?.let { "https://img.logo.dev/$it" }
-        }
-
         /** Returns a primary brand color for a bank or card network. */
         fun getBrandColor(name: String?, network: String?): Long? {
                 // 1. Check Bank Name first

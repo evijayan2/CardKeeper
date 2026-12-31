@@ -18,13 +18,21 @@ class AadharQrScannerTest {
     private lateinit var scanner: AadharQrScanner
     private lateinit var context: Context
     private lateinit var assetManager: AssetManager
+    private val errorLogs = mutableListOf<String>()
 
     @BeforeEach
     fun setUp() {
+        errorLogs.clear()
         mockkStatic(Log::class)
         every { Log.d(any(), any()) } returns 0
-        every { Log.e(any(), any()) } returns 0
-        every { Log.e(any(), any(), any()) } returns 0
+        every { Log.e(any(), any()) } answers {
+            errorLogs.add(secondArg<String>())
+            0
+        }
+        every { Log.e(any(), any(), any()) } answers {
+            errorLogs.add(secondArg<String>())
+            0
+        }
         every { Log.w(any<String>(), any<String>()) } returns 0
         every { Log.i(any(), any()) } returns 0
 
@@ -109,5 +117,15 @@ class AadharQrScannerTest {
         // Should fall into catch block and return raw data only with empty fields
         assertThat(result.rawQrData).isEqualTo(invalidQr)
         assertThat(result.name).isEmpty()
+    }
+
+    @Test
+    fun `parse error logs never contain raw QR payload`() {
+        val invalidQr = "PII-NAME-1234567890-INVALID"
+
+        scanner.parse(invalidQr)
+
+        assertThat(errorLogs).isNotEmpty()
+        assertThat(errorLogs.none { it.contains(invalidQr) }).isTrue()
     }
 }

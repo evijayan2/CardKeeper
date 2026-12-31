@@ -30,15 +30,16 @@ import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.data.model.DocumentRecord
 import com.impactflowlabs.cardkeeper.data.model.isStandaloneRecord
 import com.impactflowlabs.cardkeeper.monetization.ProTrigger
+import com.impactflowlabs.cardkeeper.pack.PackIndexEntry
 import com.impactflowlabs.cardkeeper.pack.RegionPackParser
 import com.impactflowlabs.cardkeeper.ui.export.ExportRegionOption
 import com.impactflowlabs.cardkeeper.ui.viewmodel.AppViewModelProvider
 import com.impactflowlabs.cardkeeper.ui.viewmodel.SettingsViewModel
+import com.impactflowlabs.cardkeeper.util.AppLanguage
 import com.impactflowlabs.cardkeeper.util.findFragmentActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 @Composable
 fun SettingsRoute(
@@ -54,6 +55,7 @@ fun SettingsRoute(
 ) {
     val context = LocalContext.current
     var showFallbackPasswordDialog by remember { mutableStateOf(false) }
+    var languageTag by remember { mutableStateOf(AppLanguage.currentTag(context)) }
     val app = context.applicationContext as CardKeeperApplication
     val billingRepository = remember(app) { app.container.billingRepository }
     val proState by billingRepository.state.collectAsState()
@@ -72,13 +74,17 @@ fun SettingsRoute(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    val activeLocaleTag = AppLanguage.effectiveLocaleTag(context)
     val exportRegions by produceState(
         initialValue = emptyList<ExportRegionOption>(),
         app,
         context,
-        exportRegionsReloadTick
+        exportRegionsReloadTick,
+        activeLocaleTag
     ) {
-        value = withContext(Dispatchers.IO) { buildExportRegionOptions(context, app) }
+        value = withContext(Dispatchers.IO) {
+            buildExportRegionOptions(context, app, activeLocaleTag)
+        }
     }
     val coroutineScope = rememberCoroutineScope()
     val hostActivity = remember(context) { context.findFragmentActivity() }
@@ -121,6 +127,12 @@ fun SettingsRoute(
         exportRegions = exportRegions,
         onExportSelectedRegions = onExportSelectedRegions,
         onRequestProUpgrade = onRequestProUpgrade,
+        languageTag = languageTag,
+        onSelectLanguage = { tag ->
+            val normalized = AppLanguage.normalize(context, tag)
+            AppLanguage.apply(context, normalized)
+            languageTag = normalized
+        },
         onOpenFallbackPassword = { showFallbackPasswordDialog = true },
         onOpenPrivacy = {
             context.startActivity(
@@ -203,11 +215,17 @@ internal fun mergeExportRegionOptions(
     return indexed + extras
 }
 
+internal fun buildExportRegionLabels(
+    packs: List<PackIndexEntry>,
+    localeTag: String
+): List<ExportRegionPack> =
+    packs.map { pack -> ExportRegionPack(pack.packId, pack.localizedDisplayName(localeTag)) }
+
 private fun buildExportRegionOptions(
     context: Context,
-    app: CardKeeperApplication
+    app: CardKeeperApplication,
+    localeTag: String
 ): List<ExportRegionOption> {
-    val localeTag = Locale.getDefault().toLanguageTag()
     val packs = runCatching {
         val raw = context.assets.open("packs/pack-index.json").bufferedReader().use { it.readText() }
         RegionPackParser.parseIndex(raw).packs
@@ -215,9 +233,6 @@ private fun buildExportRegionOptions(
     val counts = runCatching {
         countCardsByPack(app.container.documentRecordRepository.getAll())
     }.getOrDefault(emptyMap())
-    val installed = packs.map { pack ->
-        ExportRegionPack(pack.packId, pack.localizedDisplayName(localeTag))
-    }
-    return mergeExportRegionOptions(installed, counts)
+    return mergeExportRegionOptions(buildExportRegionLabels(packs, localeTag), counts)
 }
 

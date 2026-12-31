@@ -485,6 +485,27 @@ class BillingRepositoryTest {
     }
 
     @Test
+    fun `silent reconcile on resume keeps a declined payment message`() = runTest {
+        val gateway = FakeBillingGateway()
+        val repo = newRepository(gateway, FakeCacheStore())
+        repo.reconcile()
+
+        gateway.onPurchasesUpdated?.invoke(
+            BillingGatewayResult.Failure(BillingFailureReason.STORE_UNAVAILABLE)
+        )
+        advanceUntilIdle()
+        assertThat(repo.state.value.message)
+            .isEqualTo("Purchase could not be completed. Try again.")
+
+        // Returning from the Play sheet triggers a silent reconcile after the throttle window.
+        clock += BillingRepository.RECONCILE_THROTTLE_MS + 1
+        repo.reconcile()
+
+        assertThat(repo.state.value.message)
+            .isEqualTo("Purchase could not be completed. Try again.")
+    }
+
+    @Test
     fun `start purchase handles launch failure, success and cancellation`() = runTest {
         val gateway = FakeBillingGateway()
         val repo = newRepository(gateway, FakeCacheStore())

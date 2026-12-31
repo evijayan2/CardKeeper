@@ -19,7 +19,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.impactflowlabs.cardkeeper.R
 import com.impactflowlabs.cardkeeper.security.PasswordPolicy
 import com.impactflowlabs.cardkeeper.security.PasswordTier
 import com.impactflowlabs.cardkeeper.ui.components.HardenedPasswordField
@@ -36,7 +38,7 @@ import kotlinx.coroutines.launch
 fun FallbackPasswordDialog(
     onDismiss: () -> Unit,
     onSaved: () -> Unit = onDismiss,
-    dismissLabel: String = "Cancel",
+    dismissLabel: String? = null,
     allowOutsideDismiss: Boolean = true
 ) {
     val context = LocalContext.current
@@ -55,7 +57,13 @@ fun FallbackPasswordDialog(
     AlertDialog(
         onDismissRequest = { if (allowOutsideDismiss && !isSaving) onDismiss() },
         title = {
-            Text(if (isAlreadyConfigured) "Update Fallback Password" else "Set Fallback Master Password")
+            Text(
+                if (isAlreadyConfigured) {
+                    stringResource(R.string.ui_update_fallback_password)
+                } else {
+                    stringResource(R.string.ui_set_fallback_password)
+                }
+            )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -71,7 +79,7 @@ fun FallbackPasswordDialog(
                         password = it
                         errorMessage = null
                     },
-                    label = "Fallback Password",
+                    label = stringResource(R.string.ui_fallback_password_label),
                     showPassword = showPassword,
                     onToggleVisibility = { showPassword = !showPassword },
                     enabled = !isSaving,
@@ -89,7 +97,7 @@ fun FallbackPasswordDialog(
                         confirmPassword = it
                         errorMessage = null
                     },
-                    label = "Confirm Password",
+                    label = stringResource(R.string.ui_confirm_password),
                     showPassword = showPassword,
                     enabled = !isSaving,
                     colors = textFieldColors
@@ -125,7 +133,7 @@ fun FallbackPasswordDialog(
                         if (result.isValid) {
                             password = ""
                             confirmPassword = ""
-                            Toast.makeText(context, "Fallback password saved.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.ui_fallback_password_saved), Toast.LENGTH_SHORT).show()
                             onSaved()
                         } else {
                             errorMessage = result.errorMessage
@@ -139,13 +147,13 @@ fun FallbackPasswordDialog(
                         strokeWidth = 2.dp
                     )
                 } else {
-                    Text("Save")
+                    Text(stringResource(R.string.ui_save))
                 }
             }
         },
         dismissButton = {
             TextButton(enabled = !isSaving, onClick = onDismiss) {
-                Text(dismissLabel)
+                Text(dismissLabel ?: stringResource(R.string.ui_cancel))
             }
         }
     )
@@ -169,11 +177,11 @@ fun FallbackRecoveryDialog(
 
     AlertDialog(
         onDismissRequest = {},
-        title = { Text("Vault Recovery Required") },
+        title = { Text(stringResource(R.string.ui_vault_recovery_required)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Your device lock screen or biometrics changed. Enter your Fallback Master Password to unlock Kards.",
+                    text = stringResource(R.string.fallback_master_password),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -183,7 +191,7 @@ fun FallbackRecoveryDialog(
                         password = it
                         errorMessage = null
                     },
-                    label = "Fallback Master Password",
+                    label = stringResource(R.string.ui_fallback_master_password_label),
                     showPassword = showPassword,
                     onToggleVisibility = { showPassword = !showPassword },
                     enabled = !isRecovering,
@@ -210,11 +218,11 @@ fun FallbackRecoveryDialog(
                         isRecovering = false
                         if (result.isSuccess) {
                             password = ""
-                            Toast.makeText(context, "Vault recovered.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.ui_vault_recovered), Toast.LENGTH_SHORT).show()
                             onRecovered()
                         } else {
                             errorMessage = result.exceptionOrNull()?.message
-                                ?: "Incorrect fallback password."
+                                ?: context.getString(R.string.ui_incorrect_fallback_password)
                         }
                     }
                 }
@@ -225,13 +233,13 @@ fun FallbackRecoveryDialog(
                         strokeWidth = 2.dp
                     )
                 } else {
-                    Text("Recover Vault")
+                    Text(stringResource(R.string.ui_recover_vault))
                 }
             }
         },
         dismissButton = {
             TextButton(enabled = !isRecovering, onClick = onExit) {
-                Text("Exit")
+                Text(stringResource(R.string.ui_exit))
             }
         }
     )
