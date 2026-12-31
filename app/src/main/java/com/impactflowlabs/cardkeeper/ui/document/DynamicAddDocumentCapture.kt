@@ -247,14 +247,12 @@ internal fun rememberDynamicDocumentCapture(
                 }
                 scanner.getStartScanIntent(activity)
                     .addOnSuccessListener { intentSender ->
-                        (context.applicationContext as CardKeeperApplication).isExternalActionActive = true
                         if (!isScannerLauncherActive) {
                             state.showDocumentCamera = true
                             return@addOnSuccessListener
                         }
-                        runCatching {
-                            scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
-                        }.onFailure { state.showDocumentCamera = true }
+                        (context.applicationContext as? CardKeeperApplication)?.isExternalActionActive = true
+                        scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
                     }
                     .addOnFailureListener { state.showDocumentCamera = true }
             }.onFailure { state.showDocumentCamera = true }
