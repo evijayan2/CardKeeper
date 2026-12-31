@@ -141,7 +141,6 @@ jobs:
           debugSymbols: app/build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib
           tracks: beta
           status: completed
-          changesNotSentForReview: true
           releaseName: ${{ steps.release_meta.outputs.tag }}
           whatsNewDirectory: distribution/whatsnew
 
