@@ -40,7 +40,12 @@ object CardKeeperDestinations {
 }
 
 @Composable
-fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
+fun CardKeeperNavHost(
+    navController: NavHostController,
+    modifier: Modifier = Modifier,
+    pendingRecordId: String? = null,
+    onPendingRecordIdConsumed: () -> Unit = {}
+) {
     var proUpsellTrigger by remember { mutableStateOf<ProTrigger?>(null) }
     Box(modifier = modifier) {
         NavHost(
@@ -246,6 +251,14 @@ fun CardKeeperNavHost(navController: NavHostController, modifier: Modifier = Mod
                     onEditRoute = { route -> navController.navigate(route) },
                     onRequestProUpgrade = { trigger -> proUpsellTrigger = trigger }
                 )
+            }
+        }
+
+        // Notification taps open the document detail once the nav graph is ready.
+        LaunchedEffect(pendingRecordId) {
+            if (!pendingRecordId.isNullOrBlank()) {
+                navController.navigate("view_document/${android.net.Uri.encode(pendingRecordId)}")
+                onPendingRecordIdConsumed()
             }
         }
 

@@ -21,6 +21,9 @@ class CardKeeperApplication : Application(), SingletonImageLoader.Factory, Confi
     lateinit var container: AppContainer
     var isExternalActionActive: Boolean = false
 
+    /** Document to open after the vault is unlocked (set by a notification tap). */
+    var pendingRecordId: String? = null
+
     // Lets WorkManager initialize on demand when its startup initializer did not run.
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()

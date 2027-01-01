@@ -1,9 +1,11 @@
 package com.impactflowlabs.cardkeeper
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,6 +43,8 @@ import com.impactflowlabs.cardkeeper.ui.navigation.CardKeeperNavHost
 import com.impactflowlabs.cardkeeper.ui.notification.NotificationPromptPolicy
 import com.impactflowlabs.cardkeeper.ui.notification.NotificationPromptUpdate
 import com.impactflowlabs.cardkeeper.ui.theme.CardKeeperTheme
+import com.impactflowlabs.cardkeeper.util.AutoLockPolicy
+import com.impactflowlabs.cardkeeper.util.AutoLockTracker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -52,16 +56,19 @@ private sealed interface StartupState {
 }
 
 class MainActivity : AppCompatActivity() {
-    private var lastBackgroundTime = 0L
+    /** Set before finishing for AuthActivity so onStop does not record a fresh background time. */
+    private var locking = false
     private val startupState = mutableStateOf<StartupState>(StartupState.Loading)
+    private val pendingRecordId = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        
+        capturePendingRecordId(intent)
+
         if (!com.impactflowlabs.cardkeeper.util.KeyManager.isUnlocked()) {
             if (com.impactflowlabs.cardkeeper.util.KeyManager.isKeyCreated(this)) {
-                startActivity(android.content.Intent(this, AuthActivity::class.java))
+                startActivity(Intent(this, AuthActivity::class.java))
                 finish()
                 return
             }
@@ -72,7 +79,13 @@ class MainActivity : AppCompatActivity() {
 
         setContent {
             when (val state = startupState.value) {
-                StartupState.Ready -> CardKeeperApp()
+                StartupState.Ready -> CardKeeperApp(
+                    pendingRecordId = pendingRecordId.value,
+                    onPendingRecordIdConsumed = {
+                        pendingRecordId.value = null
+                        app.pendingRecordId = null
+                    }
+                )
                 StartupState.Loading -> Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
@@ -130,9 +143,28 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    public override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // The intent is consumed here; the launch intent stays untouched for lifecycle observers.
+        capturePendingRecordId(intent)
+    }
+
+    /** Keeps a notification's record id across the AuthActivity round trip. */
+    private fun capturePendingRecordId(intent: Intent?) {
+        val app = application as CardKeeperApplication
+        val recordId = intent?.getStringExtra(EXTRA_RECORD_ID)?.takeIf { it.isNotBlank() }
+        if (recordId != null) {
+            app.pendingRecordId = recordId
+        }
+        pendingRecordId.value = app.pendingRecordId
+    }
+
     override fun onStop() {
         super.onStop()
-        lastBackgroundTime = System.currentTimeMillis()
+        // Rotation / locale recreation is not a background event.
+        if (!isChangingConfigurations && !locking) {
+            AutoLockTracker.recordBackground(this)
+        }
     }
 
     override fun onResume() {
@@ -140,7 +172,8 @@ class MainActivity : AppCompatActivity() {
         val app = application as CardKeeperApplication
         if (app.isExternalActionActive) {
             app.isExternalActionActive = false
-            // Skip this one auto-lock check but keep the background timestamp.
+            // Returning from an external picker/scanner starts a fresh inactivity window.
+            AutoLockTracker.clear(this)
             reconcileBilling(app)
             return
         }
@@ -187,17 +220,23 @@ class MainActivity : AppCompatActivity() {
 
     private suspend fun shouldAutoLock(app: CardKeeperApplication): Boolean {
         val timeoutMinutes = app.container.userPreferencesRepository.autoLockTimeout.first()
-        if (timeoutMinutes == -1) return false
-        if (timeoutMinutes == 0) return true
-        if (lastBackgroundTime == 0L) return false
-        val elapsed = System.currentTimeMillis() - lastBackgroundTime
-        return elapsed >= timeoutMinutes * 60 * 1000L
+        return AutoLockPolicy.shouldLock(
+            timeoutMinutes = timeoutMinutes,
+            lastBackgroundAtMs = AutoLockTracker.lastBackgroundAt(this),
+            nowMs = SystemClock.elapsedRealtime()
+        )
     }
 
     private fun lockAndGoToAuth() {
+        locking = true
         com.impactflowlabs.cardkeeper.util.KeyManager.lock()
-        startActivity(android.content.Intent(this@MainActivity, AuthActivity::class.java))
+        AutoLockTracker.clear(this)
+        startActivity(Intent(this@MainActivity, AuthActivity::class.java))
         finish()
+    }
+
+    private companion object {
+        const val EXTRA_RECORD_ID = "record_id"
     }
 }
 
@@ -227,7 +266,10 @@ private fun StartupFailureScreen(
 }
 
 @Composable
-private fun CardKeeperApp() {
+private fun CardKeeperApp(
+    pendingRecordId: String? = null,
+    onPendingRecordIdConsumed: () -> Unit = {}
+) {
     val context = LocalContext.current
     val userPreferencesRepository = (context.applicationContext as CardKeeperApplication).container.userPreferencesRepository
     val themeMode by userPreferencesRepository.themeMode.collectAsState(initial = "SYSTEM")
@@ -290,7 +332,9 @@ private fun CardKeeperApp() {
     CardKeeperTheme(darkTheme = useDarkTheme) {
         CardKeeperNavHost(
             navController = navController,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            pendingRecordId = pendingRecordId,
+            onPendingRecordIdConsumed = onPendingRecordIdConsumed
         )
 
         if (showNotificationPrompt) {

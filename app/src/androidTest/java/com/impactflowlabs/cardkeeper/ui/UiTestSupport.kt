@@ -3,8 +3,8 @@ package com.impactflowlabs.cardkeeper.ui
 import android.content.Context
 import android.os.Build
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.core.app.ApplicationProvider
 import com.impactflowlabs.cardkeeper.CardKeeperApplication
 import com.impactflowlabs.cardkeeper.data.repository.clearLegacyTables
@@ -140,9 +140,23 @@ internal fun clearAllDocumentRecords(app: CardKeeperApplication) {
     ExpiryIndexStore(app).clear()
 }
 
+/**
+ * Returns true when at least one node matches. The Compose hierarchy can be briefly absent
+ * while an activity starts, recreates, or switches screens on a slow emulator, so that case
+ * waits instead of failing the test.
+ */
+private fun ComposeTestRule.hasAnyNode(matcher: SemanticsMatcher): Boolean {
+    return try {
+        onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+    } catch (error: IllegalStateException) {
+        if (error.message?.contains("No compose hierarchies found") != true) throw error
+        false
+    }
+}
+
 internal fun ComposeTestRule.waitForText(text: String, timeoutMillis: Long = 10_000) {
     waitUntil(timeoutMillis) {
-        onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        hasAnyNode(hasText(text))
     }
 }
 
@@ -151,6 +165,6 @@ internal fun ComposeTestRule.waitForNode(
     timeoutMillis: Long = 10_000
 ) {
     waitUntil(timeoutMillis) {
-        onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+        hasAnyNode(matcher)
     }
 }

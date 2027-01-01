@@ -8,7 +8,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUNNER_COMPONENT="com.impactflowlabs.cardkeeper.test/androidx.test.runner.AndroidJUnitRunner"
-DEFAULT_CLASSES="com.impactflowlabs.cardkeeper.ui.DynamicCardFlowsUiTest,com.impactflowlabs.cardkeeper.ui.StartupRetryUiTest,com.impactflowlabs.cardkeeper.ui.AppNavigationTest,com.impactflowlabs.cardkeeper.ui.ExportOptionsDialogTest,com.impactflowlabs.cardkeeper.ui.PinnedQuickActionsUiTest,com.impactflowlabs.cardkeeper.ui.monetization.ProTitleBadgeTest,com.impactflowlabs.cardkeeper.ui.monetization.ProUpgradeBottomSheetTest,com.impactflowlabs.cardkeeper.ui.SearchUiTest,com.impactflowlabs.cardkeeper.data.repository.DocumentSearchFtsInstrumentedTest,com.impactflowlabs.cardkeeper.billing.EntitlementCacheInstrumentedTest,com.impactflowlabs.cardkeeper.ui.NfcScanButtonUiTest,com.impactflowlabs.cardkeeper.ui.settings.RegionPackPreviewSheetTest"
+DEFAULT_CLASSES="com.impactflowlabs.cardkeeper.ui.DynamicCardFlowsUiTest,com.impactflowlabs.cardkeeper.ui.StartupRetryUiTest,com.impactflowlabs.cardkeeper.ui.AppNavigationTest,com.impactflowlabs.cardkeeper.ui.ExportOptionsDialogTest,com.impactflowlabs.cardkeeper.ui.PinnedQuickActionsUiTest,com.impactflowlabs.cardkeeper.ui.monetization.ProTitleBadgeTest,com.impactflowlabs.cardkeeper.ui.monetization.ProUpgradeBottomSheetTest,com.impactflowlabs.cardkeeper.ui.SearchUiTest,com.impactflowlabs.cardkeeper.data.repository.DocumentSearchFtsInstrumentedTest,com.impactflowlabs.cardkeeper.billing.EntitlementCacheInstrumentedTest,com.impactflowlabs.cardkeeper.ui.NfcScanButtonUiTest,com.impactflowlabs.cardkeeper.ui.settings.RegionPackPreviewSheetTest,com.impactflowlabs.cardkeeper.ui.SettingsLanguageAndAutoLockUiTest,com.impactflowlabs.cardkeeper.ui.AutoLockBehaviorUiTest,com.impactflowlabs.cardkeeper.ui.DocumentDeepLinkUiTest"
 
 SERIAL="${ANDROID_SERIAL:-}"
 AVD="${CARDKEEPER_AVD:-${ANDROID_AVD:-}}"
@@ -35,13 +35,13 @@ Runs the Kards emulator UI tests on an Android emulator only.
 Options:
   -s, --serial SERIAL    Use this running emulator (default: ANDROID_SERIAL).
   -a, --avd NAME         Boot this AVD when no emulator is running
-                         (default: CARDKEEPER_AVD, then the only AVD).
+                         (default: CARDKEEPER_AVD, then the first AVD).
   -c, --classes CLASSES  Comma-separated test classes (default: all emulator
                          UI test classes).
   -h, --help             Show this help.
 
 Environment:
-  UI_TEST_HEADLESS=1        Hide the emulator window.
+  UI_TEST_HEADLESS=0        Show the emulator window (default: headless).
   UI_TEST_SKIP_BUILD=1      Reuse already built debug and test APKs.
   UI_TEST_BOOT_TIMEOUT=N    Boot wait in seconds (default: 300).
   UI_TEST_EXPECTED_COUNT=N  Fail unless N tests pass.
@@ -151,27 +151,27 @@ choose_avd() {
         avds+=("$avd")
     done < <(list_avds)
     if [ -z "$AVD" ]; then
-        case "${#avds[@]}" in
-            0) die "No Android virtual devices found. Create an AVD or start an emulator first." ;;
-            1) AVD="${avds[0]}" ;;
-            *) die "No emulator is running and several AVDs exist: ${avds[*]}. Pass -a NAME to choose one." ;;
-        esac
+        [ "${#avds[@]}" -gt 0 ] ||
+            die "No Android virtual devices found. Create an AVD or start an emulator first."
+        AVD="${avds[0]}"
+        if [ "${#avds[@]}" -gt 1 ]; then
+            log "Several AVDs exist; starting '$AVD'. Pass -a NAME to choose another."
+        fi
     fi
     if [ "${#avds[@]}" -gt 0 ]; then
         available="${avds[*]}"
         for avd in "${avds[@]}"; do
-            if [ "$avd" = "$AVD" ]; then
-                found=1
-            fi
+            [ "$avd" = "$AVD" ] && found=1
         done
     fi
-    [ "$found" -eq 1 ] || die "AVD '$AVD' was not found. Available AVDs: $available."
+    [ "$found" -eq 1 ] ||
+        die "AVD '$AVD' was not found. Available AVDs: $available."
 }
 
 start_emulator() {
     local avd="$1" before serial candidate
     local args=(-avd "$avd" -no-snapshot-save -no-boot-anim -no-audio)
-    if [ "${CI:-}" = "true" ] || [ "${UI_TEST_HEADLESS:-0}" = "1" ]; then
+    if [ "${CI:-}" = "true" ] || [ "${UI_TEST_HEADLESS:-1}" != "0" ]; then
         args+=(-no-window -gpu swiftshader_indirect)
     fi
     before="$("$ADB" devices 2>/dev/null | tr -d '\r' | awk '$2 == "device" {print $1}' || true)"
@@ -213,7 +213,7 @@ wait_for_boot() {
     local deadline=$((SECONDS + BOOT_TIMEOUT)) booted="" pkg=""
     log "Waiting for emulator $SERIAL to finish booting..."
     while [ "$SECONDS" -lt "$deadline" ]; do
-        if [ "$STARTED_EMULATOR" = "1" ] && [ -n "$EMULATOR_PID" ] &&
+        if [ "$STARTED_EMULATOR" = "1" ] &&
             ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
             tail -n 40 "$EMULATOR_LOG" >&2 || true
             die "Emulator exited before boot completed."
@@ -223,6 +223,7 @@ wait_for_boot() {
             pkg="$("$ADB" -s "$SERIAL" shell pm path android 2>/dev/null | tr -d '\r' || true)"
             case "$pkg" in
                 package:*)
+                    wait_for_launcher
                     # Best effort for default AVD keyguards. Secure PINs are not changed.
                     "$ADB" -s "$SERIAL" shell input keyevent 224 >/dev/null 2>&1 || true
                     "$ADB" -s "$SERIAL" shell wm dismiss-keyguard >/dev/null 2>&1 || true
@@ -234,6 +235,20 @@ wait_for_boot() {
         sleep 2
     done
     die "Timed out after ${BOOT_TIMEOUT}s waiting for emulator $SERIAL to boot."
+}
+
+# Cold boots are CPU-heavy: System UI and the launcher often ANR right after boot.
+# Wait for the launcher to show before tests start, so the test process is not killed.
+wait_for_launcher() {
+    local deadline=$((SECONDS + 90)) resumed=""
+    while [ "$SECONDS" -lt "$deadline" ]; do
+        resumed="$("$ADB" -s "$SERIAL" shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 'topResumedActivity=' || true)"
+        if [ -n "$resumed" ]; then
+            return 0
+        fi
+        sleep 2
+    done
+    return 0
 }
 
 build_apks() {
@@ -264,30 +279,39 @@ install_apk() {
 
 run_tests() {
     local raw="$TMP_DIR/instrumentation.raw" out="$TMP_DIR/instrumentation.txt"
-    local status actual
+    local status actual attempt
     log "Running UI tests on $SERIAL (tests reset vault state)..."
-    if [ -n "$LOGCAT_PATTERN" ]; then
-        "$ADB" -s "$SERIAL" logcat -c >/dev/null 2>&1 || true
-    fi
-    set -- am instrument -w -r -e class "$CLASSES"
-    if [ -n "${SEARCH_BENCH_MAX_MS:-}" ]; then
-        case "$SEARCH_BENCH_MAX_MS" in
-            *[!0-9]*) die "SEARCH_BENCH_MAX_MS must be a positive integer." ;;
-        esac
-        set -- "$@" -e searchBenchMaxMs "$SEARCH_BENCH_MAX_MS"
-    fi
-    if [ -n "${SEARCH_BENCH_MIN_PASS_COUNT:-}" ]; then
-        case "$SEARCH_BENCH_MIN_PASS_COUNT" in
-            *[!0-9]*) die "SEARCH_BENCH_MIN_PASS_COUNT must be a positive integer." ;;
-        esac
-        set -- "$@" -e searchBenchMinPassCount "$SEARCH_BENCH_MIN_PASS_COUNT"
-    fi
-    set -- "$@" "$RUNNER_COMPONENT"
-    set +e
-    "$ADB" -s "$SERIAL" shell "$@" >"$raw" 2>&1
-    status=$?
-    set -e
-    tr -d '\r' <"$raw" >"$out"
+    for attempt in 1 2; do
+        if [ -n "$LOGCAT_PATTERN" ]; then
+            "$ADB" -s "$SERIAL" logcat -c >/dev/null 2>&1 || true
+        fi
+        set -- am instrument -w -r -e class "$CLASSES"
+        if [ -n "${SEARCH_BENCH_MAX_MS:-}" ]; then
+            case "$SEARCH_BENCH_MAX_MS" in
+                *[!0-9]*) die "SEARCH_BENCH_MAX_MS must be a positive integer." ;;
+            esac
+            set -- "$@" -e searchBenchMaxMs "$SEARCH_BENCH_MAX_MS"
+        fi
+        if [ -n "${SEARCH_BENCH_MIN_PASS_COUNT:-}" ]; then
+            case "$SEARCH_BENCH_MIN_PASS_COUNT" in
+                *[!0-9]*) die "SEARCH_BENCH_MIN_PASS_COUNT must be a positive integer." ;;
+            esac
+            set -- "$@" -e searchBenchMinPassCount "$SEARCH_BENCH_MIN_PASS_COUNT"
+        fi
+        set -- "$@" "$RUNNER_COMPONENT"
+        set +e
+        "$ADB" -s "$SERIAL" shell "$@" >"$raw" 2>&1
+        status=$?
+        set -e
+        tr -d '\r' <"$raw" >"$out"
+        if [ "$attempt" -eq 1 ] && grep -q 'Process crashed' "$out" &&
+            ! grep -q '^INSTRUMENTATION_STATUS:' "$out"; then
+            log "Test process crashed before the first test started; waiting 20s and retrying once."
+            sleep 20
+            continue
+        fi
+        break
+    done
     cat "$out"
 
     if [ -n "$LOGCAT_PATTERN" ]; then

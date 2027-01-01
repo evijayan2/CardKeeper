@@ -78,13 +78,15 @@ internal fun KardsProSection(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = proState.priceLine(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        if (!proState.isPro) {
+            Text(
+                text = proState.priceLine(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
 
-        if (proState.storeAvailable == false && proState.priceText != null && proState.message == null) {
+        if (proState.storeAvailable == false && proState.priceText != null && proState.message == null && !proState.isPro) {
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = stringResource(Res.string.store_unavailable),

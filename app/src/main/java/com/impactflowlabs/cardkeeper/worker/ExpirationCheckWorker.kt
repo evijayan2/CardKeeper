@@ -67,7 +67,11 @@ class ExpirationCheckWorker(
         }.ifEmpty { evaluation.dueMessages }
 
         if (localizedDueMessages.isNotEmpty()) {
-            val posted = sendNotification(localizedDueMessages, evaluation.badgeCount)
+            val posted = sendNotification(
+                items = localizedDueMessages,
+                badgeCount = evaluation.badgeCount,
+                recordId = evaluation.primaryDueDocumentId
+            )
             if (posted) {
                 val dueThresholds = evaluation.dueThresholdByDocumentId
                 entries.forEach { entry ->
@@ -78,7 +82,7 @@ class ExpirationCheckWorker(
         } else if (evaluation.badgeCount > 0) {
             val count = evaluation.badgeCount
             val summary = listOf(expiringSoonText(count))
-            sendNotification(summary, count)
+            sendNotification(items = summary, badgeCount = count, recordId = null)
         }
         return Result.success()
     }
@@ -97,7 +101,11 @@ class ExpirationCheckWorker(
             applicationContext.getString(R.string.core_expiring_soon_many, count)
         }
 
-    private fun sendNotification(items: List<String>, badgeCount: Int): Boolean {
+    private fun sendNotification(
+        items: List<String>,
+        badgeCount: Int,
+        recordId: String?
+    ): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 applicationContext,
@@ -127,9 +135,10 @@ class ExpirationCheckWorker(
         val contentText = if (items.size == 1) items.first() else expiringSoonText(items.size)
         val contentIntent = PendingIntent.getActivity(
             applicationContext,
-            0,
+            NOTIFICATION_ID,  // Use unique request code per notification
             Intent(applicationContext, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("record_id", recordId ?: "")
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

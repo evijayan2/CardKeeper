@@ -43,7 +43,9 @@ data class ExpiryEvaluation(
     /** Document ids whose reminder message was emitted, mapped to the tier to persist after posting. */
     val dueThresholdByDocumentId: Map<String, Int> = emptyMap(),
     /** Structured due reminders so callers can format localized notification text. */
-    val dueReminders: List<DueReminder> = emptyList()
+    val dueReminders: List<DueReminder> = emptyList(),
+    /** Due document with the fewest days remaining, used for the notification tap target. */
+    val primaryDueDocumentId: String? = null
 )
 
 /**
@@ -65,6 +67,8 @@ object ExpiryReminderEvaluator {
         val dueReminders = mutableListOf<DueReminder>()
         val dueThresholds = mutableMapOf<String, Int>()
         var badgeCount = 0
+        var primaryDueDocumentId: String? = null
+        var soonestDueDays = Long.MAX_VALUE
 
         for (entry in entries) {
             val expiryDate = Instant.ofEpochMilli(entry.expiryEpochMs)
@@ -104,12 +108,17 @@ object ExpiryReminderEvaluator {
             dueMessages.add(message)
             dueReminders.add(DueReminder(label = safeLabel, daysRemaining = daysRemaining))
             dueThresholds[entry.documentId] = currentTier
+            if (daysRemaining < soonestDueDays) {
+                soonestDueDays = daysRemaining
+                primaryDueDocumentId = entry.documentId
+            }
         }
         return ExpiryEvaluation(
             dueMessages = dueMessages,
             badgeCount = badgeCount,
             dueThresholdByDocumentId = dueThresholds,
-            dueReminders = dueReminders
+            dueReminders = dueReminders,
+            primaryDueDocumentId = primaryDueDocumentId
         )
     }
 }

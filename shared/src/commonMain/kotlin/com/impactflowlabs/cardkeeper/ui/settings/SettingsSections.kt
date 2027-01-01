@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kards.shared.generated.resources.Res
@@ -57,9 +58,6 @@ import kards.shared.generated.resources.set_fallback_master_password
 import kards.shared.generated.resources.set_general
 import kards.shared.generated.resources.set_import_restore
 import kards.shared.generated.resources.set_language
-import kards.shared.generated.resources.set_language_english
-import kards.shared.generated.resources.set_language_hindi
-import kards.shared.generated.resources.set_language_tamil
 import kards.shared.generated.resources.set_notifications
 import kards.shared.generated.resources.set_region_packs_health
 import kards.shared.generated.resources.set_reminder_1st
@@ -97,8 +95,9 @@ internal fun ExpirationsSettingsSection(onOpenExpirations: () -> Unit) {
 internal fun AppearanceSettingsSection(
     themeMode: String,
     onSelectTheme: (String) -> Unit,
-    languageTag: String = "system",
-    onSelectLanguage: (String) -> Unit = {}
+    languageTag: String = SYSTEM_LANGUAGE_TAG,
+    onSelectLanguage: (String) -> Unit = {},
+    supportedLanguageTags: List<String> = listOf("en", "hi", "ta")
 ) {
     SettingsSection(title = stringResource(Res.string.set_appearance)) {
         Text(
@@ -130,19 +129,18 @@ internal fun AppearanceSettingsSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(8.dp))
-        val languageOptions = listOf(
-            "system" to stringResource(Res.string.system_default),
-            "en" to stringResource(Res.string.set_language_english),
-            "hi" to stringResource(Res.string.set_language_hindi),
-            "ta" to stringResource(Res.string.set_language_tamil)
-        )
+        val languageOptions = languageDropdownTags(supportedLanguageTags)
+            .map { tag -> tag to languageOptionLabel(tag) }
         val selectedLanguageText = languageOptions.firstOrNull { it.first == languageTag }?.second
             ?: stringResource(Res.string.system_default)
         var languageExpanded by remember { mutableStateOf(false) }
         Box(modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(
                 onClick = { languageExpanded = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .testTag("settings_language_dropdown"),
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Text(
@@ -160,6 +158,7 @@ internal fun AppearanceSettingsSection(
                 languageOptions.forEach { (tag, label) ->
                     DropdownMenuItem(
                         text = { Text(label) },
+                        modifier = Modifier.testTag("language_option_$tag"),
                         onClick = {
                             languageExpanded = false
                             onSelectLanguage(tag)

@@ -46,6 +46,25 @@ class ExpiryReminderIndexTest {
             "Passport expires in 30 days",
             "Driver's License expires TODAY"
         )
+        // Tap target is the soonest-expiring due document, never the message text.
+        assertThat(result.primaryDueDocumentId).isEqualTo("doc-us-dl-1")
+    }
+
+    @Test
+    fun `primaryDueDocumentId is null when nothing is due`() {
+        val today = LocalDate.of(2026, 12, 24)
+        val entries = listOf(
+            ExpiryIndexEntry(
+                documentId = "doc-far",
+                packId = "global",
+                displayLabel = "Passport",
+                expiryEpochMs = today.plusDays(200).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+                reminderDays = listOf(30, 7, 0)
+            )
+        )
+        val result = ExpiryReminderEvaluator.evaluate(entries, today)
+        assertThat(result.dueMessages).isEmpty()
+        assertThat(result.primaryDueDocumentId).isNull()
     }
 
     @Test

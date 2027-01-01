@@ -56,6 +56,7 @@ fun SettingsRoute(
     val context = LocalContext.current
     var showFallbackPasswordDialog by remember { mutableStateOf(false) }
     var languageTag by remember { mutableStateOf(AppLanguage.currentTag(context)) }
+    val supportedLanguageTags = remember(context) { AppLanguage.supportedTags(context) }
     val app = context.applicationContext as CardKeeperApplication
     val billingRepository = remember(app) { app.container.billingRepository }
     val proState by billingRepository.state.collectAsState()
@@ -128,6 +129,7 @@ fun SettingsRoute(
         onExportSelectedRegions = onExportSelectedRegions,
         onRequestProUpgrade = onRequestProUpgrade,
         languageTag = languageTag,
+        supportedLanguageTags = supportedLanguageTags,
         onSelectLanguage = { tag ->
             val normalized = AppLanguage.normalize(context, tag)
             AppLanguage.apply(context, normalized)

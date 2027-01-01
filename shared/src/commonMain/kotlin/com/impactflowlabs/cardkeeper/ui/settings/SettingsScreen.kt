@@ -60,7 +60,8 @@ fun SettingsScreen(
     onExportSelectedRegions: ((String, Set<String>) -> Unit)? = null,
     onRequestProUpgrade: ((ProTrigger) -> Unit)? = null,
     languageTag: String = "system",
-    onSelectLanguage: ((String) -> Unit)? = null
+    onSelectLanguage: ((String) -> Unit)? = null,
+    supportedLanguageTags: List<String> = listOf("en", "hi", "ta")
 ) {
     val themeMode by viewModel.themeMode.collectAsState()
     val dateFormat by viewModel.dateFormat.collectAsState()
@@ -170,7 +171,8 @@ fun SettingsScreen(
                 themeMode = themeMode,
                 onSelectTheme = viewModel::selectTheme,
                 languageTag = languageTag,
-                onSelectLanguage = { tag -> onSelectLanguage?.invoke(tag) }
+                onSelectLanguage = { tag -> onSelectLanguage?.invoke(tag) },
+                supportedLanguageTags = supportedLanguageTags
             )
             SecuritySettingsSection(
                 autoLockTimeout = autoLockTimeout,

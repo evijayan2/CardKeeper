@@ -176,7 +176,7 @@ fun formatRevealedValue(value: String): String =
  * Category-aware security friction rules shared across dynamic detail views.
  */
 object CategorySecurityPolicy {
-    private val BIOMETRIC_REVEAL_CATEGORIES = setOf("identity", "finance")
+    private val BIOMETRIC_REVEAL_CATEGORIES = setOf("identity", "finance", "travel")
 
     /** Biometric re-prompt applies only when revealing sensitive `identity` or `finance` fields. */
     fun requiresBiometricForReveal(category: String, sensitive: Boolean): Boolean =

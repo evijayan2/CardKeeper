@@ -23,7 +23,7 @@ $ErrorActionPreference = 'Stop'
 
 $RootDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $RunnerComponent = 'com.impactflowlabs.cardkeeper.test/androidx.test.runner.AndroidJUnitRunner'
-$DefaultClasses = 'com.impactflowlabs.cardkeeper.ui.DynamicCardFlowsUiTest,com.impactflowlabs.cardkeeper.ui.StartupRetryUiTest,com.impactflowlabs.cardkeeper.ui.AppNavigationTest,com.impactflowlabs.cardkeeper.ui.ExportOptionsDialogTest,com.impactflowlabs.cardkeeper.ui.PinnedQuickActionsUiTest,com.impactflowlabs.cardkeeper.ui.monetization.ProTitleBadgeTest,com.impactflowlabs.cardkeeper.ui.monetization.ProUpgradeBottomSheetTest,com.impactflowlabs.cardkeeper.ui.SearchUiTest,com.impactflowlabs.cardkeeper.data.repository.DocumentSearchFtsInstrumentedTest,com.impactflowlabs.cardkeeper.billing.EntitlementCacheInstrumentedTest,com.impactflowlabs.cardkeeper.ui.NfcScanButtonUiTest,com.impactflowlabs.cardkeeper.ui.settings.RegionPackPreviewSheetTest'
+$DefaultClasses = 'com.impactflowlabs.cardkeeper.ui.DynamicCardFlowsUiTest,com.impactflowlabs.cardkeeper.ui.StartupRetryUiTest,com.impactflowlabs.cardkeeper.ui.AppNavigationTest,com.impactflowlabs.cardkeeper.ui.ExportOptionsDialogTest,com.impactflowlabs.cardkeeper.ui.PinnedQuickActionsUiTest,com.impactflowlabs.cardkeeper.ui.monetization.ProTitleBadgeTest,com.impactflowlabs.cardkeeper.ui.monetization.ProUpgradeBottomSheetTest,com.impactflowlabs.cardkeeper.ui.SearchUiTest,com.impactflowlabs.cardkeeper.data.repository.DocumentSearchFtsInstrumentedTest,com.impactflowlabs.cardkeeper.billing.EntitlementCacheInstrumentedTest,com.impactflowlabs.cardkeeper.ui.NfcScanButtonUiTest,com.impactflowlabs.cardkeeper.ui.settings.RegionPackPreviewSheetTest,com.impactflowlabs.cardkeeper.ui.SettingsLanguageAndAutoLockUiTest,com.impactflowlabs.cardkeeper.ui.AutoLockBehaviorUiTest,com.impactflowlabs.cardkeeper.ui.DocumentDeepLinkUiTest'
 
 if ([string]::IsNullOrWhiteSpace($Classes)) {
     $Classes = $DefaultClasses
@@ -58,13 +58,13 @@ Runs the Kards emulator UI tests on an Android emulator only.
 Options:
   -Serial, -s SERIAL    Use this running emulator (default: ANDROID_SERIAL).
   -Avd, -a NAME         Boot this AVD when no emulator is running
-                        (default: CARDKEEPER_AVD, then the only AVD).
+                        (default: CARDKEEPER_AVD, then the first AVD).
   -Classes, -c CLASSES  Comma-separated test classes (default: all emulator
                         UI test classes).
   -Help, -h             Show this help.
 
 Environment:
-  UI_TEST_HEADLESS=1        Hide the emulator window.
+  UI_TEST_HEADLESS=0        Show the emulator window (default: headless).
   UI_TEST_SKIP_BUILD=1      Reuse already built debug and test APKs.
   UI_TEST_BOOT_TIMEOUT=N    Boot wait in seconds (default: 300).
   UI_TEST_EXPECTED_COUNT=N  Fail unless N tests pass.
@@ -164,23 +164,24 @@ function Resolve-Avd {
     }
     $avds = @(Get-AvdList)
     if ([string]::IsNullOrWhiteSpace($Avd)) {
-        switch ($avds.Count) {
-            0 { Fail 'No Android virtual devices found. Create an AVD or start an emulator first.' }
-            1 { $script:AvdName = $avds[0] }
-            default { Fail "No emulator is running and several AVDs exist: $($avds -join ', '). Pass -Avd NAME to choose one." }
+        if ($avds.Count -eq 0) {
+            Fail 'No Android virtual devices found. Create an AVD or start an emulator first.'
+        }
+        $script:AvdName = $avds[0]
+        if ($avds.Count -gt 1) {
+            Write-Step "Several AVDs exist; starting '$($script:AvdName)'. Pass -Avd NAME to choose another."
         }
     } else {
         $script:AvdName = $Avd
     }
     if ($avds -notcontains $script:AvdName) {
-        $available = if ($avds.Count -gt 0) { $avds -join ', ' } else { 'none' }
-        Fail "AVD '$($script:AvdName)' was not found. Available AVDs: $available."
+        Fail "AVD '$($script:AvdName)' was not found. Available AVDs: $($avds -join ', ')."
     }
 }
 
 function Start-TestEmulator([string]$AvdName) {
     $emuArgs = @('-avd', $AvdName, '-no-snapshot-save', '-no-boot-anim', '-no-audio')
-    if ($env:CI -eq 'true' -or $env:UI_TEST_HEADLESS -eq '1') {
+    if ($env:CI -eq 'true' -or $env:UI_TEST_HEADLESS -ne '0') {
         $emuArgs += @('-no-window', '-gpu', 'swiftshader_indirect')
     }
     $before = @(Get-OnlineDevices)
@@ -225,7 +226,7 @@ function Wait-ForBoot {
     $deadline = (Get-Date).AddSeconds($BootTimeout)
     Write-Step "Waiting for emulator $($script:TargetSerial) to finish booting..."
     while ((Get-Date) -lt $deadline) {
-        if ($script:StartedEmulator -and $script:EmulatorProcess -and $script:EmulatorProcess.HasExited) {
+        if ($script:StartedEmulator -and $script:EmulatorProcess.HasExited) {
             Show-EmulatorLogTail
             Fail 'Emulator exited before boot completed.'
         }
@@ -233,6 +234,7 @@ function Wait-ForBoot {
         if ($booted -eq '1') {
             $pkg = (& $script:Adb -s $script:TargetSerial shell pm path android 2>$null | Out-String).Trim()
             if ($pkg -like 'package:*') {
+                Wait-ForLauncher
                 # Best effort for default AVD keyguards. Secure PINs are not changed.
                 & $script:Adb -s $script:TargetSerial shell input keyevent 224 *> $null
                 & $script:Adb -s $script:TargetSerial shell wm dismiss-keyguard *> $null
@@ -243,6 +245,19 @@ function Wait-ForBoot {
         Start-Sleep -Seconds 2
     }
     Fail "Timed out after ${BootTimeout}s waiting for emulator $($script:TargetSerial) to boot."
+}
+
+# Cold boots are CPU-heavy: System UI and the launcher often ANR right after boot.
+# Wait for the launcher to show before tests start, so the test process is not killed.
+function Wait-ForLauncher {
+    $deadline = (Get-Date).AddSeconds(90)
+    while ((Get-Date) -lt $deadline) {
+        $activities = & $script:Adb -s $script:TargetSerial shell dumpsys activity activities 2>$null
+        if (($activities | Out-String) -match 'topResumedActivity=') {
+            return
+        }
+        Start-Sleep -Seconds 2
+    }
 }
 
 function Build-Apks {
@@ -381,13 +396,24 @@ function Show-TestSummary([string]$CleanText) {
 
 function Invoke-UiTests {
     Write-Step "Running UI tests on $($script:TargetSerial) (tests reset vault state)..."
-    if (-not [string]::IsNullOrWhiteSpace($LogcatPattern)) {
-        & $script:Adb -s $script:TargetSerial logcat -c *> $null
-    }
+    $status = 0
+    $cleanText = ''
+    for ($attempt = 1; $attempt -le 2; $attempt++) {
+        if (-not [string]::IsNullOrWhiteSpace($LogcatPattern)) {
+            & $script:Adb -s $script:TargetSerial logcat -c *> $null
+        }
 
-    $outputLines = & $script:Adb -s $script:TargetSerial shell am instrument -w -r -e class $Classes $RunnerComponent 2>&1
-    $status = $LASTEXITCODE
-    $cleanText = ($outputLines | ForEach-Object { "$_".Replace("`r", '') }) -join "`n"
+        $outputLines = & $script:Adb -s $script:TargetSerial shell am instrument -w -r -e class $Classes $RunnerComponent 2>&1
+        $status = $LASTEXITCODE
+        $cleanText = ($outputLines | ForEach-Object { "$_".Replace("`r", '') }) -join "`n"
+        if ($attempt -eq 1 -and $cleanText -match 'Process crashed' -and
+            $cleanText -notmatch '(?m)^INSTRUMENTATION_STATUS:') {
+            Write-Step 'Test process crashed before the first test started; waiting 20s and retrying once.'
+            Start-Sleep -Seconds 20
+            continue
+        }
+        break
+    }
     Write-Host $cleanText
 
     if (-not [string]::IsNullOrWhiteSpace($LogcatPattern)) {
