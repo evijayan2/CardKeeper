@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kards — Add Driving Licence mockup</title>
+<style>
+  /* Real Kards light theme tokens (shared/.../ui/theme/Color.kt) */
+  :root{
+    --bg:#F8FAFC; --surface:#FFFFFF; --sunken:#F1F5F9;
+    --ink:#0F172A; --ink2:#475569; --disabled:#94A3B8;
+    --primary:#1E3A8A; --on-primary:#FFFFFF;
+    --accent:#047857; --on-accent:#FFFFFF;
+    --warning:#92400E; --warning-bg:#FEF3C7;
+    --danger:#DC2626; --border:#E2E8F0;
+    --shadow:0 18px 50px rgba(15,23,42,.20);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#E2E8F0;color:var(--ink);
+       font-family:'Roboto',system-ui,-apple-system,'Segoe UI',sans-serif;
+       display:flex;gap:44px;justify-content:center;align-items:flex-start;
+       padding:40px 24px;flex-wrap:wrap}
+  .wrap{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .cap{font-size:12px;font-weight:600;color:#475569;letter-spacing:.4px;text-transform:uppercase}
+  .phone{width:360px;height:780px;background:var(--bg);border-radius:32px;overflow:hidden;position:relative;
+         box-shadow:var(--shadow),0 0 0 8px #0F172A}
+  .status{height:26px;display:flex;justify-content:space-between;align-items:center;padding:0 20px;
+          font-size:11px;font-weight:600;color:var(--ink)}
+  .appbar{height:56px;display:flex;align-items:center;padding:0 4px 0 4px;gap:2px}
+  .appbar .back{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;font-size:20px;color:var(--ink)}
+  .appbar h1{font-size:19px;font-weight:500;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .appbar .save{color:var(--primary);font-weight:600;font-size:14px;padding:10px 14px;letter-spacing:.2px}
+
+  .scroll{position:absolute;top:82px;left:0;right:0;bottom:0;overflow:auto;padding:2px 16px 24px}
+  .hint{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--ink2);margin:0 0 12px}
+  /* quiet region pill: surfaceVariant / onSurfaceVariant, radius 50% */
+  .badge{background:var(--sunken);color:var(--ink2);font-size:10.5px;font-weight:600;
+         padding:3px 8px;border-radius:999px;letter-spacing:.2px}
+
+  /* M3 filled Card: surface, radius 12, hairline outline */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px}
+  .sect-title{font-size:14px;font-weight:600;margin:0 0 12px;letter-spacing:.1px}
+  .title-sub{font-size:12px;color:var(--ink2);margin-top:2px}
+
+  /* Organization collapsible card */
+  .org-head{display:flex;justify-content:space-between;align-items:flex-start}
+  .org-head .txt{padding-top:6px}
+  .org-btn{display:inline-flex;align-items:center;gap:4px;color:var(--primary);font-size:13px;font-weight:600;padding:8px 10px}
+  .org-btn .chev{font-size:16px;line-height:1}
+
+  /* M3 OutlinedTextField with floating label, transparent container */
+  .field{margin-bottom:12px;position:relative}
+  .field .flabel{position:absolute;top:-7px;left:10px;background:var(--surface);
+                 padding:0 5px;font-size:11.5px;color:var(--ink2);z-index:1;line-height:1}
+  .field .flabel.focus{color:var(--primary)}
+  .field .flabel .req{color:var(--danger)}
+  .fbox{border:1px solid var(--ink2);border-radius:4px;min-height:52px;display:flex;
+        align-items:center;justify-content:space-between;padding:0 10px 0 14px;font-size:15px;gap:8px}
+  .fbox .ph{color:var(--disabled)}
+  .fbox .iconbtns{display:flex;gap:2px}
+  .ib{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;color:var(--ink2);font-size:18px}
+  .fbox.multi{min-height:84px;align-items:flex-start;padding-top:14px}
+  .fbox.err{border-color:var(--danger)}
+
+  /* Document images: same filled buttons as the app, used as tappable tiles */
+  .imgs{display:flex;gap:10px}
+  .tile{flex:1;height:92px;border-radius:20px;background:var(--primary);color:var(--on-primary);
+        display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+        font-size:13.5px;font-weight:600;cursor:pointer;position:relative;letter-spacing:.2px;
+        box-shadow:0 1px 2px rgba(15,23,42,.18)}
+  .tile .ico{font-size:22px;line-height:1}
+  .tile.captured{background:#DCE6F5;color:var(--primary);box-shadow:none}
+  .tile.captured .ico{font-size:21px}
+  .tile .edit{position:absolute;top:6px;right:6px;background:rgba(255,255,255,.85);color:var(--primary);
+              font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:999px;letter-spacing:.2px}
+  .tile .sub{font-size:10px;font-weight:500;opacity:.8}
+  .pdfbtn{margin-top:10px;border:1px solid var(--border);border-radius:999px;min-height:44px;
+          display:flex;align-items:center;justify-content:center;gap:8px;
+          color:var(--primary);font-size:13px;font-weight:600;cursor:pointer;background:var(--surface)}
+  .pdfbtn.attached{color:var(--ink2);font-weight:500;background:var(--sunken);border-color:transparent}
+  .scanning{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2);margin-top:12px}
+  .spin{width:14px;height:14px;border:2px solid #CBD5E1;border-top-color:var(--primary);border-radius:50%;animation:s .8s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+
+  /* Bottom sheet (M3 modal) */
+  .scrim{position:absolute;inset:0;background:rgba(15,23,42,.45);display:none;z-index:5}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-radius:28px 28px 0 0;
+         padding:8px 0 12px;display:none;z-index:6;box-shadow:0 -10px 34px rgba(15,23,42,.22)}
+  .grab{width:32px;height:4px;border-radius:2px;background:#CBD5E1;margin:6px auto 14px}
+  .sheet h3{font-size:16px;font-weight:600;margin:0 24px 2px}
+  .sheet .sub{font-size:12.5px;color:var(--ink2);margin:0 24px 10px}
+  .opt{display:flex;align-items:center;gap:16px;padding:13px 24px;cursor:pointer}
+  .opt .oi{width:40px;height:40px;border-radius:50%;background:var(--sunken);color:var(--primary);
+           display:grid;place-items:center;font-size:18px;flex:none}
+  .opt .t{font-size:14.5px;font-weight:500;color:var(--ink)}
+  .opt .d{font-size:12px;color:var(--ink2);margin-top:1px}
+  .sheet .cancel{text-align:center;color:var(--primary);font-size:14px;font-weight:600;padding:14px 12px 6px}
+  .show .scrim,.show .sheet{display:block}
+
+  /* Snackbar: dark inverse surface */
+  .toast{position:absolute;left:16px;right:16px;bottom:16px;background:#1E293B;color:#F8FAFC;
+         border-radius:8px;padding:13px 16px;font-size:13px;z-index:4;box-shadow:0 4px 12px rgba(15,23,42,.25)}
+  .toast b{color:#A7F3D0;font-weight:600}
+  .savebar{position:absolute;left:16px;right:16px;bottom:0;padding:10px 0 16px;background:linear-gradient(to top,var(--bg) 70%,transparent)}
+  .savebtn{background:var(--primary);color:var(--on-primary);border-radius:999px;height:48px;
+           display:grid;place-items:center;font-weight:600;font-size:14px;letter-spacing:.2px;
+           box-shadow:0 1px 2px rgba(15,23,42,.2)}
+  .savebtn.ghost{background:var(--sunken);color:var(--disabled);box-shadow:none}
+  .field-active .flabel{color:var(--primary)}
+</style>
+</head>
+<body>
+
+<!-- Screen 1: empty type with back side -->
+<div class="wrap">
+  <div class="cap">1 · Empty — two tiles, one PDF action</div>
+  <div class="phone" id="p1">
+    <div class="status"><span>9:41</span><span>5G · 100%</span></div>
+    <div class="appbar"><div class="back">←</div><h1>Add Driving Licence</h1><div class="save">Save</div></div>
+    <div class="scroll" style="bottom:76px">
+      <div class="hint"><span>Add securely to your vault</span><span class="badge">🇮🇳 IN</span></div>
+
+      <div class="card">
+        <div class="org-head">
+          <div class="txt">
+            <div class="sect-title" style="margin-bottom:0">Organization</div>
+            <div class="title-sub">Optional folder and tags</div>
+          </div>
+          <div class="org-btn">Add <span class="chev">⌄</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sect-title">Document images</div>
+        <div class="imgs">
+          <div class="tile" onclick="openSheet('p1','Front side')"><div class="ico">📷</div>Scan Front</div>
+          <div class="tile" onclick="openSheet('p1','Back side')"><div class="ico">📷</div>Scan Back</div>
+        </div>
+        <div class="pdfbtn" onclick="openSheet('p1','Document')">📄 Upload PDF with both sides</div>
+      </div>
+
+      <div class="card">
+        <div class="sect-title">Details</div>
+        <div class="field">
+          <span class="flabel">Driving Licence Number <span class="req">*</span></span>
+          <div class="fbox"><span style="letter-spacing:2px">••••••••••••</span>
+            <span class="iconbtns"><span class="ib">👁</span><span class="ib">⛶</span></span></div>
+        </div>
+        <div class="field"><span class="flabel">Full Name <span class="req">*</span></span><div class="fbox"><span class="ph">Full name</span></div></div>
+        <div class="field"><span class="flabel">Date of Birth</span><div class="fbox"><span class="ph">DD/MM/YYYY</span></div></div>
+        <div class="field"><span class="flabel">Blood Group</span><div class="fbox"></div></div>
+        <div class="field"><span class="flabel">Valid Till</span><div class="fbox"><span class="ph">DD/MM/YYYY</span></div></div>
+      </div>
+    </div>
+    <div class="savebar"><div class="savebtn ghost">Save Driving Licence</div></div>
+
+    <div class="scrim" onclick="closeSheet('p1')"></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <h3 id="p1title">Add front side</h3>
+      <p class="sub" id="p1sub">Choose how to add this side.</p>
+      <div class="opt"><div class="oi">📷</div><div><div class="t">Scan with camera</div><div class="d">Auto-crop and sharpen</div></div></div>
+      <div class="opt"><div class="oi">🖼</div><div><div class="t">Choose a photo</div><div class="d">From your gallery</div></div></div>
+      <div class="opt" id="p1pdf"><div class="oi">📄</div><div><div class="t">Upload a PDF</div><div class="d">Page 1 = front, page 2 = back. OCR fills fields.</div></div></div>
+      <div class="cancel" onclick="closeSheet('p1')">Cancel</div>
+    </div>
+  </div>
+</div>
+
+<!-- Screen 2: sheet open for front -->
+<div class="wrap">
+  <div class="cap">2 · Tap a tile → one sheet, 3 choices</div>
+  <div class="phone show" id="p2">
+    <div class="status"><span>9:41</span><span>5G · 100%</span></div>
+    <div class="appbar"><div class="back">←</div><h1>Add Driving Licence</h1><div class="save">Save</div></div>
+    <div class="scroll" style="bottom:76px">
+      <div class="hint"><span>Add securely to your vault</span><span class="badge">🇮🇳 IN</span></div>
+      <div class="card">
+        <div class="org-head">
+          <div class="txt">
+            <div class="sect-title" style="margin-bottom:0">Organization</div>
+            <div class="title-sub">Optional folder and tags</div>
+          </div>
+          <div class="org-btn">Add <span class="chev">⌄</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="sect-title">Document images</div>
+        <div class="imgs">
+          <div class="tile"><div class="ico">📷</div>Scan Front</div>
+          <div class="tile"><div class="ico">📷</div>Scan Back</div>
+        </div>
+        <div class="pdfbtn">📄 Upload PDF with both sides</div>
+      </div>
+      <div class="card">
+        <div class="sect-title">Details</div>
+        <div class="field">
+          <span class="flabel">Driving Licence Number <span class="req">*</span></span>
+          <div class="fbox"><span style="letter-spacing:2px">••••••••••••</span>
+            <span class="iconbtns"><span class="ib">👁</span><span class="ib">⛶</span></span></div>
+        </div>
+        <div class="field"><span class="flabel">Full Name <span class="req">*</span></span><div class="fbox"><span class="ph">Full name</span></div></div>
+      </div>
+    </div>
+    <div class="savebar"><div class="savebtn ghost">Save Driving Licence</div></div>
+    <div class="scrim" onclick="closeSheet('p2')"></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <h3>Add front side</h3>
+      <p class="sub">Choose how to add this side.</p>
+      <div class="opt"><div class="oi">📷</div><div><div class="t">Scan with camera</div><div class="d">Auto-crop and sharpen</div></div></div>
+      <div class="opt"><div class="oi">🖼</div><div><div class="t">Choose a photo</div><div class="d">From your gallery</div></div></div>
+      <div class="opt"><div class="oi">📄</div><div><div class="t">Upload a PDF</div><div class="d">Page 1 = front, page 2 = back. OCR fills fields.</div></div></div>
+      <div class="cancel" onclick="closeSheet('p2')">Cancel</div>
+    </div>
+  </div>
+</div>
+
+<!-- Screen 3: PDF chosen -> fields filled -->
+<div class="wrap">
+  <div class="cap">3 · After PDF upload — OCR filled</div>
+  <div class="phone" id="p3">
+    <div class="status"><span>9:41</span><span>5G · 100%</span></div>
+    <div class="appbar"><div class="back">←</div><h1>Add Driving Licence</h1><div class="save">Save</div></div>
+    <div class="scroll" style="bottom:76px">
+      <div class="hint"><span>Add securely to your vault</span><span class="badge">🇮🇳 IN</span></div>
+      <div class="card">
+        <div class="org-head">
+          <div class="txt">
+            <div class="sect-title" style="margin-bottom:0">Organization</div>
+            <div class="title-sub">Optional folder and tags</div>
+          </div>
+          <div class="org-btn">Add <span class="chev">⌄</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="sect-title">Document images</div>
+        <div class="imgs">
+          <div class="tile captured" onclick="openSheet('p3','Front side')">
+            <span class="edit">Change</span><div class="ico">🪪</div>Front Captured<div class="sub">page 1 of PDF</div>
+          </div>
+          <div class="tile captured" onclick="openSheet('p3','Back side')">
+            <span class="edit">Change</span><div class="ico">🪪</div>Back Captured<div class="sub">page 2 of PDF</div>
+          </div>
+        </div>
+        <div class="pdfbtn attached">📎 licence.pdf · 1.2 MB · tap to view</div>
+      </div>
+      <div class="card">
+        <div class="sect-title">Details</div>
+        <div class="field field-active">
+          <span class="flabel focus">Driving Licence Number <span class="req">*</span></span>
+          <div class="fbox"><span>DL-0420110149646</span>
+            <span class="iconbtns"><span class="ib">👁</span><span class="ib">⛶</span></span></div>
+        </div>
+        <div class="field"><span class="flabel">Full Name <span class="req">*</span></span><div class="fbox"><span>VIJAY NATHAN</span></div></div>
+        <div class="field"><span class="flabel">S/D/W of</span><div class="fbox"><span>ELANGOVAN</span></div></div>
+        <div class="field"><span class="flabel">Date of Birth</span><div class="fbox"><span>12/04/1990</span></div></div>
+        <div class="field"><span class="flabel">Blood Group</span><div class="fbox"><span>B+</span></div></div>
+        <div class="field"><span class="flabel">Class of Vehicle (COV)</span><div class="fbox"><span>LMV</span></div></div>
+      </div>
+    </div>
+    <div class="toast">Extracted <b>6 field(s)</b> from the PDF. Check them before you save.</div>
+    <div class="savebar"><div class="savebtn">Save Driving Licence</div></div>
+    <div class="scrim" onclick="closeSheet('p3')"></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <h3 id="p3title">Change front side</h3>
+      <p class="sub" id="p3sub">Choose how to replace this image.</p>
+      <div class="opt"><div class="oi">📷</div><div><div class="t">Scan with camera</div><div class="d">Auto-crop and sharpen</div></div></div>
+      <div class="opt"><div class="oi">🖼</div><div><div class="t">Choose a photo</div><div class="d">From your gallery</div></div></div>
+      <div class="opt" id="p3pdf"><div class="oi">📄</div><div><div class="t">Upload a PDF</div><div class="d">Replaces both sides. OCR fills empty fields.</div></div></div>
+      <div class="cancel" onclick="closeSheet('p3')">Cancel</div>
+    </div>
+  </div>
+</div>
+
+<script>
+function openSheet(id, label){
+  var p=document.getElementById(id);
+  var filled=!!p.querySelector('.tile.captured');
+  p.classList.add('show');
+  var isDoc = label==='Document';
+  var t=p.querySelector('.sheet h3');
+  if(t) t.textContent = isDoc ? 'Upload a PDF' : (filled?'Change ':'Add ')+label.toLowerCase();
+  var sub=p.querySelector('.sheet .sub');
+  if(sub) sub.textContent = isDoc ? 'Page 1 = front, page 2 = back.' : (filled?'Choose how to replace this image.':'Choose how to add this side.');
+  var opts=p.querySelectorAll('.opt');
+  if(opts.length>=3){
+    opts[1].style.display = isDoc ? 'none' : 'flex';
+    opts[2].style.display = (label==='Back side') ? 'none' : 'flex';
+  }
+}
+function closeSheet(id){ document.getElementById(id).classList.remove('show'); }
+</script>
+</body>
+</html>
